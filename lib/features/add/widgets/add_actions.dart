@@ -1,0 +1,91 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app_router.dart';
+import '../../../core/theme.dart';
+import '../../../core/widgets/widgets.dart';
+import '../../../data/providers.dart';
+import '../add_controller.dart';
+
+/// Snackbar singkat bergaya app (mengganti snackbar sebelumnya).
+void showAddSnack(ScaffoldMessengerState messenger, String text,
+    {Duration duration = AppDuration.snack, SnackBarAction? action}) {
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Text(text, style: AppText.labelHeavy.copyWith(color: AppColors.surface)),
+      duration: duration,
+      action: action,
+      behavior: SnackBarBehavior.floating,
+    ));
+}
+
+/// Tutup layar Catat: pop kalau bisa; kalau dibuka langsung (tanpa riwayat
+/// navigasi) dan ada router, pindah ke Beranda.
+void closeAddScreen(BuildContext context) {
+  final router = GoRouter.maybeOf(context);
+  if (router != null && !router.canPop()) {
+    router.go(AppRoutes.home);
+    return;
+  }
+  Navigator.of(context).maybePop();
+}
+
+/// Date picker bahasa Indonesia; hasilnya ke controller.
+Future<void> pickAddDate(BuildContext context, WidgetRef ref, int? txId, DateTime current) async {
+  final today = ref.read(todayProvider);
+  final last = current.isAfter(today) ? current : today;
+  final picked = await showDatePicker(
+    context: context,
+    locale: const Locale('id'),
+    initialDate: current,
+    firstDate: DateTime(2000),
+    lastDate: last,
+    helpText: 'Pilih tanggal',
+    cancelText: 'Batal',
+    confirmText: 'Pilih',
+  );
+  if (picked != null) ref.read(addControllerProvider(txId).notifier).setDate(picked);
+}
+
+/// Simpan → kembali + snackbar singkat; gagal → tampilkan pesan repository.
+Future<void> saveAdd(BuildContext context, WidgetRef ref, int? txId) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final error = await ref.read(addControllerProvider(txId).notifier).save();
+  if (error != null) {
+    showAddSnack(messenger, error);
+    return;
+  }
+  showAddSnack(messenger, txId == null ? 'Tersimpan! Gas terus!' : 'Perubahan tersimpan!');
+  if (context.mounted) closeAddScreen(context);
+}
+
+/// Konfirmasi → hapus → kembali + snackbar "Urungkan" 5 detik.
+Future<void> deleteAdd(BuildContext context, WidgetRef ref, int txId) async {
+  final ok = await showBrutalConfirm(
+    context,
+    title: 'Hapus transaksi ini?',
+    message: 'Transaksinya bakal dihapus dan saldo dompet ikut balik. Masih bisa diurungkan sebentar kok.',
+    confirmLabel: 'Ya, hapus',
+    danger: true,
+  );
+  if (!ok || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  // Repository ditangkap dulu: tombol Urungkan jalan setelah layar ditutup.
+  final repo = ref.read(transactionRepositoryProvider);
+  final deleted = await ref.read(addControllerProvider(txId).notifier).delete();
+  if (deleted != null) {
+    showAddSnack(
+      messenger,
+      'Transaksi dihapus.',
+      duration: AppDuration.undo,
+      action: SnackBarAction(
+        label: 'Urungkan',
+        textColor: AppColors.yellow,
+        onPressed: () => undoDelete(repo, deleted),
+      ),
+    );
+  }
+  if (context.mounted) closeAddScreen(context);
+}

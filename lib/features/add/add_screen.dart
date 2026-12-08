@@ -1,137 +1,165 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/theme.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/database.dart';
 import '../../data/providers.dart';
+import 'add_controller.dart';
+import 'widgets/add_actions.dart';
+import 'widgets/amount_card.dart';
+import 'widgets/category_row.dart';
+import 'widgets/date_note_row.dart';
+import 'widgets/wallet_pill_row.dart';
 
-class AddScreen extends ConsumerStatefulWidget {
+/// Catat transaksi (PRD §6.4, docs/design/03-catat.html).
+/// [txId] null = catat baru; diisi = edit transaksi (`/add?id=12`).
+class AddScreen extends ConsumerWidget {
   const AddScreen({super.key, this.txId});
 
-  /// Diisi saat edit (`/add?id=12`); null = catat baru. Mode edit menyusul di T-13.
   final int? txId;
 
   @override
-  ConsumerState<AddScreen> createState() => _AddScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(addControllerProvider(txId));
+    final title = txId == null ? 'Catat transaksi' : 'Edit transaksi';
+    return Scaffold(
+      body: SafeArea(
+        child: switch (async) {
+          AsyncData(:final value) when !value.notFound => _AddForm(txId: txId, state: value, title: title),
+          AsyncData() => _Message(title: title, text: 'Transaksinya sudah nggak ada. Mungkin udah dihapus.'),
+          AsyncError() => _Message(title: title, text: 'Waduh, transaksinya gagal dibuka. Coba lagi ya.'),
+          _ => const SizedBox.shrink(),
+        },
+      ),
+    );
+  }
 }
 
-class _AddScreenState extends ConsumerState<AddScreen> {
-  TxType _type = TxType.expense;
-  int _amount = 0; // rupiah
-  int? _catId;
-  int? _walletId;
-  final _note = TextEditingController();
+class _AddForm extends ConsumerWidget {
+  const _AddForm({required this.txId, required this.state, required this.title});
+
+  final int? txId;
+  final AddState state;
+  final String title;
+
+  static const _types = [
+    BrutalTabItem(value: TxType.expense, label: 'Keluar', activeColor: AppColors.peach),
+    BrutalTabItem(value: TxType.income, label: 'Masuk', activeColor: AppColors.mint),
+    BrutalTabItem(value: TxType.transfer, label: 'Transfer', activeColor: AppColors.sky),
+  ];
 
   @override
-  void dispose() {
-    _note.dispose();
-    super.dispose();
-  }
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ref.read(addControllerProvider(txId).notifier);
+    final s = state;
+    final wallets = ref.watch(walletChoicesProvider(s.walletKeep)).valueOrNull ?? const <WalletWithBalance>[];
+    final today = ref.watch(todayProvider);
 
-  Future<void> _save() async {
-    if (_amount == 0 || _walletId == null) return;
-    await ref.read(dbProvider).addTransaction(TransactionsCompanion.insert(
-          type: _type,
-          amount: _amount,
-          walletId: _walletId!,
-          categoryId: Value(_type == TxType.transfer ? null : _catId),
-          note: Value(_note.text.trim()),
-          date: DateTime.now(),
-        ));
-    if (mounted) context.pop();
+    Widget pad(Widget child) =>
+        Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.screenH), child: child);
+    const gap = SizedBox(height: AppSpace.section);
+
+    return CustomScrollView(
+      slivers: [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Padding(
+            padding: const EdgeInsets.only(top: AppSpace.big, bottom: AppSpace.huge),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                pad(BrutalScreenHeader(
+                  title: title,
+                  onBack: () => closeAddScreen(context),
+                  trailing: s.isEdit
+                      ? BrutalIconButton(
+                          icon: const Icon(Icons.delete_outline),
+                          label: 'Hapus transaksi',
+                          color: AppColors.peach,
+                          onPressed: s.saving ? null : () => deleteAdd(context, ref, txId!),
+                        )
+                      : null,
+                )),
+                gap,
+                pad(BrutalTabs<TxType>(items: _types, value: s.type, onChanged: c.setType)),
+                gap,
+                pad(AmountCard(
+                  amount: s.amount,
+                  type: s.type,
+                  onScan: () => showAddSnack(ScaffoldMessenger.of(context), 'Scan struk segera hadir, sabar ya!'),
+                )),
+                gap,
+                if (s.isTransfer) ...[
+                  WalletPillRow(
+                    key: const Key('add-from-wallets'),
+                    label: 'Dari',
+                    wallets: wallets,
+                    selectedId: s.walletId,
+                    onPick: c.pickWallet,
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                  WalletPillRow(
+                    key: const Key('add-to-wallets'),
+                    label: 'Ke',
+                    // Dompet asal tidak ditawarkan sebagai tujuan.
+                    wallets: [for (final w in wallets) if (w.id != s.walletId) w],
+                    selectedId: s.toWalletId,
+                    onPick: c.pickToWallet,
+                    emptyText: 'Belum ada dompet lain buat tujuan.',
+                  ),
+                ] else ...[
+                  CategoryRow(type: s.type, selectedId: s.categoryId, onPick: c.pickCategory),
+                  const SizedBox(height: AppSpace.md),
+                  WalletPillRow(
+                    key: const Key('add-wallets'),
+                    wallets: wallets,
+                    selectedId: s.walletId,
+                    onPick: c.pickWallet,
+                  ),
+                ],
+                const SizedBox(height: AppSpace.md),
+                pad(DateNoteRow(
+                  dateLabel: addDateLabel(s.date, today),
+                  onPickDate: () => pickAddDate(context, ref, txId, s.date),
+                  initialNote: s.note,
+                  onNoteChanged: c.setNote,
+                )),
+                const Spacer(),
+                gap,
+                pad(Keypad(onDigits: c.addDigits, onBackspace: c.backspace)),
+                gap,
+                pad(BrutalButton(
+                  label: s.saving ? 'Menyimpan…' : 'Simpan',
+                  onPressed: s.canSave ? () => saveAdd(context, ref, txId) : null,
+                )),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
   }
+}
+
+/// Pesan pengganti form (transaksi tidak ketemu / gagal dimuat).
+class _Message extends StatelessWidget {
+  const _Message({required this.title, required this.text});
+
+  final String title;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
-    final cats = ref.watch(expenseCategoriesProvider).valueOrNull ?? [];
-    final wallets = ref.watch(walletBalancesProvider).valueOrNull ?? [];
-    _walletId ??= wallets.isNotEmpty ? wallets.first.id : null;
-    _catId ??= cats.isNotEmpty ? cats.first.id : null;
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Catat transaksi')),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpace.screenH, AppSpace.md, AppSpace.screenH, AppSpace.huge),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Jenis transaksi
-              BrutalTabs<TxType>(
-                items: const [
-                  BrutalTabItem(value: TxType.expense, label: 'Keluar', activeColor: AppColors.peach),
-                  BrutalTabItem(value: TxType.income, label: 'Masuk', activeColor: AppColors.mint),
-                  BrutalTabItem(value: TxType.transfer, label: 'Transfer', activeColor: AppColors.sky),
-                ],
-                value: _type,
-                onChanged: (t) => setState(() => _type = t),
-              ),
-              const SizedBox(height: AppSpace.section),
-              BrutalBox(
-                child: Text(rupiah(_amount), style: AppText.amountXL),
-              ),
-              const SizedBox(height: AppSpace.section),
-
-              // Kategori
-              if (_type == TxType.expense)
-                SizedBox(
-                  height: 48,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    clipBehavior: Clip.none,
-                    children: cats.map((c) {
-                      final on = c.id == _catId;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: AppSpace.md),
-                        child: Semantics(
-                          button: true,
-                          selected: on,
-                          child: GestureDetector(
-                            onTap: () => setState(() => _catId = c.id),
-                            child: BrutalBox(
-                              color: on ? AppColors.yellow : colorFromHex(c.color),
-                              radius: AppRadius.tile,
-                              border: AppStroke.medium,
-                              shadow: on ? AppShadow.l : AppShadow.none,
-                              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxl, vertical: AppSpace.lg),
-                              child: Text(c.name, style: AppText.body),
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-              const SizedBox(height: AppSpace.xl),
-
-              // Dompet
-              Wrap(
-                spacing: AppSpace.md,
-                children: wallets
-                    .map((w) => BrutalChip(
-                          label: w.name,
-                          selected: w.id == _walletId,
-                          onTap: () => setState(() => _walletId = w.id),
-                        ))
-                    .toList(),
-              ),
-              const SizedBox(height: AppSpace.xl),
-              BrutalTextField(controller: _note, hint: 'Catatan (opsional)'),
-              const Spacer(),
-
-              Keypad(
-                onDigits: (d) => setState(() => _amount = applyAmountDigits(_amount, d)),
-                onBackspace: () => setState(() => _amount = removeAmountDigit(_amount)),
-              ),
-              const SizedBox(height: AppSpace.section),
-              BrutalButton(label: 'Simpan', onPressed: _save),
-            ],
-          ),
-        ),
-      ),
+    return ListView(
+      padding: AppSpace.screen,
+      children: [
+        BrutalScreenHeader(title: title, onBack: () => closeAddScreen(context)),
+        const SizedBox(height: AppSpace.huge * 2),
+        const Center(child: DompiMascot(mood: DompiMood.panic, size: AppSize.dompiAlert)),
+        const SizedBox(height: AppSpace.section),
+        Center(child: SpeechBubble(child: Text(text, style: AppText.bubble, textAlign: TextAlign.center))),
+      ],
     );
   }
 }

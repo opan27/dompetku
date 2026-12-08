@@ -81,6 +81,8 @@ abstract final class AppRadius {
   static const hero = 24.0;
   static const pill = 999.0;
   static const quickAction = 18.0; // tombol cepat Beranda
+  static const dashedButton = 18.0; // tombol garis putus "Tambah dompet"
+  static const sheet = 24.0; // sudut atas bottom sheet
 }
 
 /// Jarak & padding.
@@ -189,6 +191,22 @@ abstract final class AppSize {
   static const pinBoxWidth = 44.0;
   static const pinBoxHeight = 52.0;
   static const pinDot = 14.0; // titik hitam di kotak terisi
+
+  // Catat transaksi (docs/design/03-catat.html).
+  static const scanButton = 52.0; // tombol scan struk di kartu nominal
+  static const fieldCompact = 44.0; // kolom catatan & tombol tanggal
+  static const walletPillRow = 48.0; // baris pill dompet (area sentuh 44 + bayangan)
+  static const pillRowLabel = 40.0; // label "Dari"/"Ke" di depan pill dompet
+  static const categoryRowPadTop = 2.0; // ruang tile terpilih yang naik (−2)
+  static const categoryRowPadBottom = 8.0; // ruang bayangan tile terpilih (5)
+
+  // Dompet (docs/design/08-dompet.html) & pemilih warna.
+  static const dashedButton = 56.0; // tombol garis putus "Tambah dompet"
+  static const dashLong = 8.0; // garis putus tombol tambah
+  static const dashLongGap = 6.0;
+  static const colorSwatch = 44.0; // bulatan pilihan warna
+  static const swatchMark = 12.0; // titik hitam di warna terpilih
+  static const chipMaxWidth = 170.0; // chip total di header Dompet
 }
 
 /// Durasi animasi.
@@ -203,6 +221,8 @@ abstract final class AppDuration {
   static const countUp = Duration(milliseconds: 1400); // angka saldo naik 0 → nilai
   static const pinPop = Duration(milliseconds: 250); // titik PIN muncul
   static const shake = Duration(milliseconds: 400); // kotak PIN goyang saat salah
+  static const snack = Duration(seconds: 2); // snackbar info singkat (mis. "Tersimpan!")
+  static const undo = Duration(seconds: 5); // snackbar "Urungkan" setelah hapus (PRD §5)
 }
 
 /// Parameter gerak (animasi) di luar durasi.
@@ -294,4 +314,16 @@ abstract final class AppText {
       fontFamily: family, fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ink); // kalimat saran
   static const link = TextStyle(
       fontFamily: family, fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.green); // "Lihat semua"
+}
+
+/// Palet warna pilihan user (dompet, kategori). Urutan = urutan tampil.
+abstract final class AppPalette {
+  static const pastel = <Color>[
+    AppColors.mint,
+    AppColors.sky,
+    AppColors.lilac,
+    AppColors.peach,
+    AppColors.pink,
+    AppColors.butter,
+  ];
 }

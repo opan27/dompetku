@@ -21,9 +21,6 @@ import '../helpers.dart';
 GoRouter _router(ProviderContainer c) => c.read(routerProvider);
 
 const _designSize = Size(390, 844);
-// AddScreen lama overflow 13 px di 390×844; layar Catat ditulis ulang di T-13
-// (setelah itu pakai _designSize lagi).
-const _tallSize = Size(390, 900);
 
 void main() {
   final routes = <String, Type>{
@@ -42,7 +39,7 @@ void main() {
 
   for (final MapEntry(key: path, value: type) in routes.entries) {
     testWidgets('route $path terbuka tanpa error', (tester) async {
-      await pumpRouterApp(tester, initialLocation: path, size: path == AppRoutes.add ? _tallSize : _designSize);
+      await pumpRouterApp(tester, initialLocation: path, size: _designSize);
       expect(tester.takeException(), isNull);
       expect(find.byType(type), findsOneWidget);
       // Nav bawah hanya ada di tab shell.
@@ -62,7 +59,7 @@ void main() {
   });
 
   testWidgets('edit: /add?id=12 & extra mengisi txId', (tester) async {
-    final c = await pumpRouterApp(tester, initialLocation: AppRoutes.edit(12), size: _tallSize);
+    final c = await pumpRouterApp(tester, initialLocation: AppRoutes.edit(12));
     expect(tester.widget<AddScreen>(find.byType(AddScreen)).txId, 12);
     _router(c).go(AppRoutes.add, extra: 7);
     await tester.pumpAndSettle();
@@ -86,7 +83,7 @@ void main() {
   });
 
   testWidgets('tombol + membuka /add di atas shell, kembali ke tab semula', (tester) async {
-    final c = await pumpRouterApp(tester, initialLocation: AppRoutes.stats, size: _tallSize);
+    final c = await pumpRouterApp(tester, initialLocation: AppRoutes.stats);
     await tester.tap(find.byTooltip('Catat transaksi'));
     await tester.pumpAndSettle();
     expect(find.byType(AddScreen), findsOneWidget);

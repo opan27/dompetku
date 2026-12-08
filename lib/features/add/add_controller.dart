@@ -1,0 +1,227 @@
+// Logika layar Catat transaksi (PRD §6.4): state form + aksi simpan/hapus.
+// Semua tulis lewat transactionRepositoryProvider (saldo transfer & validasi
+// tipe kategori ditangani repository). Widget hanya membaca state ini.
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/widgets/keypad.dart';
+import '../../data/database.dart';
+import '../../data/providers.dart';
+
+/// Pesan kalau gagal simpan karena error tak terduga (bukan validasi).
+const addUnknownError = 'Waduh, gagal nyimpen. Coba lagi ya.';
+
+/// Panjang maksimal catatan.
+const addNoteMaxLength = 120;
+
+@immutable
+class AddState {
+  const AddState({
+    required this.date,
+    this.original,
+    this.notFound = false,
+    this.type = TxType.expense,
+    this.amount = 0,
+    this.walletId,
+    this.toWalletId,
+    this.categoryId,
+    this.note = '',
+    this.saving = false,
+  });
+
+  /// Isi form dari transaksi lama (mode edit).
+  AddState.fromTx(Transaction tx)
+      : this(
+          original: tx,
+          date: tx.date,
+          type: tx.type,
+          amount: tx.amount,
+          walletId: tx.walletId,
+          toWalletId: tx.toWalletId,
+          categoryId: tx.categoryId,
+          note: tx.note,
+        );
+
+  /// Transaksi yang diedit; null = catat baru.
+  final Transaction? original;
+
+  /// Mode edit tapi transaksinya sudah tidak ada.
+  final bool notFound;
+  final TxType type;
+
+  /// Nominal int rupiah.
+  final int amount;
+
+  /// Dompet (asal, untuk transfer).
+  final int? walletId;
+
+  /// Dompet tujuan (khusus transfer).
+  final int? toWalletId;
+  final int? categoryId;
+  final String note;
+  final DateTime date;
+  final bool saving;
+
+  bool get isEdit => original != null;
+  bool get isTransfer => type == TxType.transfer;
+
+  /// Simpan aktif hanya jika nominal > 0, dompet terpilih, dan (transfer)
+  /// dompet tujuan terpilih & beda dengan asal.
+  bool get canSave =>
+      !saving &&
+      amount > 0 &&
+      walletId != null &&
+      (!isTransfer || (toWalletId != null && toWalletId != walletId));
+
+  /// Argumen [walletChoicesProvider]: dompet lama tetap tampil walau diarsipkan.
+  ({int? from, int? to}) get walletKeep => (from: original?.walletId, to: original?.toWalletId);
+
+  AddState copyWith({
+    TxType? type,
+    int? amount,
+    Object? walletId = _keep,
+    Object? toWalletId = _keep,
+    Object? categoryId = _keep,
+    String? note,
+    DateTime? date,
+    bool? saving,
+  }) =>
+      AddState(
+        original: original,
+        notFound: notFound,
+        type: type ?? this.type,
+        amount: amount ?? this.amount,
+        walletId: identical(walletId, _keep) ? this.walletId : walletId as int?,
+        toWalletId: identical(toWalletId, _keep) ? this.toWalletId : toWalletId as int?,
+        categoryId: identical(categoryId, _keep) ? this.categoryId : categoryId as int?,
+        note: note ?? this.note,
+        date: date ?? this.date,
+        saving: saving ?? this.saving,
+      );
+}
+
+const Object _keep = Object();
+
+/// Controller per layar; argumen = id transaksi (null = catat baru).
+final addControllerProvider =
+    AsyncNotifierProvider.autoDispose.family<AddController, AddState, int?>(AddController.new);
+
+class AddController extends AutoDisposeFamilyAsyncNotifier<AddState, int?> {
+  TransactionRepository get _repo => ref.read(transactionRepositoryProvider);
+
+  @override
+  Future<AddState> build(int? arg) async {
+    final now = ref.read(clockProvider)();
+    if (arg == null) {
+      // Dompet pertama langsung terpilih supaya nyatat cukup ketik nominal + Simpan.
+      final wallets = await ref.read(walletsProvider.future);
+      return AddState(date: now, walletId: wallets.isEmpty ? null : wallets.first.id);
+    }
+    final tx = await _repo.getById(arg);
+    return tx == null ? AddState(date: now, notFound: true) : AddState.fromTx(tx);
+  }
+
+  void _update(AddState Function(AddState s) f) {
+    final s = state.valueOrNull;
+    if (s != null && !s.saving) state = AsyncData(f(s));
+  }
+
+  /// Ganti tipe. Kategori dikosongkan (kategori beda per tipe), kecuali
+  /// kembali ke tipe asli transaksi yang diedit.
+  void setType(TxType type) => _update((s) {
+        if (s.type == type) return s;
+        final o = s.original;
+        return s.copyWith(
+          type: type,
+          categoryId: o != null && o.type == type ? o.categoryId : null,
+          toWalletId: type == TxType.transfer ? s.toWalletId : null,
+        );
+      });
+
+  void addDigits(String digits) => _update((s) => s.copyWith(amount: applyAmountDigits(s.amount, digits)));
+
+  void backspace() => _update((s) => s.copyWith(amount: removeAmountDigit(s.amount)));
+
+  /// Pilih kategori; ketuk lagi yang sama = batal pilih.
+  void pickCategory(int id) => _update((s) => s.copyWith(categoryId: s.categoryId == id ? null : id));
+
+  /// Pilih dompet (asal). Kalau sama dengan tujuan transfer, keduanya ditukar.
+  void pickWallet(int id) => _update((s) {
+        if (s.walletId == id) return s;
+        final swap = s.toWalletId == id;
+        return s.copyWith(walletId: id, toWalletId: swap ? s.walletId : s.toWalletId);
+      });
+
+  /// Pilih dompet tujuan transfer. Sama dengan dompet asal = ditolak.
+  void pickToWallet(int id) => _update((s) => id == s.walletId ? s : s.copyWith(toWalletId: id));
+
+  /// Ganti tanggal; jam lama dipertahankan.
+  void setDate(DateTime day) => _update((s) => s.copyWith(
+        date: DateTime(day.year, day.month, day.day, s.date.hour, s.date.minute, s.date.second),
+      ));
+
+  void setNote(String note) {
+    final s = state.valueOrNull;
+    if (s != null) state = AsyncData(s.copyWith(note: note));
+  }
+
+  /// Simpan lewat repository. Mengembalikan null kalau berhasil, atau pesan
+  /// error (Bahasa Indonesia, apa adanya dari repository) kalau gagal.
+  Future<String?> save() async {
+    final s = state.valueOrNull;
+    if (s == null || !s.canSave) return null;
+    state = AsyncData(s.copyWith(saving: true));
+    try {
+      final note = s.note.trim();
+      final o = s.original;
+      if (o != null) {
+        await _repo.update(o.copyWith(
+          type: s.type,
+          amount: s.amount,
+          walletId: s.walletId!,
+          toWalletId: Value(s.isTransfer ? s.toWalletId : null),
+          categoryId: Value(s.isTransfer ? null : s.categoryId),
+          note: note,
+          date: s.date,
+        ));
+      } else if (s.isTransfer) {
+        await _repo.transfer(
+            fromWalletId: s.walletId!, toWalletId: s.toWalletId!, amount: s.amount, note: note, date: s.date);
+      } else {
+        await _repo.add(
+            type: s.type, amount: s.amount, walletId: s.walletId!, categoryId: s.categoryId, note: note, date: s.date);
+      }
+      return null;
+    } on DataException catch (e) {
+      return e.message;
+    } catch (_) {
+      return addUnknownError;
+    } finally {
+      final now = state.valueOrNull;
+      if (now != null) state = AsyncData(now.copyWith(saving: false));
+    }
+  }
+
+  /// Hapus transaksi yang diedit. Mengembalikan baris yang dihapus untuk
+  /// "Urungkan" ([undoDelete]); null kalau sudah tidak ada.
+  Future<Transaction?> delete() async {
+    final id = state.valueOrNull?.original?.id;
+    if (id == null) return null;
+    return _repo.delete(id);
+  }
+}
+
+/// Pulihkan transaksi hasil [AddController.delete] (tombol "Urungkan").
+/// Dipanggil dengan repository yang ditangkap sebelum layar ditutup.
+Future<void> undoDelete(TransactionRepository repo, Transaction tx) => repo.restore(tx);
+
+/// Label tombol tanggal: "Hari ini", "Kemarin", "6 Des", atau "6 Des 2025".
+String addDateLabel(DateTime date, DateTime today) {
+  final d = DateTime(date.year, date.month, date.day);
+  final t = DateTime(today.year, today.month, today.day);
+  if (d == t) return 'Hari ini';
+  if (d == DateTime(t.year, t.month, t.day - 1)) return 'Kemarin';
+  return DateFormat(d.year == t.year ? 'd MMM' : 'd MMM y', 'id').format(d);
+}
