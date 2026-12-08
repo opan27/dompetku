@@ -114,6 +114,33 @@ final walletsProvider = StreamProvider<List<WalletWithBalance>>(
 final allWalletsProvider = StreamProvider<List<WalletWithBalance>>((ref) =>
     ref.watch(walletRepositoryProvider).watchWallets(includeArchived: true));
 
+/// Dompet yang diarsipkan + saldo (mis. bagian "Arsip" di layar Dompet).
+final archivedWalletsProvider = StreamProvider<List<WalletWithBalance>>((ref) =>
+    ref
+        .watch(walletRepositoryProvider)
+        .watchWallets(includeArchived: true)
+        .map((list) => list.where((w) => w.wallet.archived).toList()));
+
+/// Satu dompet + saldo (termasuk arsip); null jika sudah dihapus.
+final walletProvider = StreamProvider.family<WalletWithBalance?, int>(
+    (ref, id) => ref.watch(walletRepositoryProvider).watchWallet(id));
+
+/// Pilihan dompet di Catat: dompet aktif + dompet lama transaksi yang
+/// sedang diedit walau sudah diarsipkan. Argumen: id dompet asal & tujuan
+/// transaksi lama, mis. `(from: tx.walletId, to: tx.toWalletId)`;
+/// `(from: null, to: null)` untuk transaksi baru (= [walletsProvider]).
+final walletChoicesProvider =
+    StreamProvider.family<List<WalletWithBalance>, ({int? from, int? to})>(
+        (ref, keep) {
+  return ref
+      .watch(walletRepositoryProvider)
+      .watchWallets(includeArchived: true)
+      .map((list) => list
+          .where(
+              (w) => !w.wallet.archived || w.id == keep.from || w.id == keep.to)
+          .toList());
+});
+
 /// Total saldo dompet aktif.
 final totalBalanceProvider = StreamProvider<int>(
     (ref) => ref.watch(walletRepositoryProvider).watchTotalBalance());
@@ -129,6 +156,21 @@ final recentTransactionsProvider = StreamProvider.family<List<TxView>, int>(
 final transactionsProvider = StreamProvider.family<List<TxView>, TxFilter>(
     (ref, filter) =>
         ref.watch(transactionRepositoryProvider).watchTransactions(filter));
+
+/// Riwayat dikelompokkan per hari + total bersih harian. Paging: naikkan
+/// `limit` (mis. 50, 100, 150, ...) supaya grup hari tidak terpotong antar
+/// halaman; cek [transactionCountProvider] untuk tahu masih ada sisa.
+final transactionDaysProvider =
+    StreamProvider.family<List<TxDayGroup>, TxFilter>((ref, filter) => ref
+        .watch(transactionRepositoryProvider)
+        .watchTransactions(filter)
+        .map(groupTxByDay));
+
+/// Jumlah total transaksi yang cocok dengan filter (limit/offset diabaikan).
+final transactionCountProvider = StreamProvider.family<int, TxFilter>(
+    (ref, filter) => ref
+        .watch(transactionRepositoryProvider)
+        .watchCount(filter.copyWith(limit: 0, offset: 0)));
 
 /// Satu transaksi lengkap (layar edit); null jika sudah dihapus.
 final transactionProvider = StreamProvider.family<TxView?, int>(
@@ -171,6 +213,10 @@ final categoriesProvider = StreamProvider<List<Category>>(
 final categoriesByTypeProvider = StreamProvider.family<List<Category>, TxType>(
     (ref, type) =>
         ref.watch(categoryRepositoryProvider).watchCategories(type: type));
+
+/// Satu kategori (layar edit kategori); null jika sudah dihapus.
+final categoryProvider = StreamProvider.family<Category?, int>(
+    (ref, id) => ref.watch(categoryRepositoryProvider).watchById(id));
 
 // ─── Budget ──────────────────────────────────────────────────────────────
 

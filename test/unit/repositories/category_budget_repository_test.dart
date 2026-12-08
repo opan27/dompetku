@@ -1,5 +1,6 @@
 import 'package:dompetku/data/database.dart';
 import 'package:dompetku/data/providers.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'test_db.dart';
@@ -81,13 +82,15 @@ void main() {
       await spend(makanId, 100000, DateTime(2026, 3, 20));
       await spend(makanId, 999999, DateTime(2026, 2, 28)); // bulan lain
       await spend(transportId, 250000, DateTime(2026, 3, 5));
-      // Pemasukan & transfer tidak dihitung.
-      await txs.add(
+      // Pemasukan & transfer tidak dihitung. Repository kini menolak
+      // pemasukan berkategori pengeluaran, jadi data lama ini disisipkan
+      // langsung ke DB untuk memastikan query budget tetap kebal.
+      await db.into(db.transactions).insert(TransactionsCompanion.insert(
           type: TxType.income,
           amount: 5,
           walletId: cashId,
-          categoryId: makanId,
-          date: DateTime(2026, 3, 3));
+          categoryId: const Value(makanId),
+          date: DateTime(2026, 3, 3)));
 
       final list =
           await budgets.watchBudgets('2026-03', today: () => today).first;

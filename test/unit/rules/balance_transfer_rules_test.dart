@@ -170,9 +170,10 @@ void main() {
       // dipindah ke dompet arsip "keluar" dari total.
       await txs.add(
           type: TxType.income, amount: 1000, walletId: cashId, date: d);
-      await wallets.setArchived(danaId, true);
+      // Transfer baru ke dompet arsip ditolak, jadi transfer dulu lalu arsip.
       await txs.transfer(
           fromWalletId: cashId, toWalletId: danaId, amount: 400, date: d);
+      await wallets.setArchived(danaId, true);
       expect(await total(), 600);
       expect(await balanceOf(danaId), 400);
     });

@@ -160,6 +160,43 @@ class _Keep {
   const _Keep();
 }
 
+/// Satu hari di Riwayat: transaksinya + total bersih hari itu.
+class TxDayGroup {
+  const TxDayGroup({required this.day, required this.items});
+
+  /// Tanggal lokal jam 00.00.
+  final DateTime day;
+
+  /// Transaksi hari itu, urutan sama seperti input (terbaru dulu).
+  final List<TxView> items;
+
+  int get income => _sum(TxType.income);
+  int get expense => _sum(TxType.expense);
+
+  /// Total bersih = pemasukan − pengeluaran (transfer tidak dihitung).
+  int get net => income - expense;
+
+  int _sum(TxType type) => items
+      .where((v) => v.tx.type == type)
+      .fold<int>(0, (sum, v) => sum + v.tx.amount);
+}
+
+/// Kelompokkan transaksi per hari kalender lokal, urutan hari mengikuti
+/// urutan [list] (umumnya terbaru dulu). Dipakai Riwayat (PRD §6.7).
+List<TxDayGroup> groupTxByDay(List<TxView> list) {
+  final groups = <TxDayGroup>[];
+  for (final v in list) {
+    final d = v.tx.date.toLocal();
+    final day = DateTime(d.year, d.month, d.day);
+    if (groups.isEmpty || groups.last.day != day) {
+      groups.add(TxDayGroup(day: day, items: [v]));
+    } else {
+      groups.last.items.add(v);
+    }
+  }
+  return groups;
+}
+
 // ─── Budget ──────────────────────────────────────────────────────────────
 
 /// Budget satu kategori di satu bulan beserta pemakaiannya.
@@ -234,13 +271,16 @@ class DebtView {
 
   /// Hari menuju jatuh tempo dari [today] (negatif = lewat). Null jika
   /// tidak ada tanggal jatuh tempo.
+  ///
+  /// Dihitung per hari kalender **lokal**: [today] dan tanggal jatuh tempo
+  /// di-`toLocal()` dulu (input UTC aman), jam diabaikan, lalu selisihnya
+  /// dihitung lewat tanggal UTC supaya pergantian DST tidak menggeser hari.
   int? daysUntilDue(DateTime today) {
-    final due = debt.dueDate;
+    final due = debt.dueDate?.toLocal();
     if (due == null) return null;
-    final a = DateTime(today.year, today.month, today.day);
-    final b = DateTime(due.year, due.month, due.day);
-    return DateTime.utc(b.year, b.month, b.day)
-        .difference(DateTime.utc(a.year, a.month, a.day))
+    final now = today.toLocal();
+    return DateTime.utc(due.year, due.month, due.day)
+        .difference(DateTime.utc(now.year, now.month, now.day))
         .inDays;
   }
 

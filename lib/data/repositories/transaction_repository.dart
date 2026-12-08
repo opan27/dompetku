@@ -26,6 +26,18 @@ class TransactionRepository {
   Future<List<TxView>> getTransactions(TxFilter filter) =>
       _query(filter).get().then(_mapRows);
 
+  /// Jumlah transaksi yang cocok dengan [filter] (limit/offset diabaikan),
+  /// mis. untuk tahu masih ada halaman berikutnya di Riwayat.
+  Stream<int> watchCount(TxFilter filter) {
+    final t = _db.transactions;
+    final count = t.id.count();
+    final q = _db.selectOnly(t)
+      ..join(_joins())
+      ..addColumns([count])
+      ..where(_where(filter));
+    return q.watchSingle().map((r) => r.read(count) ?? 0);
+  }
+
   Future<Transaction?> getById(int id) =>
       (_db.select(_db.transactions)..where((t) => t.id.equals(id)))
           .getSingleOrNull();
@@ -39,21 +51,22 @@ class TransactionRepository {
     });
   }
 
-  JoinedSelectStatement<HasResultSet, dynamic> _joined() {
+  List<Join> _joins() {
     final toW = _toW;
     final t = _db.transactions;
-    return _db.select(t).join([
+    return [
       leftOuterJoin(_db.categories, _db.categories.id.equalsExp(t.categoryId)),
       innerJoin(_db.wallets, _db.wallets.id.equalsExp(t.walletId)),
       leftOuterJoin(toW, toW.id.equalsExp(t.toWalletId)),
-    ]);
+    ];
   }
 
-  JoinedSelectStatement<HasResultSet, dynamic> _query(TxFilter f) {
+  JoinedSelectStatement<HasResultSet, dynamic> _joined() =>
+      _db.select(_db.transactions).join(_joins());
+
+  Expression<bool> _where(TxFilter f) {
     final t = _db.transactions;
     final toW = _toW;
-    final q = _joined();
-
     Expression<bool> cond = const Constant(true);
     if (f.type != null) cond = cond & t.type.equalsValue(f.type);
     if (f.source != null) cond = cond & t.source.equalsValue(f.source);
@@ -76,11 +89,15 @@ class TransactionRepository {
               like(_db.wallets.name) |
               like(toW.name));
     }
-    q
-      ..where(cond)
+    return cond;
+  }
+
+  JoinedSelectStatement<HasResultSet, dynamic> _query(TxFilter f) {
+    final t = _db.transactions;
+    return _joined()
+      ..where(_where(f))
       ..orderBy([OrderingTerm.desc(t.date), OrderingTerm.desc(t.id)])
       ..limit(f.limit, offset: f.offset);
-    return q;
   }
 
   List<TxView> _mapRows(List<TypedResult> rows) => rows
@@ -163,26 +180,27 @@ class TransactionRepository {
     String note = '',
     DateTime? date,
     TxSource source = TxSource.manual,
-  }) async {
-    _validate(
-      type: type,
-      amount: amount,
-      walletId: walletId,
-      toWalletId: toWalletId,
-      categoryId: categoryId,
-    );
-    final isTransfer = type == TxType.transfer;
-    return _db.into(_db.transactions).insert(TransactionsCompanion.insert(
+  }) =>
+      _db.transaction(() async {
+        await _validate(
           type: type,
           amount: amount,
           walletId: walletId,
-          toWalletId: Value(isTransfer ? toWalletId : null),
-          categoryId: Value(isTransfer ? null : categoryId),
-          note: Value(note.trim()),
-          date: date ?? DateTime.now(),
-          source: Value(source),
-        ));
-  }
+          toWalletId: toWalletId,
+          categoryId: categoryId,
+        );
+        final isTransfer = type == TxType.transfer;
+        return _db.into(_db.transactions).insert(TransactionsCompanion.insert(
+              type: type,
+              amount: amount,
+              walletId: walletId,
+              toWalletId: Value(isTransfer ? toWalletId : null),
+              categoryId: Value(isTransfer ? null : categoryId),
+              note: Value(note.trim()),
+              date: date ?? DateTime.now(),
+              source: Value(source),
+            ));
+      });
 
   /// Transfer antar dompet: keluar dari [fromWalletId], masuk ke [toWalletId].
   Future<int> transfer({
@@ -203,23 +221,37 @@ class TransactionRepository {
 
   /// Simpan hasil edit (seluruh baris). Lempar [TxValidationException]
   /// jika data tidak valid.
-  Future<void> update(Transaction tx) async {
-    _validate(
-      type: tx.type,
-      amount: tx.amount,
-      walletId: tx.walletId,
-      toWalletId: tx.toWalletId,
-      categoryId: tx.categoryId,
-    );
-    final isTransfer = tx.type == TxType.transfer;
-    final clean = tx.copyWith(
-      toWalletId: Value(isTransfer ? tx.toWalletId : null),
-      categoryId: Value(isTransfer ? null : tx.categoryId),
-      note: tx.note.trim(),
-    );
-    final ok = await _db.update(_db.transactions).replace(clean);
-    if (!ok) throw const TxValidationException('Transaksinya sudah nggak ada.');
-  }
+  ///
+  /// Dompet yang sudah diarsipkan tetap boleh dipakai jika memang dompet
+  /// lama transaksi ini (edit transaksi lama); memindahkan ke dompet arsip
+  /// lain ditolak.
+  Future<void> update(Transaction tx) => _db.transaction(() async {
+        final old = await getById(tx.id);
+        if (old == null) {
+          throw const TxValidationException('Transaksinya sudah nggak ada.');
+        }
+        await _validate(
+          type: tx.type,
+          amount: tx.amount,
+          walletId: tx.walletId,
+          toWalletId: tx.toWalletId,
+          categoryId: tx.categoryId,
+          archivedOk: {
+            old.walletId,
+            if (old.toWalletId != null) old.toWalletId!
+          },
+        );
+        final isTransfer = tx.type == TxType.transfer;
+        final clean = tx.copyWith(
+          toWalletId: Value(isTransfer ? tx.toWalletId : null),
+          categoryId: Value(isTransfer ? null : tx.categoryId),
+          note: tx.note.trim(),
+        );
+        final ok = await _db.update(_db.transactions).replace(clean);
+        if (!ok) {
+          throw const TxValidationException('Transaksinya sudah nggak ada.');
+        }
+      });
 
   /// Hapus permanen. Mengembalikan baris yang dihapus (null jika tidak ada)
   /// supaya bisa dipulihkan dengan [restore] untuk tombol "Urungkan".
@@ -239,13 +271,16 @@ class TransactionRepository {
   static String escapeLike(String s) =>
       s.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_');
 
-  void _validate({
+  /// Cek aturan transaksi. [archivedOk] = id dompet arsip yang tetap boleh
+  /// dipakai (dompet lama saat edit).
+  Future<void> _validate({
     required TxType type,
     required int amount,
     required int walletId,
     int? toWalletId,
     int? categoryId,
-  }) {
+    Set<int> archivedOk = const {},
+  }) async {
     if (amount <= 0) {
       throw const TxValidationException('Nominalnya masih nol, isi dulu ya.');
     }
@@ -257,6 +292,40 @@ class TransactionRepository {
         throw const TxValidationException(
             'Dompet asal dan tujuan nggak boleh sama.');
       }
+    }
+
+    Future<void> checkWallet(int id, {required bool isTarget}) async {
+      final w = await (_db.select(_db.wallets)..where((w) => w.id.equals(id)))
+          .getSingleOrNull();
+      if (w == null) {
+        throw TxValidationException(isTarget
+            ? 'Dompet tujuannya nggak ketemu, pilih yang lain ya.'
+            : 'Dompetnya nggak ketemu, pilih yang lain ya.');
+      }
+      if (w.archived && !archivedOk.contains(id)) {
+        throw TxValidationException(
+            'Dompet "${w.name}" sudah diarsipkan, pilih dompet lain ya.');
+      }
+    }
+
+    await checkWallet(walletId, isTarget: false);
+    if (type == TxType.transfer) {
+      await checkWallet(toWalletId!, isTarget: true);
+      return; // transfer selalu tanpa kategori (diabaikan saat simpan)
+    }
+
+    if (categoryId == null) return;
+    final cat = await (_db.select(_db.categories)
+          ..where((c) => c.id.equals(categoryId)))
+        .getSingleOrNull();
+    if (cat == null) {
+      throw const TxValidationException(
+          'Kategorinya sudah nggak ada, pilih yang lain ya.');
+    }
+    if (cat.type != type) {
+      throw TxValidationException(type == TxType.expense
+          ? '"${cat.name}" itu kategori pemasukan, pilih kategori pengeluaran ya.'
+          : '"${cat.name}" itu kategori pengeluaran, pilih kategori pemasukan ya.');
     }
   }
 }

@@ -29,6 +29,10 @@ class CategoryRepository {
       (_db.select(_db.categories)..where((c) => c.id.equals(id)))
           .getSingleOrNull();
 
+  Stream<Category?> watchById(int id) =>
+      (_db.select(_db.categories)..where((c) => c.id.equals(id)))
+          .watchSingleOrNull();
+
   /// Tambah kategori; ditaruh paling akhir (sortOrder = maks + 1).
   Future<int> add({
     required String name,
@@ -71,11 +75,23 @@ class CategoryRepository {
     });
   }
 
+  /// Simpan nama/ikon/warna/tipe/urutan. Tipe kategori yang sudah dipakai
+  /// transaksi tidak boleh diganti (transaksinya jadi tidak cocok tipe).
   Future<void> update(Category category) async {
     _check(category.name, category.type);
-    await _db
-        .update(_db.categories)
-        .replace(category.copyWith(name: category.name.trim()));
+    await _db.transaction(() async {
+      final old = await getById(category.id);
+      if (old == null) {
+        throw const InvalidInputException('Kategorinya sudah nggak ada.');
+      }
+      if (old.type != category.type && await isInUse(category.id)) {
+        throw const InvalidInputException(
+            'Kategori ini sudah dipakai transaksi, jadi jenisnya nggak bisa diganti.');
+      }
+      await _db
+          .update(_db.categories)
+          .replace(category.copyWith(name: category.name.trim()));
+    });
   }
 
   /// True jika kategori dipakai transaksi.

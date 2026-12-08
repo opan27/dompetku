@@ -41,6 +41,15 @@ class WalletRepository {
             .toList());
   }
 
+  /// Satu dompet + saldo (termasuk yang diarsipkan); null jika tidak ada.
+  Stream<WalletWithBalance?> watchWallet(int id) =>
+      watchWallets(includeArchived: true).map((list) {
+        for (final w in list) {
+          if (w.id == id) return w;
+        }
+        return null;
+      });
+
   /// Total saldo = Σ saldo dompet yang tidak diarsipkan.
   Stream<int> watchTotalBalance() => watchWallets()
       .map((list) => list.fold<int>(0, (sum, w) => sum + w.balance));

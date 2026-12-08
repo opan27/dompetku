@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 part 'database.g.dart';
 
@@ -160,49 +161,98 @@ class AppDatabase extends _$AppDatabase {
           await _seed();
         },
         onUpgrade: (m, from, to) async {
-          if (from < 2) {
-            // v1 → v2: tabel riwayat, tagihan rutin, settings + index transaksi.
-            await m.createTable(goalDeposits);
-            await m.createTable(debtPayments);
-            await m.createTable(recurringBills);
-            await m.createTable(settings);
-            await m.createIndex(idxTransactionsDate);
-            await m.createIndex(idxTransactionsWalletId);
-            await m.createIndex(idxTransactionsCategoryId);
-            await m.createIndex(idxGoalDepositsGoalId);
-            await m.createIndex(idxDebtPaymentsDebtId);
+          // PRAGMA foreign_keys diabaikan SQLite di dalam transaksi, jadi
+          // dimatikan dulu di luar (perlu untuk rebuild tabel v3).
+          await customStatement('PRAGMA foreign_keys = OFF');
+          try {
+            // Seluruh langkah upgrade atomik: gagal di mana pun (termasuk
+            // pelanggaran FK) → rollback total, DB tetap di versi lama dan
+            // pembukaan berikutnya mengulang migrasi dari awal.
+            await transaction(() async {
+              if (from < 2) await _migrateToV2(m);
+              if (from < 3) await _migrateToV3(m);
+              await _migrationHook('foreign_key_check');
+              final broken =
+                  await customSelect('PRAGMA foreign_key_check').get();
+              if (broken.isNotEmpty) {
+                throw StateError('Migrasi v$from → v$to: ${broken.length} '
+                    'pelanggaran foreign key, dibatalkan.');
+              }
+              // user_version ikut di-commit bersama skema, supaya tidak ada
+              // jendela "skema sudah baru tapi versi masih lama".
+              await customStatement('PRAGMA user_version = $to');
+            });
+          } finally {
+            await customStatement('PRAGMA foreign_keys = ON');
           }
-          if (from < 3) await _migrateToV3(m);
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
         },
       );
 
-  /// v2 → v3: `categories.sort_order` (awal = id) dan CHECK(amount > 0) di
-  /// transactions. CHECK butuh rebuild tabel, jadi FK dimatikan selama
-  /// rebuild lalu dicek ulang dengan `PRAGMA foreign_key_check`.
-  Future<void> _migrateToV3(Migrator m) async {
-    await m.addColumn(categories, categories.sortOrder);
-    await customStatement('UPDATE categories SET sort_order = id');
+  /// Khusus test: dipanggil di titik-titik migrasi ([step] mis.
+  /// `'v3:addColumn'`). Lempar dari sini untuk mensimulasikan app mati di
+  /// tengah migrasi. Harus diset sebelum query pertama (DB dibuka lazy).
+  @visibleForTesting
+  Future<void> Function(String step)? debugMigrationHook;
 
-    await customStatement('PRAGMA foreign_keys = OFF');
-    try {
-      await transaction(() async {
-        // Baris lama dengan nominal ≤ 0 melanggar CHECK baru dan tidak
-        // mungkin dibuat lewat repository; dibuang supaya rebuild tidak gagal.
-        await customStatement('DELETE FROM transactions WHERE amount <= 0');
-        // alterTable menyalin data & membuat ulang index transaksi.
-        await m.alterTable(TableMigration(transactions));
-      });
-      final broken = await customSelect('PRAGMA foreign_key_check').get();
-      if (broken.isNotEmpty) {
-        throw StateError(
-            'Migrasi v3: ${broken.length} pelanggaran foreign key.');
+  Future<void> _migrationHook(String step) async {
+    final hook = debugMigrationHook;
+    if (hook != null) await hook(step);
+  }
+
+  /// v1 → v2: tabel riwayat, tagihan rutin, settings + index transaksi.
+  /// Idempoten: tabel dibuat `IF NOT EXISTS`, index hanya jika belum ada.
+  Future<void> _migrateToV2(Migrator m) async {
+    await m.createTable(goalDeposits);
+    await m.createTable(debtPayments);
+    await m.createTable(recurringBills);
+    await m.createTable(settings);
+    await _migrationHook('v2:tables');
+    for (final index in [
+      idxTransactionsDate,
+      idxTransactionsWalletId,
+      idxTransactionsCategoryId,
+      idxGoalDepositsGoalId,
+      idxDebtPaymentsDebtId,
+    ]) {
+      if (!await _exists('index', index.entityName)) {
+        await m.createIndex(index);
       }
-    } finally {
-      await customStatement('PRAGMA foreign_keys = ON');
     }
+  }
+
+  /// v2 → v3: `categories.sort_order` (awal = id) dan CHECK(amount > 0) di
+  /// transactions (butuh rebuild tabel). Dijalankan di dalam transaksi
+  /// migrasi dengan FK mati; FK dicek ulang sebelum commit. Idempoten:
+  /// kolom hanya ditambah (dan diisi) jika belum ada.
+  Future<void> _migrateToV3(Migrator m) async {
+    if (!await _hasColumn('categories', 'sort_order')) {
+      await m.addColumn(categories, categories.sortOrder);
+      await _migrationHook('v3:addColumn');
+      await customStatement('UPDATE categories SET sort_order = id');
+    }
+    // Baris lama dengan nominal ≤ 0 melanggar CHECK baru dan tidak mungkin
+    // dibuat lewat repository; dibuang supaya rebuild tidak gagal.
+    await customStatement('DELETE FROM transactions WHERE amount <= 0');
+    await _migrationHook('v3:delete');
+    // alterTable menyalin data & membuat ulang index transaksi.
+    await m.alterTable(TableMigration(transactions));
+    await _migrationHook('v3:rebuild');
+  }
+
+  Future<bool> _exists(String type, String name) async {
+    final rows = await customSelect(
+      'SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?',
+      variables: [Variable.withString(type), Variable.withString(name)],
+    ).get();
+    return rows.isNotEmpty;
+  }
+
+  Future<bool> _hasColumn(String table, String column) async {
+    final rows = await customSelect('PRAGMA table_info($table)').get();
+    return rows.any((r) => r.read<String>('name') == column);
   }
 
   Future<void> _seed() async {
@@ -335,6 +385,39 @@ class AppDatabase extends _$AppDatabase {
         .map((r) => CategoryTotal(r.readTable(categories), r.read(total) ?? 0))
         .toList());
   }
+
+  // ─── Pemeliharaan (backup & hapus semua data) ──────────────────────────
+
+  /// Salin isi DB ke file baru [path] secara konsisten (`VACUUM INTO`),
+  /// tanpa perlu menutup DB. Untuk backup (T-15). File tujuan tidak boleh
+  /// sudah ada. Jangan dipanggil di dalam transaksi.
+  Future<void> exportSnapshot(String path) =>
+      customStatement('VACUUM INTO ?', [path]);
+
+  /// "Hapus semua data" (PRD §6.11): kosongkan semua tabel (termasuk
+  /// settings) lalu isi ulang dompet & kategori bawaan dengan id dari 1.
+  /// Atomik. PIN di secure storage tidak tersentuh (urusan services).
+  Future<void> resetAllData() => transaction(() async {
+        // Anak dulu supaya FK tidak dilanggar.
+        for (final TableInfo t in [
+          goalDeposits,
+          debtPayments,
+          recurringBills,
+          budgets,
+          transactions,
+          goals,
+          debts,
+          categories,
+          wallets,
+          settings,
+        ]) {
+          await delete(t).go();
+        }
+        if (await _exists('table', 'sqlite_sequence')) {
+          await customStatement('DELETE FROM sqlite_sequence');
+        }
+        await _seed();
+      });
 
   Future<int> addTransaction(TransactionsCompanion tx) =>
       into(transactions).insert(tx);
