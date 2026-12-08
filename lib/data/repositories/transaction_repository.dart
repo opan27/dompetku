@@ -66,12 +66,15 @@ class TransactionRepository {
     if (f.to != null) cond = cond & t.date.isSmallerThanValue(f.to!);
     final query = f.query.trim();
     if (query.isNotEmpty) {
-      final pattern = '%$query%';
+      // Kata kunci dicari apa adanya: %, _ dan \ di-escape.
+      final pattern = '%${escapeLike(query)}%';
+      Expression<bool> like(GeneratedColumn<String> c) =>
+          c.like(pattern, escapeChar: r'\');
       cond = cond &
-          (t.note.like(pattern) |
-              _db.categories.name.like(pattern) |
-              _db.wallets.name.like(pattern) |
-              toW.name.like(pattern));
+          (like(t.note) |
+              like(_db.categories.name) |
+              like(_db.wallets.name) |
+              like(toW.name));
     }
     q
       ..where(cond)
@@ -117,15 +120,34 @@ class TransactionRepository {
   Stream<List<CategoryTotal>> watchExpenseByCategory(DateTime month) =>
       _db.watchExpenseByCategory(month);
 
+  /// Jendela baca streak (hari ke belakang dari hari ini).
+  static const streakWindowDays = 400;
+
   /// Streak hari berturut-turut yang punya transaksi (PRD §5).
   /// [today] dipanggil ulang tiap kali data berubah.
+  ///
+  /// Hanya membaca [streakWindowDays] hari terakhir (pakai index tanggal).
+  /// Jika streak menyentuh batas jendela, dihitung ulang dari seluruh data
+  /// supaya streak > 400 hari tetap benar. Pengelompokan per hari tetap di
+  /// Dart ([computeStreak], toLocal) agar konsisten dengan aturan bisnis.
   Stream<int> watchStreak(DateTime Function() today) {
+    final start = today().toLocal();
+    final from =
+        DateTime(start.year, start.month, start.day - streakWindowDays);
+    return _streakDates(from).watch().asyncMap((dates) async {
+      final now = today();
+      final streak = computeStreak(dates, now);
+      if (streak < streakWindowDays) return streak;
+      return computeStreak(await _streakDates(null).get(), now);
+    });
+  }
+
+  /// Tanggal transaksi unik sejak [from] (null = semua).
+  Selectable<DateTime> _streakDates(DateTime? from) {
     final t = _db.transactions;
-    final q = _db.selectOnly(t, distinct: true)
-      ..addColumns([t.date])
-      ..orderBy([OrderingTerm.desc(t.date)]);
-    return q.watch().map(
-        (rows) => computeStreak(rows.map((r) => r.read(t.date)!), today()));
+    final q = _db.selectOnly(t, distinct: true)..addColumns([t.date]);
+    if (from != null) q.where(t.date.isBiggerOrEqualValue(from));
+    return q.map((r) => r.read(t.date)!);
   }
 
   // ─── Tulis ─────────────────────────────────────────────────────────────
@@ -212,6 +234,10 @@ class TransactionRepository {
   /// Pulihkan transaksi hasil [delete] (id & createdAt sama seperti semula).
   Future<void> restore(Transaction tx) =>
       _db.into(_db.transactions).insert(tx, mode: InsertMode.insertOrReplace);
+
+  /// Escape karakter khusus LIKE (`\`, `%`, `_`) dengan escape `\`.
+  static String escapeLike(String s) =>
+      s.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_');
 
   void _validate({
     required TxType type,

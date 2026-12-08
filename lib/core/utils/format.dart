@@ -4,6 +4,7 @@ String rupiah(int v, {bool sign = false}) {
         RegExp(r'\B(?=(\d{3})+(?!\d))'),
         (_) => '.',
       );
-  final prefix = sign ? (v < 0 ? '−' : '+') : (v < 0 ? '−' : '');
+  // Nol tidak diberi tanda walau [sign] true.
+  final prefix = v < 0 ? '−' : (sign && v > 0 ? '+' : '');
   return '${prefix}Rp $s';
 }

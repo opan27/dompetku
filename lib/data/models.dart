@@ -105,28 +105,35 @@ class TxFilter {
   final int limit;
   final int offset;
 
+  /// Salin dengan perubahan. Field nullable bisa dikosongkan dengan
+  /// mengoper `null` secara eksplisit, mis. `f.copyWith(type: null)`;
+  /// field yang tidak dioper tetap seperti semula.
   TxFilter copyWith({
     String? query,
-    TxType? type,
-    TxSource? source,
-    int? walletId,
-    int? categoryId,
-    DateTime? from,
-    DateTime? to,
+    Object? type = _keep,
+    Object? source = _keep,
+    Object? walletId = _keep,
+    Object? categoryId = _keep,
+    Object? from = _keep,
+    Object? to = _keep,
     int? limit,
     int? offset,
   }) =>
       TxFilter(
         query: query ?? this.query,
-        type: type ?? this.type,
-        source: source ?? this.source,
-        walletId: walletId ?? this.walletId,
-        categoryId: categoryId ?? this.categoryId,
-        from: from ?? this.from,
-        to: to ?? this.to,
+        type: identical(type, _keep) ? this.type : type as TxType?,
+        source: identical(source, _keep) ? this.source : source as TxSource?,
+        walletId: identical(walletId, _keep) ? this.walletId : walletId as int?,
+        categoryId:
+            identical(categoryId, _keep) ? this.categoryId : categoryId as int?,
+        from: identical(from, _keep) ? this.from : from as DateTime?,
+        to: identical(to, _keep) ? this.to : to as DateTime?,
         limit: limit ?? this.limit,
         offset: offset ?? this.offset,
       );
+
+  /// Filter "semua" dengan [limit]/[offset] sama (reset semua filter).
+  TxFilter cleared() => TxFilter(limit: limit, offset: offset);
 
   @override
   bool operator ==(Object other) =>
@@ -144,6 +151,13 @@ class TxFilter {
   @override
   int get hashCode => Object.hash(
       query, type, source, walletId, categoryId, from, to, limit, offset);
+}
+
+/// Penanda "tidak diubah" untuk [TxFilter.copyWith].
+const Object _keep = _Keep();
+
+class _Keep {
+  const _Keep();
 }
 
 // ─── Budget ──────────────────────────────────────────────────────────────

@@ -10,12 +10,16 @@ class CategoryRepository {
 
   SimpleSelectStatement<$CategoriesTable, Category> _select(TxType? type) {
     final q = _db.select(_db.categories)
-      ..orderBy([(c) => OrderingTerm.asc(c.id)]);
+      ..orderBy([
+        (c) => OrderingTerm.asc(c.sortOrder),
+        (c) => OrderingTerm.asc(c.id),
+      ]);
     if (type != null) q.where((c) => c.type.equalsValue(type));
     return q;
   }
 
   /// Semua kategori, atau hanya [type] (expense/income).
+  /// Urut `sortOrder` lalu `id`.
   Stream<List<Category>> watchCategories({TxType? type}) =>
       _select(type).watch();
 
@@ -25,6 +29,7 @@ class CategoryRepository {
       (_db.select(_db.categories)..where((c) => c.id.equals(id)))
           .getSingleOrNull();
 
+  /// Tambah kategori; ditaruh paling akhir (sortOrder = maks + 1).
   Future<int> add({
     required String name,
     required TxType type,
@@ -32,8 +37,38 @@ class CategoryRepository {
     required String color,
   }) async {
     _check(name, type);
-    return _db.into(_db.categories).insert(CategoriesCompanion.insert(
-        name: name.trim(), type: type, icon: icon, color: color));
+    return _db.transaction(() async {
+      final maxOrder = _db.categories.sortOrder.max();
+      final row = await (_db.selectOnly(_db.categories)..addColumns([maxOrder]))
+          .getSingle();
+      final next = (row.read(maxOrder) ?? 0) + 1;
+      return _db.into(_db.categories).insert(CategoriesCompanion.insert(
+          name: name.trim(),
+          type: type,
+          icon: icon,
+          color: color,
+          sortOrder: Value(next)));
+    });
+  }
+
+  /// Simpan urutan baru: [idsInOrder] mendapat sortOrder 1, 2, 3, ... sesuai
+  /// posisinya (dalam satu transaksi DB). Boleh hanya sebagian kategori
+  /// (mis. satu tipe saja); kategori lain tidak diubah. Lempar
+  /// [InvalidInputException] jika ada id ganda atau id tidak dikenal.
+  Future<void> reorder(List<int> idsInOrder) async {
+    if (idsInOrder.toSet().length != idsInOrder.length) {
+      throw const InvalidInputException('Urutan kategori dobel.');
+    }
+    await _db.transaction(() async {
+      for (var i = 0; i < idsInOrder.length; i++) {
+        final n = await (_db.update(_db.categories)
+              ..where((c) => c.id.equals(idsInOrder[i])))
+            .write(CategoriesCompanion(sortOrder: Value(i + 1)));
+        if (n == 0) {
+          throw const InvalidInputException('Kategorinya sudah nggak ada.');
+        }
+      }
+    });
   }
 
   Future<void> update(Category category) async {

@@ -28,6 +28,9 @@ class Categories extends Table {
   IntColumn get type => intEnum<TxType>()(); // expense atau income
   TextColumn get icon => text()(); // nama ikon, mis. 'food'
   TextColumn get color => text()();
+
+  /// Urutan tampil (v3); kecil dulu, seri diurutkan dengan id.
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
 }
 
 @TableIndex(name: 'idx_transactions_date', columns: {#date})
@@ -36,7 +39,10 @@ class Categories extends Table {
 class Transactions extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get type => intEnum<TxType>()();
-  IntColumn get amount => integer()(); // rupiah, selalu positif
+  // Rupiah, selalu positif (CHECK di DB sejak v3).
+  IntColumn get amount => integer()
+      // ignore: recursive_getters
+      .check(amount.isBiggerThanValue(0))();
   @ReferenceName('outgoingTransactions')
   IntColumn get walletId => integer().references(Wallets, #id)();
   @ReferenceName('incomingTransfers')
@@ -145,7 +151,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? driftDatabase(name: 'dompetku'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -166,11 +172,38 @@ class AppDatabase extends _$AppDatabase {
             await m.createIndex(idxGoalDepositsGoalId);
             await m.createIndex(idxDebtPaymentsDebtId);
           }
+          if (from < 3) await _migrateToV3(m);
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
         },
       );
+
+  /// v2 → v3: `categories.sort_order` (awal = id) dan CHECK(amount > 0) di
+  /// transactions. CHECK butuh rebuild tabel, jadi FK dimatikan selama
+  /// rebuild lalu dicek ulang dengan `PRAGMA foreign_key_check`.
+  Future<void> _migrateToV3(Migrator m) async {
+    await m.addColumn(categories, categories.sortOrder);
+    await customStatement('UPDATE categories SET sort_order = id');
+
+    await customStatement('PRAGMA foreign_keys = OFF');
+    try {
+      await transaction(() async {
+        // Baris lama dengan nominal ≤ 0 melanggar CHECK baru dan tidak
+        // mungkin dibuat lewat repository; dibuang supaya rebuild tidak gagal.
+        await customStatement('DELETE FROM transactions WHERE amount <= 0');
+        // alterTable menyalin data & membuat ulang index transaksi.
+        await m.alterTable(TableMigration(transactions));
+      });
+      final broken = await customSelect('PRAGMA foreign_key_check').get();
+      if (broken.isNotEmpty) {
+        throw StateError(
+            'Migrasi v3: ${broken.length} pelanggaran foreign key.');
+      }
+    } finally {
+      await customStatement('PRAGMA foreign_keys = ON');
+    }
+  }
 
   Future<void> _seed() async {
     await batch((b) {
@@ -193,36 +226,50 @@ class AppDatabase extends _$AppDatabase {
             name: 'Makan',
             type: TxType.expense,
             icon: 'food',
-            color: '#FFDCC7'),
+            color: '#FFDCC7',
+            sortOrder: const Value(1)),
         CategoriesCompanion.insert(
             name: 'Transport',
             type: TxType.expense,
             icon: 'bike',
-            color: '#CFE6FF'),
+            color: '#CFE6FF',
+            sortOrder: const Value(2)),
         CategoriesCompanion.insert(
-            name: 'Kos', type: TxType.expense, icon: 'home', color: '#E4DBFF'),
+            name: 'Kos',
+            type: TxType.expense,
+            icon: 'home',
+            color: '#E4DBFF',
+            sortOrder: const Value(3)),
         CategoriesCompanion.insert(
             name: 'Kuota',
             type: TxType.expense,
             icon: 'wifi',
-            color: '#C9F2D0'),
+            color: '#C9F2D0',
+            sortOrder: const Value(4)),
         CategoriesCompanion.insert(
             name: 'Nongkrong',
             type: TxType.expense,
             icon: 'coffee',
-            color: '#FFD1E1'),
+            color: '#FFD1E1',
+            sortOrder: const Value(5)),
         CategoriesCompanion.insert(
             name: 'Belanja',
             type: TxType.expense,
             icon: 'bag',
-            color: '#FFF1A8'),
+            color: '#FFF1A8',
+            sortOrder: const Value(6)),
         CategoriesCompanion.insert(
-            name: 'Gaji', type: TxType.income, icon: 'work', color: '#C9F2D0'),
+            name: 'Gaji',
+            type: TxType.income,
+            icon: 'work',
+            color: '#C9F2D0',
+            sortOrder: const Value(7)),
         CategoriesCompanion.insert(
             name: 'Lainnya',
             type: TxType.income,
             icon: 'plus',
-            color: '#FFF1A8'),
+            color: '#FFF1A8',
+            sortOrder: const Value(8)),
       ]);
     });
   }

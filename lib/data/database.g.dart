@@ -381,8 +381,17 @@ class $CategoriesTable extends Categories
   late final GeneratedColumn<String> color = GeneratedColumn<String>(
       'color', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _sortOrderMeta =
+      const VerificationMeta('sortOrder');
   @override
-  List<GeneratedColumn> get $columns => [id, name, type, icon, color];
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+      'sort_order', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, name, type, icon, color, sortOrder];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -414,6 +423,10 @@ class $CategoriesTable extends Categories
     } else if (isInserting) {
       context.missing(_colorMeta);
     }
+    if (data.containsKey('sort_order')) {
+      context.handle(_sortOrderMeta,
+          sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta));
+    }
     return context;
   }
 
@@ -433,6 +446,8 @@ class $CategoriesTable extends Categories
           .read(DriftSqlType.string, data['${effectivePrefix}icon'])!,
       color: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}color'])!,
+      sortOrder: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}sort_order'])!,
     );
   }
 
@@ -451,12 +466,16 @@ class Category extends DataClass implements Insertable<Category> {
   final TxType type;
   final String icon;
   final String color;
+
+  /// Urutan tampil (v3); kecil dulu, seri diurutkan dengan id.
+  final int sortOrder;
   const Category(
       {required this.id,
       required this.name,
       required this.type,
       required this.icon,
-      required this.color});
+      required this.color,
+      required this.sortOrder});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -467,6 +486,7 @@ class Category extends DataClass implements Insertable<Category> {
     }
     map['icon'] = Variable<String>(icon);
     map['color'] = Variable<String>(color);
+    map['sort_order'] = Variable<int>(sortOrder);
     return map;
   }
 
@@ -477,6 +497,7 @@ class Category extends DataClass implements Insertable<Category> {
       type: Value(type),
       icon: Value(icon),
       color: Value(color),
+      sortOrder: Value(sortOrder),
     );
   }
 
@@ -490,6 +511,7 @@ class Category extends DataClass implements Insertable<Category> {
           .fromJson(serializer.fromJson<int>(json['type'])),
       icon: serializer.fromJson<String>(json['icon']),
       color: serializer.fromJson<String>(json['color']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
     );
   }
   @override
@@ -502,17 +524,24 @@ class Category extends DataClass implements Insertable<Category> {
           serializer.toJson<int>($CategoriesTable.$convertertype.toJson(type)),
       'icon': serializer.toJson<String>(icon),
       'color': serializer.toJson<String>(color),
+      'sortOrder': serializer.toJson<int>(sortOrder),
     };
   }
 
   Category copyWith(
-          {int? id, String? name, TxType? type, String? icon, String? color}) =>
+          {int? id,
+          String? name,
+          TxType? type,
+          String? icon,
+          String? color,
+          int? sortOrder}) =>
       Category(
         id: id ?? this.id,
         name: name ?? this.name,
         type: type ?? this.type,
         icon: icon ?? this.icon,
         color: color ?? this.color,
+        sortOrder: sortOrder ?? this.sortOrder,
       );
   Category copyWithCompanion(CategoriesCompanion data) {
     return Category(
@@ -521,6 +550,7 @@ class Category extends DataClass implements Insertable<Category> {
       type: data.type.present ? data.type.value : this.type,
       icon: data.icon.present ? data.icon.value : this.icon,
       color: data.color.present ? data.color.value : this.color,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
     );
   }
 
@@ -531,13 +561,14 @@ class Category extends DataClass implements Insertable<Category> {
           ..write('name: $name, ')
           ..write('type: $type, ')
           ..write('icon: $icon, ')
-          ..write('color: $color')
+          ..write('color: $color, ')
+          ..write('sortOrder: $sortOrder')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, type, icon, color);
+  int get hashCode => Object.hash(id, name, type, icon, color, sortOrder);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -546,7 +577,8 @@ class Category extends DataClass implements Insertable<Category> {
           other.name == this.name &&
           other.type == this.type &&
           other.icon == this.icon &&
-          other.color == this.color);
+          other.color == this.color &&
+          other.sortOrder == this.sortOrder);
 }
 
 class CategoriesCompanion extends UpdateCompanion<Category> {
@@ -555,12 +587,14 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
   final Value<TxType> type;
   final Value<String> icon;
   final Value<String> color;
+  final Value<int> sortOrder;
   const CategoriesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.type = const Value.absent(),
     this.icon = const Value.absent(),
     this.color = const Value.absent(),
+    this.sortOrder = const Value.absent(),
   });
   CategoriesCompanion.insert({
     this.id = const Value.absent(),
@@ -568,6 +602,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     required TxType type,
     required String icon,
     required String color,
+    this.sortOrder = const Value.absent(),
   })  : name = Value(name),
         type = Value(type),
         icon = Value(icon),
@@ -578,6 +613,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     Expression<int>? type,
     Expression<String>? icon,
     Expression<String>? color,
+    Expression<int>? sortOrder,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -585,6 +621,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
       if (type != null) 'type': type,
       if (icon != null) 'icon': icon,
       if (color != null) 'color': color,
+      if (sortOrder != null) 'sort_order': sortOrder,
     });
   }
 
@@ -593,13 +630,15 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
       Value<String>? name,
       Value<TxType>? type,
       Value<String>? icon,
-      Value<String>? color}) {
+      Value<String>? color,
+      Value<int>? sortOrder}) {
     return CategoriesCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
       type: type ?? this.type,
       icon: icon ?? this.icon,
       color: color ?? this.color,
+      sortOrder: sortOrder ?? this.sortOrder,
     );
   }
 
@@ -622,6 +661,9 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     if (color.present) {
       map['color'] = Variable<String>(color.value);
     }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
     return map;
   }
 
@@ -632,7 +674,8 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
           ..write('name: $name, ')
           ..write('type: $type, ')
           ..write('icon: $icon, ')
-          ..write('color: $color')
+          ..write('color: $color, ')
+          ..write('sortOrder: $sortOrder')
           ..write(')'))
         .toString();
   }
@@ -662,7 +705,9 @@ class $TransactionsTable extends Transactions
   @override
   late final GeneratedColumn<int> amount = GeneratedColumn<int>(
       'amount', aliasedName, false,
-      type: DriftSqlType.int, requiredDuringInsert: true);
+      check: () => ComparableExpr(amount).isBiggerThanValue(0),
+      type: DriftSqlType.int,
+      requiredDuringInsert: true);
   static const VerificationMeta _walletIdMeta =
       const VerificationMeta('walletId');
   @override
@@ -3673,6 +3718,7 @@ typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
   required TxType type,
   required String icon,
   required String color,
+  Value<int> sortOrder,
 });
 typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
   Value<int> id,
@@ -3680,6 +3726,7 @@ typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
   Value<TxType> type,
   Value<String> icon,
   Value<String> color,
+  Value<int> sortOrder,
 });
 
 final class $$CategoriesTableReferences
@@ -3757,6 +3804,9 @@ class $$CategoriesTableFilterComposer
 
   ColumnFilters<String> get color => $composableBuilder(
       column: $table.color, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+      column: $table.sortOrder, builder: (column) => ColumnFilters(column));
 
   Expression<bool> transactionsRefs(
       Expression<bool> Function($$TransactionsTableFilterComposer f) f) {
@@ -3845,6 +3895,9 @@ class $$CategoriesTableOrderingComposer
 
   ColumnOrderings<String> get color => $composableBuilder(
       column: $table.color, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+      column: $table.sortOrder, builder: (column) => ColumnOrderings(column));
 }
 
 class $$CategoriesTableAnnotationComposer
@@ -3870,6 +3923,9 @@ class $$CategoriesTableAnnotationComposer
 
   GeneratedColumn<String> get color =>
       $composableBuilder(column: $table.color, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
 
   Expression<T> transactionsRefs<T extends Object>(
       Expression<T> Function($$TransactionsTableAnnotationComposer a) f) {
@@ -3964,6 +4020,7 @@ class $$CategoriesTableTableManager extends RootTableManager<
             Value<TxType> type = const Value.absent(),
             Value<String> icon = const Value.absent(),
             Value<String> color = const Value.absent(),
+            Value<int> sortOrder = const Value.absent(),
           }) =>
               CategoriesCompanion(
             id: id,
@@ -3971,6 +4028,7 @@ class $$CategoriesTableTableManager extends RootTableManager<
             type: type,
             icon: icon,
             color: color,
+            sortOrder: sortOrder,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -3978,6 +4036,7 @@ class $$CategoriesTableTableManager extends RootTableManager<
             required TxType type,
             required String icon,
             required String color,
+            Value<int> sortOrder = const Value.absent(),
           }) =>
               CategoriesCompanion.insert(
             id: id,
@@ -3985,6 +4044,7 @@ class $$CategoriesTableTableManager extends RootTableManager<
             type: type,
             icon: icon,
             color: color,
+            sortOrder: sortOrder,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (

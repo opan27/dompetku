@@ -2,6 +2,8 @@
 // tabel seperti Wallet, Transaction, TxType). UI hanya memakai provider di sini,
 // tidak menulis query sendiri. Stream = data tampil (realtime), method
 // repository (Future) = aksi.
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'business_rules.dart';
@@ -35,6 +37,55 @@ final dbProvider = Provider<AppDatabase>((ref) {
 
 /// Sumber waktu "sekarang"; override di test supaya deterministik.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// Tanggal "hari ini" (lokal, jam 00.00) dari [clockProvider].
+///
+/// Berganti otomatis saat lewat tengah malam (Timer ke 00.00 berikutnya).
+/// Timer bisa terlewat saat app di background, jadi UI **wajib** memanggil
+/// `refresh()` ketika app kembali aktif, mis. di root widget:
+///
+/// ```dart
+/// @override
+/// void didChangeAppLifecycleState(AppLifecycleState state) {
+///   if (state == AppLifecycleState.resumed) {
+///     ref.read(todayProvider.notifier).refresh();
+///   }
+/// }
+/// ```
+///
+/// Semua provider "bulan/hari berjalan" (streak, ringkasan bulan, budget)
+/// watch provider ini, jadi ikut berganti tanpa perubahan DB.
+final todayProvider =
+    NotifierProvider<TodayNotifier, DateTime>(TodayNotifier.new);
+
+class TodayNotifier extends Notifier<DateTime> {
+  Timer? _timer;
+
+  @override
+  DateTime build() {
+    ref.watch(clockProvider);
+    ref.onDispose(() => _timer?.cancel());
+    return _readAndSchedule();
+  }
+
+  /// Baca ulang jam; state hanya berubah jika tanggalnya berganti.
+  void refresh() {
+    final today = _readAndSchedule();
+    if (today != state) state = today;
+  }
+
+  DateTime _readAndSchedule() {
+    final now = ref.read(clockProvider)().toLocal();
+    final today = DateTime(now.year, now.month, now.day);
+    final next = DateTime(now.year, now.month, now.day + 1);
+    _timer?.cancel();
+    // +1 ms supaya pasti sudah lewat 00.00; kalau Timer kecepetan,
+    // refresh() menjadwalkan ulang sendiri.
+    _timer =
+        Timer(next.difference(now) + const Duration(milliseconds: 1), refresh);
+    return today;
+  }
+}
 
 // ─── Repository (aksi) ───────────────────────────────────────────────────
 
@@ -92,10 +143,10 @@ final monthSummaryProvider = StreamProvider.family<MonthSummary, DateTime>(
 
 /// Ringkasan bulan berjalan (chip ▲ masuk / ▼ keluar di Beranda).
 final currentMonthSummaryProvider = StreamProvider<MonthSummary>((ref) {
-  final now = ref.watch(clockProvider)();
+  final today = ref.watch(todayProvider);
   return ref
       .watch(transactionRepositoryProvider)
-      .watchMonthSummary(DateTime(now.year, now.month));
+      .watchMonthSummary(DateTime(today.year, today.month));
 });
 
 /// Total pengeluaran per kategori di satu bulan.
@@ -104,10 +155,11 @@ final expenseByCategoryProvider =
         .watch(transactionRepositoryProvider)
         .watchExpenseByCategory(DateTime(month.year, month.month)));
 
-/// Streak hari berturut-turut yang punya transaksi.
-final streakProvider = StreamProvider<int>((ref) => ref
-    .watch(transactionRepositoryProvider)
-    .watchStreak(ref.watch(clockProvider)));
+/// Streak hari berturut-turut yang punya transaksi (ikut [todayProvider]).
+final streakProvider = StreamProvider<int>((ref) {
+  final today = ref.watch(todayProvider);
+  return ref.watch(transactionRepositoryProvider).watchStreak(() => today);
+});
 
 // ─── Kategori ────────────────────────────────────────────────────────────
 
@@ -123,27 +175,35 @@ final categoriesByTypeProvider = StreamProvider.family<List<Category>, TxType>(
 // ─── Budget ──────────────────────────────────────────────────────────────
 
 /// Budget satu bulan (`yyyy-MM`) + terpakai, status, sisa per hari.
-final budgetsProvider = StreamProvider.family<List<BudgetUsage>, String>(
-    (ref, month) => ref
-        .watch(budgetRepositoryProvider)
-        .watchBudgets(month, today: ref.watch(clockProvider)));
-
-/// Budget bulan berjalan.
-final currentBudgetsProvider = StreamProvider<List<BudgetUsage>>((ref) {
-  final clock = ref.watch(clockProvider);
+/// Sisa per hari dihitung terhadap [todayProvider].
+final budgetsProvider =
+    StreamProvider.family<List<BudgetUsage>, String>((ref, month) {
+  final today = ref.watch(todayProvider);
   return ref
       .watch(budgetRepositoryProvider)
-      .watchBudgets(monthKey(clock()), today: clock);
+      .watchBudgets(month, today: () => today);
+});
+
+/// Budget bulan berjalan (ikut [todayProvider]).
+final currentBudgetsProvider = StreamProvider<List<BudgetUsage>>((ref) {
+  final today = ref.watch(todayProvider);
+  return ref
+      .watch(budgetRepositoryProvider)
+      .watchBudgets(monthKey(today), today: () => today);
 });
 
 /// Budget bulan berjalan dengan status terburuk (kartu peringatan Beranda);
 /// null jika semua aman.
 final worstBudgetProvider = StreamProvider<BudgetUsage?>((ref) {
-  final clock = ref.watch(clockProvider);
+  final today = ref.watch(todayProvider);
   return ref
       .watch(budgetRepositoryProvider)
-      .watchWorstBudget(monthKey(clock()), today: clock);
+      .watchWorstBudget(monthKey(today), today: () => today);
 });
+
+/// Kunci bulan berjalan `yyyy-MM` (ikut [todayProvider]).
+final currentMonthKeyProvider =
+    Provider<String>((ref) => monthKey(ref.watch(todayProvider)));
 
 // ─── Target ──────────────────────────────────────────────────────────────
 
