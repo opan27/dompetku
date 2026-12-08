@@ -1,0 +1,236 @@
+import 'package:drift/drift.dart';
+
+import '../business_rules.dart';
+import '../database.dart';
+import '../models.dart';
+
+/// Transaksi: daftar, tambah/edit/hapus (+ urungkan), transfer, ringkasan.
+class TransactionRepository {
+  TransactionRepository(this._db);
+  final AppDatabase _db;
+
+  /// Alias tabel dompet untuk dompet tujuan transfer.
+  late final $WalletsTable _toW = _db.alias(_db.wallets, 'to_wallet');
+
+  // ─── Baca ──────────────────────────────────────────────────────────────
+
+  /// Transaksi terbaru (urut tanggal terbaru) beserta kategori & dompet.
+  Stream<List<TxView>> watchRecent({int limit = 5}) =>
+      watchTransactions(TxFilter(limit: limit));
+
+  /// Daftar transaksi dengan filter, cari, dan pagination (Riwayat).
+  Stream<List<TxView>> watchTransactions(TxFilter filter) =>
+      _query(filter).watch().map(_mapRows);
+
+  /// Versi sekali ambil dari [watchTransactions] (mis. untuk export).
+  Future<List<TxView>> getTransactions(TxFilter filter) =>
+      _query(filter).get().then(_mapRows);
+
+  Future<Transaction?> getById(int id) =>
+      (_db.select(_db.transactions)..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+
+  /// Satu transaksi lengkap (untuk layar edit).
+  Stream<TxView?> watchById(int id) {
+    final q = _joined()..where(_db.transactions.id.equals(id));
+    return q.watch().map((rows) {
+      final list = _mapRows(rows);
+      return list.isEmpty ? null : list.first;
+    });
+  }
+
+  JoinedSelectStatement<HasResultSet, dynamic> _joined() {
+    final toW = _toW;
+    final t = _db.transactions;
+    return _db.select(t).join([
+      leftOuterJoin(_db.categories, _db.categories.id.equalsExp(t.categoryId)),
+      innerJoin(_db.wallets, _db.wallets.id.equalsExp(t.walletId)),
+      leftOuterJoin(toW, toW.id.equalsExp(t.toWalletId)),
+    ]);
+  }
+
+  JoinedSelectStatement<HasResultSet, dynamic> _query(TxFilter f) {
+    final t = _db.transactions;
+    final toW = _toW;
+    final q = _joined();
+
+    Expression<bool> cond = const Constant(true);
+    if (f.type != null) cond = cond & t.type.equalsValue(f.type);
+    if (f.source != null) cond = cond & t.source.equalsValue(f.source);
+    if (f.walletId != null) {
+      cond = cond &
+          (t.walletId.equals(f.walletId!) | t.toWalletId.equals(f.walletId!));
+    }
+    if (f.categoryId != null) cond = cond & t.categoryId.equals(f.categoryId!);
+    if (f.from != null) cond = cond & t.date.isBiggerOrEqualValue(f.from!);
+    if (f.to != null) cond = cond & t.date.isSmallerThanValue(f.to!);
+    final query = f.query.trim();
+    if (query.isNotEmpty) {
+      final pattern = '%$query%';
+      cond = cond &
+          (t.note.like(pattern) |
+              _db.categories.name.like(pattern) |
+              _db.wallets.name.like(pattern) |
+              toW.name.like(pattern));
+    }
+    q
+      ..where(cond)
+      ..orderBy([OrderingTerm.desc(t.date), OrderingTerm.desc(t.id)])
+      ..limit(f.limit, offset: f.offset);
+    return q;
+  }
+
+  List<TxView> _mapRows(List<TypedResult> rows) => rows
+      .map((r) => TxView(
+            r.readTable(_db.transactions),
+            r.readTableOrNull(_db.categories),
+            r.readTable(_db.wallets),
+            r.readTableOrNull(_toW),
+          ))
+      .toList();
+
+  /// Pemasukan & pengeluaran satu bulan (transfer tidak dihitung).
+  Stream<MonthSummary> watchMonthSummary(DateTime month) {
+    final t = _db.transactions;
+    final range = monthRange(month);
+    final total = t.amount.sum();
+    final q = _db.selectOnly(t)
+      ..addColumns([t.type, total])
+      ..where(t.date.isBiggerOrEqualValue(range.start) &
+          t.date.isSmallerThanValue(range.end) &
+          t.type.isInValues([TxType.income, TxType.expense]))
+      ..groupBy([t.type]);
+    return q.watch().map((rows) {
+      var income = 0;
+      var expense = 0;
+      for (final r in rows) {
+        final type = t.type.converter.fromSql(r.read(t.type)!);
+        final sum = r.read(total) ?? 0;
+        if (type == TxType.income) income = sum;
+        if (type == TxType.expense) expense = sum;
+      }
+      return MonthSummary(income: income, expense: expense);
+    });
+  }
+
+  /// Total pengeluaran per kategori di satu bulan (urut terbesar).
+  Stream<List<CategoryTotal>> watchExpenseByCategory(DateTime month) =>
+      _db.watchExpenseByCategory(month);
+
+  /// Streak hari berturut-turut yang punya transaksi (PRD §5).
+  /// [today] dipanggil ulang tiap kali data berubah.
+  Stream<int> watchStreak(DateTime Function() today) {
+    final t = _db.transactions;
+    final q = _db.selectOnly(t, distinct: true)
+      ..addColumns([t.date])
+      ..orderBy([OrderingTerm.desc(t.date)]);
+    return q.watch().map(
+        (rows) => computeStreak(rows.map((r) => r.read(t.date)!), today()));
+  }
+
+  // ─── Tulis ─────────────────────────────────────────────────────────────
+
+  /// Tambah pengeluaran/pemasukan/transfer. Mengembalikan id baru.
+  /// Lempar [TxValidationException] jika data tidak valid.
+  Future<int> add({
+    required TxType type,
+    required int amount,
+    required int walletId,
+    int? toWalletId,
+    int? categoryId,
+    String note = '',
+    DateTime? date,
+    TxSource source = TxSource.manual,
+  }) async {
+    _validate(
+      type: type,
+      amount: amount,
+      walletId: walletId,
+      toWalletId: toWalletId,
+      categoryId: categoryId,
+    );
+    final isTransfer = type == TxType.transfer;
+    return _db.into(_db.transactions).insert(TransactionsCompanion.insert(
+          type: type,
+          amount: amount,
+          walletId: walletId,
+          toWalletId: Value(isTransfer ? toWalletId : null),
+          categoryId: Value(isTransfer ? null : categoryId),
+          note: Value(note.trim()),
+          date: date ?? DateTime.now(),
+          source: Value(source),
+        ));
+  }
+
+  /// Transfer antar dompet: keluar dari [fromWalletId], masuk ke [toWalletId].
+  Future<int> transfer({
+    required int fromWalletId,
+    required int toWalletId,
+    required int amount,
+    String note = '',
+    DateTime? date,
+  }) =>
+      add(
+        type: TxType.transfer,
+        amount: amount,
+        walletId: fromWalletId,
+        toWalletId: toWalletId,
+        note: note,
+        date: date,
+      );
+
+  /// Simpan hasil edit (seluruh baris). Lempar [TxValidationException]
+  /// jika data tidak valid.
+  Future<void> update(Transaction tx) async {
+    _validate(
+      type: tx.type,
+      amount: tx.amount,
+      walletId: tx.walletId,
+      toWalletId: tx.toWalletId,
+      categoryId: tx.categoryId,
+    );
+    final isTransfer = tx.type == TxType.transfer;
+    final clean = tx.copyWith(
+      toWalletId: Value(isTransfer ? tx.toWalletId : null),
+      categoryId: Value(isTransfer ? null : tx.categoryId),
+      note: tx.note.trim(),
+    );
+    final ok = await _db.update(_db.transactions).replace(clean);
+    if (!ok) throw const TxValidationException('Transaksinya sudah nggak ada.');
+  }
+
+  /// Hapus permanen. Mengembalikan baris yang dihapus (null jika tidak ada)
+  /// supaya bisa dipulihkan dengan [restore] untuk tombol "Urungkan".
+  Future<Transaction?> delete(int id) => _db.transaction(() async {
+        final tx = await getById(id);
+        if (tx == null) return null;
+        await (_db.delete(_db.transactions)..where((t) => t.id.equals(id)))
+            .go();
+        return tx;
+      });
+
+  /// Pulihkan transaksi hasil [delete] (id & createdAt sama seperti semula).
+  Future<void> restore(Transaction tx) =>
+      _db.into(_db.transactions).insert(tx, mode: InsertMode.insertOrReplace);
+
+  void _validate({
+    required TxType type,
+    required int amount,
+    required int walletId,
+    int? toWalletId,
+    int? categoryId,
+  }) {
+    if (amount <= 0) {
+      throw const TxValidationException('Nominalnya masih nol, isi dulu ya.');
+    }
+    if (type == TxType.transfer) {
+      if (toWalletId == null) {
+        throw const TxValidationException('Pilih dompet tujuan dulu.');
+      }
+      if (toWalletId == walletId) {
+        throw const TxValidationException(
+            'Dompet asal dan tujuan nggak boleh sama.');
+      }
+    }
+  }
+}

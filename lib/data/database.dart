@@ -303,10 +303,15 @@ class WalletBalance {
 }
 
 class TxView {
-  TxView(this.tx, this.category, this.wallet);
+  TxView(this.tx, this.category, this.wallet, [this.toWallet]);
   final Transaction tx;
   final Category? category;
+
+  /// Dompet asal (untuk transfer) atau dompet transaksi.
   final Wallet wallet;
+
+  /// Dompet tujuan, khusus transfer.
+  final Wallet? toWallet;
 }
 
 class CategoryTotal {
