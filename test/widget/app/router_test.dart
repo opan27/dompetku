@@ -104,7 +104,7 @@ void main() {
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
       expect(find.byType(type), findsOneWidget, reason: label);
-      expect(find.text('Segera hadir'), findsOneWidget);
+      // Isi layar tidak dicek di sini karena placeholder diganti bertahap oleh task M1.
       await tester.tap(find.byTooltip('Kembali'));
       await tester.pumpAndSettle();
       expect(find.byType(AccountScreen), findsOneWidget);
