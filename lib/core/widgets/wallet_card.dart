@@ -88,24 +88,30 @@ class WalletCard extends StatelessWidget {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(AppSpace.card),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ExcludeSemantics(child: _info()),
-                if (_showActions) ...[
-                  const SizedBox(height: AppSpace.lg),
-                  _actions(),
-                ],
-              ],
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _infoButton(),
+              if (_showActions)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(AppSpace.card, 0, AppSpace.card, AppSpace.card),
+                  child: _actions(),
+                ),
+            ],
           ),
         ],
       ),
     );
 
+    // Kontainer tanpa aksi: area info & tiap tombol aksi jadi node saudara,
+    // jadi tidak ada tombol di dalam tombol (TalkBack/VoiceOver).
+    return Semantics(container: true, explicitChildNodes: true, child: card);
+  }
+
+  /// Area info (nama, jenis, saldo) = satu tombol "pilih dompet". Tap di sini
+  /// tidak menangkap tap baris aksi karena baris aksi ada di luar area ini.
+  Widget _infoButton() {
     final enabled = onTap != null;
     return Semantics(
       container: true,
@@ -118,7 +124,16 @@ class WalletCard extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         excludeFromSemantics: true,
         onTap: onTap,
-        child: card,
+        child: Padding(
+          // Jarak ke baris aksi (lg) ikut masuk area tap info.
+          padding: EdgeInsets.fromLTRB(
+            AppSpace.card,
+            AppSpace.card,
+            AppSpace.card,
+            _showActions ? AppSpace.lg : AppSpace.card,
+          ),
+          child: ExcludeSemantics(child: _info()),
+        ),
       ),
     );
   }

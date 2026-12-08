@@ -1,15 +1,11 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'app_router.dart';
 import 'core/theme.dart';
-import 'features/add/add_screen.dart';
-import 'features/dev/gallery_screen.dart';
-import 'features/home/home_screen.dart';
-import 'features/lock/pin_screen.dart';
+import 'data/providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,19 +13,35 @@ Future<void> main() async {
   runApp(const ProviderScope(child: DompetkuApp()));
 }
 
-final _router = GoRouter(
-  initialLocation: '/lock',
-  routes: [
-    GoRoute(path: '/lock', builder: (_, __) => const PinScreen()),
-    GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
-    GoRoute(path: '/add', builder: (_, __) => const AddScreen()),
-    // Galeri komponen: hanya ada di build debug, tidak ikut rilis.
-    if (kDebugMode) GoRoute(path: GalleryScreen.routePath, builder: (_, __) => const GalleryScreen()),
-  ],
-);
-
-class DompetkuApp extends StatelessWidget {
+/// Root app. Juga memantau siklus hidup app: saat kembali dibuka (resumed),
+/// tanggal "hari ini" dibaca ulang karena Timer tengah malam bisa terlewat
+/// selama app di background.
+class DompetkuApp extends ConsumerStatefulWidget {
   const DompetkuApp({super.key});
+
+  @override
+  ConsumerState<DompetkuApp> createState() => _DompetkuAppState();
+}
+
+class _DompetkuAppState extends ConsumerState<DompetkuApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(todayProvider.notifier).refresh();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +49,7 @@ class DompetkuApp extends StatelessWidget {
       title: 'Dompetku',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
-      routerConfig: _router,
+      routerConfig: ref.watch(routerProvider),
       locale: const Locale('id'),
       supportedLocales: const [Locale('id'), Locale('en')],
       localizationsDelegates: const [

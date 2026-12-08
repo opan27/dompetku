@@ -232,7 +232,7 @@ void main() {
       await tester.pumpWidget(wrap(card(onTap: () => taps++)));
       final label = 'Dompet BCA, Bank, saldo ${rupiah(2800000)}';
       expect(
-        tester.getSemantics(find.byType(WalletCard)),
+        tester.getSemantics(find.bySemanticsLabel(label)),
         containsSemantics(label: label, isButton: true, isSelected: false, hasTapAction: true),
       );
       await tester.tap(find.text('BCA'));
@@ -246,10 +246,63 @@ void main() {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(wrap(card()));
       expect(
-        tester.getSemantics(find.byType(WalletCard)),
+        tester.getSemantics(find.bySemanticsLabel('Dompet BCA, Bank, saldo ${rupiah(2800000)}')),
         containsSemantics(hasTapAction: false, isEnabled: false),
       );
       handle.dispose();
+    });
+
+    testWidgets('terpilih: tidak ada tombol di dalam tombol; aksi jadi saudara area info', (tester) async {
+      final handle = tester.ensureSemantics();
+      final log = <String>[];
+      await tester.pumpWidget(wrap(card(
+        selected: true,
+        onTap: () => log.add('pilih'),
+        onTopUp: () => log.add('topup'),
+        onTransfer: () => log.add('transfer'),
+        onHistory: () => log.add('riwayat'),
+      )));
+      await tester.pumpAndSettle();
+      expectNoNestedButtons(tester);
+
+      final label = 'Dompet BCA, Bank, saldo ${rupiah(2800000)}';
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(label)),
+        containsSemantics(isButton: true, isSelected: true, hasTapAction: true),
+      );
+      // Tap semantik tiap node memanggil callback-nya sendiri saja.
+      tester.semantics.tap(find.semantics.byLabel(label));
+      for (final a in ['Top up', 'Transfer', 'Riwayat']) {
+        tester.semantics.tap(find.semantics.byLabel('$a BCA'));
+      }
+      expect(log, ['pilih', 'topup', 'transfer', 'riwayat']);
+
+      // Tap jari di tombol aksi tidak ikut memilih kartu.
+      log.clear();
+      for (final a in ['Top up', 'Transfer', 'Riwayat']) {
+        await tester.tap(find.text(a));
+        await tester.pumpAndSettle();
+      }
+      expect(log, ['topup', 'transfer', 'riwayat']);
+      handle.dispose();
+    });
+
+    testWidgets('tampilan sama: padding kartu 16 & jarak info↔aksi 10', (tester) async {
+      await tester.pumpWidget(wrap(SizedBox(
+        width: 340,
+        child: card(selected: true, onTap: () {}, onTopUp: () {}, onTransfer: () {}, onHistory: () {}),
+      )));
+      await tester.pumpAndSettle();
+      final cardRect = tester.getRect(find.byType(WalletCard));
+      // Garis 3 + padding 16 = isi mulai 19 px dari tepi kartu (kartu naik −2,−2 saat terpilih).
+      final nameTop = tester.getTopLeft(find.text('BCA'));
+      expect(nameTop.dx - cardRect.left, AppStroke.thick + AppSpace.card + AppShadow.liftOffset.dx);
+      final topUp = find.ancestor(of: find.text('Top up'), matching: find.byType(BrutalPressable));
+      final saldo = find.ancestor(of: find.text(rupiah(2800000)), matching: find.byType(FittedBox));
+      // Tombol aksi 40 px dipusatkan di area sentuh 44 px.
+      final actionTop = tester.getTopLeft(topUp).dy;
+      expect(actionTop - tester.getBottomLeft(saldo).dy, AppSpace.lg);
+      expect(cardRect.bottom - tester.getBottomLeft(topUp).dy, AppStroke.thick + AppSpace.card - AppShadow.liftOffset.dy);
     });
   });
 }

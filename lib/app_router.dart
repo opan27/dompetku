@@ -1,0 +1,102 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import 'features/account/account_screen.dart';
+import 'features/add/add_screen.dart';
+import 'features/backup/backup_screen.dart';
+import 'features/budget/budget_screen.dart';
+import 'features/categories/categories_screen.dart';
+import 'features/dev/gallery_screen.dart';
+import 'features/history/history_screen.dart';
+import 'features/home/home_screen.dart';
+import 'features/lock/pin_screen.dart';
+import 'features/shell/app_shell.dart';
+import 'features/stats/stats_screen.dart';
+import 'features/wallets/wallets_screen.dart';
+
+/// Peta route Dompetku. Pakai konstanta ini, jangan tulis path manual.
+///
+/// ```
+/// /lock                 PIN (di luar shell)
+/// ── shell (nav bawah) ──
+/// /home                 Beranda        (tab 0)
+/// /stats                Statistik      (tab 1)
+/// /budget               Budget & Target (tab 2)
+/// /account              Akun           (tab 3)
+/// ── di luar shell (layar penuh, push di atas shell) ──
+/// /add                  Catat baru;  /add?id=12 = edit transaksi 12
+/// /history              Riwayat
+/// /wallets              Dompet
+/// /categories           Kelola kategori
+/// /backup               Backup & pulihkan
+/// /dev/gallery          Galeri komponen (hanya debug)
+/// ```
+abstract final class AppRoutes {
+  static const lock = '/lock';
+  static const home = '/home';
+  static const stats = '/stats';
+  static const budget = '/budget';
+  static const account = '/account';
+  static const add = '/add';
+  static const history = '/history';
+  static const wallets = '/wallets';
+  static const categories = '/categories';
+  static const backup = '/backup';
+  static const gallery = GalleryScreen.routePath;
+
+  /// Path edit transaksi, mis. `context.push(AppRoutes.edit(12))`.
+  static String edit(int txId) => '$add?id=$txId';
+
+  /// Urutan tab di nav bawah (indeks = indeks [BrutalBottomNav]).
+  static const tabs = [home, stats, budget, account];
+}
+
+/// Bikin router baru. [initialLocation] bisa diganti di test.
+/// Logika kunci PIN (redirect) menyusul di T-10.
+GoRouter buildRouter({String initialLocation = AppRoutes.lock}) {
+  return GoRouter(
+    initialLocation: initialLocation,
+    routes: [
+      GoRoute(path: AppRoutes.lock, builder: (_, __) => const PinScreen()),
+      StatefulShellRoute.indexedStack(
+        builder: (_, __, shell) => AppShell(shell: shell),
+        branches: [
+          _tab(AppRoutes.home, const HomeScreen()),
+          _tab(AppRoutes.stats, const StatsScreen()),
+          _tab(AppRoutes.budget, const BudgetScreen()),
+          _tab(AppRoutes.account, const AccountScreen()),
+        ],
+      ),
+      GoRoute(path: AppRoutes.add, builder: (_, state) => AddScreen(txId: _txId(state))),
+      _page(AppRoutes.history, const HistoryScreen()),
+      _page(AppRoutes.wallets, const WalletsScreen()),
+      _page(AppRoutes.categories, const CategoriesScreen()),
+      _page(AppRoutes.backup, const BackupScreen()),
+      // Galeri komponen: hanya ada di build debug, tidak ikut rilis.
+      if (kDebugMode) _page(AppRoutes.gallery, const GalleryScreen()),
+    ],
+  );
+}
+
+StatefulShellBranch _tab(String path, Widget screen) => StatefulShellBranch(
+      routes: [GoRoute(path: path, builder: (_, __) => screen)],
+    );
+
+// Route level atas = navigator root, jadi tampil penuh di atas shell (tanpa nav bawah).
+GoRoute _page(String path, Widget screen) => GoRoute(path: path, builder: (_, __) => screen);
+
+/// ID transaksi untuk mode edit: `?id=12` atau `extra: 12`.
+int? _txId(GoRouterState state) {
+  final extra = state.extra;
+  if (extra is int) return extra;
+  return int.tryParse(state.uri.queryParameters['id'] ?? '');
+}
+
+/// Router aplikasi. Override di test lewat `routerProvider.overrideWith`.
+final routerProvider = Provider<GoRouter>((ref) {
+  final router = buildRouter();
+  ref.onDispose(router.dispose);
+  return router;
+});

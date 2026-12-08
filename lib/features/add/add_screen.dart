@@ -9,7 +9,10 @@ import '../../data/database.dart';
 import '../../data/providers.dart';
 
 class AddScreen extends ConsumerStatefulWidget {
-  const AddScreen({super.key});
+  const AddScreen({super.key, this.txId});
+
+  /// Diisi saat edit (`/add?id=12`); null = catat baru. Mode edit menyusul di T-13.
+  final int? txId;
 
   @override
   ConsumerState<AddScreen> createState() => _AddScreenState();

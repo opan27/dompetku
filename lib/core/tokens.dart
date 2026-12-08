@@ -168,6 +168,11 @@ abstract final class AppSize {
   static const dompiCard = 104.0; // kartu saldo Beranda, Masuk
   static const dompiAlert = 96.0; // Budget (panic)
   static const dompiSmall = 76.0; // Statistik, Akun
+
+  // Baris menu (Akun).
+  static const menuRow = 56.0; // tinggi minimum baris
+  static const menuIcon = 38.0; // kotak ikon berwarna
+  static const menuGlyph = 18.0; // ikon di dalam kotak & chevron
 }
 
 /// Durasi animasi.
@@ -247,6 +252,8 @@ abstract final class AppText {
       fontFamily: family, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.muted);
   static const chip = TextStyle(
       fontFamily: family, fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.ink);
+  static const groupTitle = TextStyle(
+      fontFamily: family, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 0.5, color: AppColors.ink);
   static const badge = TextStyle(
       fontFamily: family, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 0.5, color: AppColors.ink);
   static const badgeMini = TextStyle(

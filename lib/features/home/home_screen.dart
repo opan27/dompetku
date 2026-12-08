@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme.dart';
@@ -79,6 +78,7 @@ class HomeScreen extends ConsumerWidget {
             BrutalBox(
               shadow: AppShadow.l,
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxl, vertical: AppSpace.xs),
+              // Tombol + sekarang di tengah nav bawah (AppShell).
               child: recent.isEmpty
                   ? const Padding(
                       padding: EdgeInsets.all(AppSpace.big),
@@ -88,17 +88,6 @@ class HomeScreen extends ConsumerWidget {
             ),
           ],
         ),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: BrutalIconButton(
-        label: 'Catat transaksi',
-        color: AppColors.green,
-        size: 64,
-        radius: AppRadius.navCenter,
-        border: AppStroke.thick,
-        shadow: AppShadow.lPlus,
-        onPressed: () => context.push('/add'),
-        icon: const BrutalIcon(BrutalIcons.plus, size: 32, color: AppColors.onGreen, strokeWidth: 3),
       ),
     );
   }

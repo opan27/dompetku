@@ -11,7 +11,7 @@ import 'widgets/selection_demos.dart';
 import 'widgets/surface_demos.dart';
 
 /// Galeri semua komponen inti beserta varian & state-nya.
-/// Hanya didaftarkan di router saat `kDebugMode` (lihat lib/main.dart).
+/// Hanya didaftarkan di router saat `kDebugMode` (lihat lib/app_router.dart).
 class GalleryScreen extends StatelessWidget {
   const GalleryScreen({super.key});
 

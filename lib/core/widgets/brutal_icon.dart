@@ -18,6 +18,13 @@ enum BrutalIcons {
   scan('M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10'),
   transfer('M7 7h13l-4-4M17 17H4l4 4'),
 
+  // Ikon menu Akun (docs/design/12-akun.html).
+  wallet('M3 7h18v13H3zM3 7l3-3h12l3 3M15 13.5h2'),
+  grid('M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'),
+  backup('M7 18a5 5 0 1 1 .8-9.9A6 6 0 0 1 19 9a4.5 4.5 0 0 1-1 9zM12 11v6M9 14l3-3 3 3'),
+  history('M12 3a9 9 0 1 0 0.01 0zM12 7v5l3 3'),
+  lock('M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4'),
+
   // Ikon kategori default (docs/design/03-catat.html).
   food('M5 3v8a2 2 0 0 0 4 0V3M7 13v8M17 3c-2 2-2 6 0 8v10'),
   transport('M5 17h14M6 17l1.5-6h9L18 17M8 11l1-4h6l1 4M7 20a1 1 0 1 0 0-2M17 20a1 1 0 1 0 0-2'),
