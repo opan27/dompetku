@@ -4,10 +4,14 @@ import 'package:dompetku/features/dev/gallery_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Galeri dipompa dengan "kurangi gerak" aktif supaya bob Dompi (loop) tidak
+/// membuat pumpAndSettle menunggu selamanya.
 Future<void> _pumpGallery(WidgetTester tester, Size size) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: const GalleryScreen()));
   await tester.pumpAndSettle();
 }
@@ -43,6 +47,7 @@ void main() {
     const expected = {
       BrutalBox, BrutalPressable, BrutalButton, BrutalIconButton, BrutalIcon, BrutalChip,
       BrutalTabs<String>, BrutalToggle, BrutalProgress, BrutalTextField, Keypad, SpeechBubble, BrutalBottomNav,
+      DompiMascot,
     };
     final scrollable = find.byType(Scrollable).first;
     for (var i = 0; i < 60; i++) {
@@ -93,5 +98,38 @@ void main() {
     await tester.tap(find.text('Transfer'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('demo Dompi: semua mood tampil & tombol ganti mood', (tester) async {
+    await _pumpGallery(tester, const Size(390, 844));
+    final scrollable = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(find.text('Ganti mood'), 300, scrollable: scrollable);
+    await tester.pumpAndSettle();
+    for (final m in DompiMood.values) {
+      expect(find.bySemanticsLabel(m.defaultLabel), findsAtLeastNWidgets(1));
+    }
+    expect(find.text('Interaktif: happy'), findsOneWidget);
+    await tester.tap(find.text('Ganti mood'));
+    await tester.pumpAndSettle();
+    expect(find.text('Interaktif: wave'), findsOneWidget);
+    expect(find.bySemanticsLabel(DompiMood.wave.defaultLabel), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('demo Dompi dengan animasi nyala: bisa dipompa berdurasi & dimatikan', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: const GalleryScreen()));
+    final scrollable = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(find.text('Ganti mood'), 300, scrollable: scrollable);
+    await tester.pump(AppDuration.pop);
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.ensureVisible(find.bySemanticsLabel('Animasi Dompi'));
+    await tester.pump(AppDuration.pop);
+    await tester.tap(find.bySemanticsLabel('Animasi Dompi'));
+    await tester.pump(AppDuration.select);
+    await tester.pumpAndSettle();
+    expect(tester.hasRunningAnimations, isFalse);
   });
 }

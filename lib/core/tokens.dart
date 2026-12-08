@@ -126,6 +126,15 @@ abstract final class AppSize {
   static const navCenterOverhang = 6.0; // tombol + menonjol di atas bar
   static const icon = 20.0;
   static const iconLarge = 24.0;
+
+  // Maskot Dompi (lebar = tinggi, viewBox SVG 200×200).
+  static const dompiHero = 190.0; // Intro
+  static const dompiCelebrate = 170.0; // Tersimpan
+  static const dompiPinDone = 150.0; // PIN selesai (celebrate)
+  static const dompiPin = 120.0; // PIN
+  static const dompiCard = 104.0; // kartu saldo Beranda, Masuk
+  static const dompiAlert = 96.0; // Budget (panic)
+  static const dompiSmall = 76.0; // Statistik, Akun
 }
 
 /// Durasi animasi.
@@ -134,6 +143,16 @@ abstract final class AppDuration {
   static const select = Duration(milliseconds: 150);
   static const progress = Duration(milliseconds: 400);
   static const pop = Duration(milliseconds: 500);
+  static const bob = Duration(seconds: 3); // satu siklus naik-turun Dompi
+  static const bobPanic = Duration(milliseconds: 1200); // bob cepat saat panik
+}
+
+/// Parameter gerak (animasi) di luar durasi.
+abstract final class AppMotion {
+  static const bobLift = 10.0; // px, Dompi naik saat bob
+  static const bobTiltDeg = 2.0; // derajat, miring −2° ↔ 2°
+  static const popFrom = 0.6; // skala awal pop
+  static const popOvershoot = 1.08; // skala puncak pop sebelum mantul ke 1
 }
 
 /// Tipografi Lexend.

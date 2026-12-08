@@ -12,5 +12,6 @@ export 'brutal_progress.dart';
 export 'brutal_tabs.dart';
 export 'brutal_text_field.dart';
 export 'brutal_toggle.dart';
+export 'dompi_mascot.dart';
 export 'keypad.dart';
 export 'speech_bubble.dart';

@@ -4,6 +4,7 @@ import '../../core/theme.dart';
 import '../../core/widgets/widgets.dart';
 import 'widgets/button_demos.dart';
 import 'widgets/keypad_demo.dart';
+import 'widgets/mascot_demos.dart';
 import 'widgets/progress_input_demos.dart';
 import 'widgets/selection_demos.dart';
 import 'widgets/surface_demos.dart';
@@ -43,6 +44,7 @@ class GalleryScreen extends StatelessWidget {
             const SelectionDemos(),
             const ProgressInputDemos(),
             const KeypadDemo(),
+            const MascotDemos(),
             const SurfaceDemos(),
             const SizedBox(height: AppSpace.huge),
           ],
