@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,7 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/theme.dart';
 import 'features/add/add_screen.dart';
+import 'features/dev/gallery_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/lock/pin_screen.dart';
 
@@ -21,6 +23,8 @@ final _router = GoRouter(
     GoRoute(path: '/lock', builder: (_, __) => const PinScreen()),
     GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
     GoRoute(path: '/add', builder: (_, __) => const AddScreen()),
+    // Galeri komponen: hanya ada di build debug, tidak ikut rilis.
+    if (kDebugMode) GoRoute(path: GalleryScreen.routePath, builder: (_, __) => const GalleryScreen()),
   ],
 );
 

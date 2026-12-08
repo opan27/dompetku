@@ -108,6 +108,8 @@ abstract final class AppSize {
   static const keyPin = 58.0; // keypad di PIN
   static const tabs = 44.0;
   static const field = 56.0;
+  static const fieldSearch = 50.0; // kolom cari Riwayat
+  static const quickAction = 64.0; // tombol cepat Beranda
   static const toggleWidth = 56.0;
   static const toggleHeight = 32.0;
   static const toggleKnob = 23.0;
