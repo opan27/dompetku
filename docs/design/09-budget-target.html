@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Budget dan target kartun</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;800;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#111111;text-decoration:none}
+.pr{transition:transform .08s ease,box-shadow .08s ease}
+.pr:active{transform:translate(4px,4px);box-shadow:0 0 0 #111111 !important}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-10px) rotate(2deg)}}
+@keyframes fall{0%{transform:translateY(-40px) rotate(0)}100%{transform:translateY(900px) rotate(540deg)}}
+@keyframes pop{0%{transform:scale(0.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F3F7EA; color: #111111; font-family: Lexend, system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<div style="flex: 1; padding: 20px 24px 0; display: flex; flex-direction: column; gap: 14px; overflow: hidden">
+<header style="display: flex; align-items: center; justify-content: space-between"><h1 style="margin: 0; font-size: 24px; font-weight: 900; letter-spacing: -0.5px">Budget &amp; Target</h1><button class="pr" aria-label="Tambah" style="width: 44px; height: 44px; border-radius: 14px; border: 2.5px solid #111111; background: #FFE14D; display: flex; align-items: center; justify-content: center; box-shadow: 3px 3px 0 #111111"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></header>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 2.5px solid #111111; border-radius: 16px; overflow: hidden; background: #FFFFFF">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="2"><button onClick="{{t.pick}}" style="height: 44px; border: 0; border-right: {{t.sep}}; background: {{t.bg}}; font: inherit; font-size: 15px; font-weight: 900; color: #111111">{{t.label}}</button></sc-for>
+</div>
+<sc-if value="{{isBudget}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<section style="display: flex; align-items: flex-end; gap: 4px"><div style="flex-shrink: 0; animation: bob 1.2s ease-in-out infinite"><svg width="96" height="96" viewBox="0 0 200 200" role="img" aria-label="Dompi panik">
+<path d="M170 112 Q196 98 184 70" fill="none" stroke="#111111" stroke-width="6" stroke-linecap="round"></path>
+<circle cx="150" cy="48" r="26" fill="#FFE14D" stroke="#111111" stroke-width="5"></circle><circle cx="150" cy="48" r="15" fill="none" stroke="#111111" stroke-width="3"></circle>
+<path d="M30 124 Q8 128 14 150" fill="none" stroke="#111111" stroke-width="6" stroke-linecap="round"></path>
+<rect x="58" y="160" width="22" height="24" rx="8" fill="#111111"></rect><rect x="112" y="160" width="22" height="24" rx="8" fill="#111111"></rect>
+<rect x="30" y="62" width="140" height="108" rx="30" fill="#2DC653" stroke="#111111" stroke-width="6"></rect>
+<rect x="114" y="96" width="62" height="40" rx="14" fill="#1E9E42" stroke="#111111" stroke-width="6"></rect><circle cx="134" cy="116" r="7" fill="#FFE14D" stroke="#111111" stroke-width="3"></circle>
+<ellipse cx="62" cy="100" rx="13" ry="16" fill="#FFFFFF" stroke="#111111" stroke-width="4"></ellipse><ellipse cx="92" cy="100" rx="13" ry="16" fill="#FFFFFF" stroke="#111111" stroke-width="4"></ellipse><circle cx="62" cy="100" r="3.5" fill="#111111"></circle><circle cx="92" cy="100" r="3.5" fill="#111111"></circle>
+<ellipse cx="48" cy="128" rx="8" ry="5" fill="#FF8FA3"></ellipse><ellipse cx="104" cy="128" rx="8" ry="5" fill="#FF8FA3"></ellipse>
+<ellipse cx="77" cy="134" rx="7" ry="9" fill="#111111"></ellipse><path d="M112 74 q9 13 0 20 q-9 -7 0 -20z" fill="#8ED8FF" stroke="#111111" stroke-width="3"></path>
+</svg></div><div style="flex: 1; margin-bottom: 24px; padding: 10px 14px; border-radius: 18px 18px 18px 4px; border: 2.5px solid #111111; background: #FFDCC7; font-size: 14px; font-weight: 800; line-height: 1.4; box-shadow: 3px 3px 0 #111111">Waduh! Budget nongkrong udah jebol Rp 50rb.</div></section>
+<section style="border-radius: 22px; border: 3px solid #111111; background: #FFFFFF; padding: 16px; box-shadow: 5px 5px 0 #111111; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 16px; font-weight: 900">Desember</span><span style="font-size: 12px; font-weight: 700">sisa 23 hari</span></div>
+<sc-for list="{{budgets}}" as="b" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 800"><span>{{b.label}}</span><span style="padding: 2px 8px; border-radius: 999px; border: 2px solid #111111; background: {{b.chip}}; font-size: 11px; font-weight: 900">{{b.status}}</span></div>
+<div style="height: 18px; border-radius: 9px; border: 2.5px solid #111111; background: #F3F7EA; overflow: hidden"><div style="width: {{b.w}}; height: 100%; border-right: 2.5px solid #111111; background: {{b.bar}}"></div></div>
+<span style="font-size: 12px; font-weight: 600">Rp {{b.used}} dari Rp {{b.limit}}</span>
+</div>
+</sc-for>
+</section>
+</div>
+</sc-if>
+<sc-if value="{{isTarget}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<section style="display: flex; align-items: flex-end; gap: 4px"><div style="flex-shrink: 0; animation: bob 3s ease-in-out infinite"><svg width="96" height="96" viewBox="0 0 200 200" role="img" aria-label="Dompi senang">
+<path d="M170 112 Q196 98 184 70" fill="none" stroke="#111111" stroke-width="6" stroke-linecap="round"></path>
+<circle cx="150" cy="48" r="26" fill="#FFE14D" stroke="#111111" stroke-width="5"></circle><circle cx="150" cy="48" r="15" fill="none" stroke="#111111" stroke-width="3"></circle>
+<path d="M30 124 Q8 128 14 150" fill="none" stroke="#111111" stroke-width="6" stroke-linecap="round"></path>
+<rect x="58" y="160" width="22" height="24" rx="8" fill="#111111"></rect><rect x="112" y="160" width="22" height="24" rx="8" fill="#111111"></rect>
+<rect x="30" y="62" width="140" height="108" rx="30" fill="#2DC653" stroke="#111111" stroke-width="6"></rect>
+<rect x="114" y="96" width="62" height="40" rx="14" fill="#1E9E42" stroke="#111111" stroke-width="6"></rect><circle cx="134" cy="116" r="7" fill="#FFE14D" stroke="#111111" stroke-width="3"></circle>
+<ellipse cx="62" cy="102" rx="12" ry="14" fill="#FFFFFF" stroke="#111111" stroke-width="4"></ellipse><ellipse cx="92" cy="102" rx="12" ry="14" fill="#FFFFFF" stroke="#111111" stroke-width="4"></ellipse><circle cx="65" cy="106" r="6" fill="#111111"></circle><circle cx="95" cy="106" r="6" fill="#111111"></circle><circle cx="67" cy="103" r="2" fill="#FFFFFF"></circle><circle cx="97" cy="103" r="2" fill="#FFFFFF"></circle>
+<ellipse cx="48" cy="128" rx="8" ry="5" fill="#FF8FA3"></ellipse><ellipse cx="104" cy="128" rx="8" ry="5" fill="#FF8FA3"></ellipse>
+<path d="M68 130 Q77 142 86 130" fill="none" stroke="#111111" stroke-width="5" stroke-linecap="round"></path>
+</svg></div><div style="flex: 1; margin-bottom: 24px; padding: 10px 14px; border-radius: 18px 18px 18px 4px; border: 2.5px solid #111111; background: #C9F2D0; font-size: 14px; font-weight: 800; line-height: 1.4; box-shadow: 3px 3px 0 #111111">HP baru tinggal 36% lagi. Gas terus!</div></section>
+<sc-for list="{{targets}}" as="g" hint-placeholder-count="2">
+<section style="border-radius: 22px; border: 3px solid #111111; background: {{g.bg}}; padding: 16px; box-shadow: 5px 5px 0 #111111; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 18px; font-weight: 900">{{g.name}}</span><span style="font-size: 26px; font-weight: 900">{{g.pct}}</span></div>
+<div style="height: 22px; border-radius: 11px; border: 2.5px solid #111111; background: #FFFFFF; overflow: hidden"><div style="width: {{g.pct}}; height: 100%; border-right: 2.5px solid #111111; background: repeating-linear-gradient(-45deg, #12892C 0 10px, #2DC653 10px 20px)"></div></div>
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 13px; font-weight: 700">Rp {{g.have}} / {{g.goal}} · {{g.when}}</span><span class="pr" style="padding: 8px 12px; border-radius: 12px; border: 2.5px solid #111111; background: #FFE14D; font-size: 12px; font-weight: 900; box-shadow: 2px 2px 0 #111111">+ Tabung</span></div>
+</section>
+</sc-for>
+</div>
+</sc-if>
+</div>
+<nav style="height: 84px; flex-shrink: 0; background: #FFFFFF; border-top: 3px solid #111111; display: flex; align-items: center; justify-content: space-around; padding: 0 8px">
+<a href="KartunBeranda.dc.html" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #111111"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Beranda</a>
+<a href="KartunStatistik.dc.html" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #111111"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Statistik</a>
+<a href="KartunCatat.dc.html" class="pr" aria-label="Catat transaksi" style="width: 60px; height: 60px; margin-top: -34px; border-radius: 20px; border: 3px solid #111111; background: #12892C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 4px 4px 0 #111111"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+<a href="KartunBudget.dc.html" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 900; color: #12892C"><svg width="24" height="24" viewBox="0 0 24 24" fill="#C9F2D0" stroke="#12892C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle></svg>Target</a>
+<a href="KartunAkun.dc.html" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #111111"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Akun</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 0 }; }
+  renderVals() {
+    const t = this.state.tab;
+    const fmt = (n) => n.toLocaleString('id-ID');
+    const raw = [['Makan', 1175000, 1400000], ['Transport', 420000, 600000], ['Nongkrong', 350000, 300000], ['Kuota', 150000, 200000]];
+    return {
+      isBudget: t === 0, isTarget: t === 1,
+      tabs: ['Budget', 'Target'].map((l, i) => ({ label: l, bg: t === i ? '#FFE14D' : '#FFFFFF', sep: i === 0 ? '2.5px solid #111111' : '0', pick: () => this.setState({ tab: i }) })),
+      budgets: raw.map(([label, used, limit]) => {
+        const p = used / limit, over = p > 1, near = p >= 0.8 && !over;
+        return { label, used: fmt(used), limit: fmt(limit), w: Math.min(100, Math.round(p * 100)) + '%',
+          bar: over ? '#FF6B6B' : near ? '#FF9F43' : '#2DC653',
+          chip: over ? '#FF6B6B' : near ? '#FFDCC7' : '#C9F2D0',
+          status: over ? 'JEBOL' : near ? Math.round(p * 100) + '%' : 'AMAN' };
+      }),
+      targets: [
+        { name: 'HP baru', pct: '64%', have: '3,2jt', goal: '5jt', when: 'Mar 2027', bg: '#C9F2D0' },
+        { name: 'Liburan Bali', pct: '20%', have: '1jt', goal: '5jt', when: 'Jul 2027', bg: '#E4DBFF' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

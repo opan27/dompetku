@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Catat kartun</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;800;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#111111;text-decoration:none}
+.pr{transition:transform .08s ease,box-shadow .08s ease}
+.pr:active{transform:translate(4px,4px);box-shadow:0 0 0 #111111 !important}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-10px) rotate(2deg)}}
+@keyframes pop{0%{transform:scale(0.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F3F7EA; color: #111111; font-family: Lexend, system-ui, sans-serif; padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 16px; overflow: hidden">
+<header style="display: flex; align-items: center; gap: 12px">
+<a href="KartunBeranda.dc.html" class="pr" aria-label="Kembali" style="width: 44px; height: 44px; border-radius: 14px; border: 2.5px solid #111111; background: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 3px 3px 0 #111111"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a>
+<h1 style="margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -0.5px">Catat transaksi</h1>
+</header>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 2.5px solid #111111; border-radius: 16px; overflow: hidden; background: #FFFFFF">
+<sc-for list="{{types}}" as="t" hint-placeholder-count="3">
+<button onClick="{{t.pick}}" style="height: 44px; border: 0; border-right: {{t.sep}}; background: {{t.bg}}; font: inherit; font-size: 14px; font-weight: 900; color: #111111">{{t.label}}</button>
+</sc-for>
+</div>
+<section style="border-radius: 20px; border: 3px solid #111111; background: #FFFFFF; padding: 16px 20px; box-shadow: 5px 5px 0 #111111; display: flex; align-items: center; justify-content: space-between">
+<div><p style="margin: 0; font-size: 13px; font-weight: 700; color: #3F4A3B">Nominal</p><p style="margin: 2px 0 0; font-size: 38px; font-weight: 900; letter-spacing: -1.5px; color: {{amtColor}}">Rp {{amount}}</p></div>
+<button class="pr" aria-label="Scan struk" style="width: 52px; height: 52px; border-radius: 16px; border: 2.5px solid #111111; background: #CFE6FF; display: flex; align-items: center; justify-content: center; box-shadow: 3px 3px 0 #111111"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"></path></svg></button>
+</section>
+<div style="display: flex; gap: 10px; overflow-x: auto; margin: 0 -24px; padding: 2px 24px 8px">
+<sc-for list="{{cats}}" as="c" hint-placeholder-count="6">
+<button onClick="{{c.pick}}" class="pr" style="flex-shrink: 0; width: 76px; height: 72px; border-radius: 18px; border: 2.5px solid #111111; background: {{c.bg}}; font: inherit; font-size: 12px; font-weight: 800; color: #111111; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-shadow: {{c.sh}}; transform: {{c.tf}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{c.d}}"></path></svg>{{c.label}}</button>
+</sc-for>
+</div>
+<div style="display: flex; gap: 8px">
+<sc-for list="{{wallets}}" as="w" hint-placeholder-count="4">
+<button onClick="{{w.pick}}" style="flex: 1; height: 40px; border-radius: 999px; border: 2.5px solid #111111; background: {{w.bg}}; color: {{w.fg}}; font: inherit; font-size: 13px; font-weight: 800">{{w.label}}</button>
+</sc-for>
+</div>
+<div style="margin-top: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{keys}}" as="k" hint-placeholder-count="12">
+<button onClick="{{k.press}}" aria-label="{{k.aria}}" class="pr" style="height: 48px; border-radius: 14px; border: 2.5px solid #111111; background: {{k.bg}}; font: inherit; font-size: 20px; font-weight: 900; color: #111111; box-shadow: 3px 3px 0 #111111">{{k.label}}</button>
+</sc-for>
+</div>
+<a href="KartunSukses.dc.html" class="pr" style="height: 60px; border-radius: 16px; border: 3px solid #111111; background: #12892C; color: #FFFFFF; font-size: 18px; font-weight: 900; display: flex; align-items: center; justify-content: center; box-shadow: 5px 5px 0 #111111">Simpan</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { type: 0, cat: 0, wal: 2, amt: '25000' }; }
+  renderVals() {
+    const s = this.state;
+    const press = (k) => () => {
+      let a = s.amt;
+      if (k === 'del') a = a.length > 1 ? a.slice(0, -1) : '0';
+      else if (a.length < 10) a = a === '0' ? (k === '000' ? '0' : k) : a + k;
+      this.setState({ amt: a });
+    };
+    const cl = [
+      ['Makan', '#FFDCC7', 'M5 3v8a2 2 0 0 0 4 0V3M7 13v8M17 3c-2 2-2 6 0 8v10'],
+      ['Transport', '#CFE6FF', 'M5 17h14M6 17l1.5-6h9L18 17M8 11l1-4h6l1 4M7 20a1 1 0 1 0 0-2M17 20a1 1 0 1 0 0-2'],
+      ['Kos', '#E4DBFF', 'M3 11 12 4l9 7v9H3z'],
+      ['Kuota', '#C9F2D0', 'M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01'],
+      ['Nongkrong', '#FFD1E1', 'M4 8h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 9h2a2 2 0 0 1 0 4h-2'],
+      ['Belanja', '#FFF1A8', 'M5 7h14l-1 13H6zM9 7a3 3 0 0 1 6 0']
+    ];
+    const tColors = ['#FFDCC7', '#C9F2D0', '#CFE6FF'];
+    return {
+      amount: Number(s.amt).toLocaleString('id-ID'),
+      amtColor: s.type === 1 ? '#12892C' : '#111111',
+      types: ['Keluar', 'Masuk', 'Transfer'].map((l, i) => ({ label: l, bg: s.type === i ? tColors[i] : '#FFFFFF', sep: i < 2 ? '2.5px solid #111111' : '0', pick: () => this.setState({ type: i }) })),
+      cats: cl.map(([label, bg, d], i) => ({ label, d, bg: s.cat === i ? '#FFE14D' : bg, sh: s.cat === i ? '5px 5px 0 #111111' : '2px 2px 0 #111111', tf: s.cat === i ? 'translate(-2px,-2px)' : 'none', pick: () => this.setState({ cat: i }) })),
+      wallets: ['Cash', 'BCA', 'GoPay', 'Dana'].map((l, i) => ({ label: l, bg: s.wal === i ? '#111111' : '#FFFFFF', fg: s.wal === i ? '#FFE14D' : '#111111', pick: () => this.setState({ wal: i }) })),
+      keys: ['1','2','3','4','5','6','7','8','9','000','0','del'].map((k) => ({ label: k === 'del' ? '⌫' : k, aria: k === 'del' ? 'Hapus' : k, bg: k === 'del' ? '#FFDCC7' : '#FFFFFF', press: press(k) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

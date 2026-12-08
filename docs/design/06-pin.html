@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Buat PIN kartun</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;800;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#111111;text-decoration:none}
+.pr{transition:transform .08s ease,box-shadow .08s ease}
+.pr:active{transform:translate(4px,4px);box-shadow:0 0 0 #111111 !important}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-10px) rotate(2deg)}}
+@keyframes fall{0%{transform:translateY(-40px) rotate(0)}100%{transform:translateY(900px) rotate(540deg)}}
+@keyframes pop{0%{transform:scale(0.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; background: #F3F7EA; color: #111111; font-family: Lexend, system-ui, sans-serif; padding: 20px 24px 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; overflow: hidden">
+<header style="align-self: stretch; display: flex; align-items: center; justify-content: space-between"><a href="KartunMasuk.dc.html" class="pr" aria-label="Kembali" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; border: 2.5px solid #111111; background: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 3px 3px 0 #111111"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a><span style="padding: 6px 12px; border-radius: 999px; border: 2.5px solid #111111; background: #FFFFFF; font-size: 12px; font-weight: 900">LANGKAH 2/2</span></header>
+<sc-if value="{{typing}}" hint-placeholder-val="{{ true }}"><div style="animation: bob 3s ease-in-out infinite"><svg width="120" height="120" viewBox="0 0 200 200" aria-hidden="true">
+<path d="M170 112 Q196 98 184 70" fill="none" stroke="#111111" stroke-width="6" stroke-linecap="round"></path>
+<circle cx="150" cy="48" r="26" fill="#FFE14D" stroke="#111111" stroke-width="5"></circle><circle cx="150" cy="48" r="15" fill="none" stroke="#111111" stroke-width="3"></circle>
+<path d="M30 124 Q8 128 14 150" fill="none" stroke="#111111" stroke-width="6" stroke-linecap="round"></path>
+<rect x="58" y="160" width="22" height="24" rx="8" fill="#111111"></rect><rect x="112" y="160" width="22" height="24" rx="8" fill="#111111"></rect>
+<rect x="30" y="62" width="140" height="108" rx="30" fill="#2DC653" stroke="#111111" stroke-width="6"></rect>
+<rect x="114" y="96" width="62" height="40" rx="14" fill="#1E9E42" stroke="#111111" stroke-width="6"></rect><circle cx="134" cy="116" r="7" fill="#FFE14D" stroke="#111111" stroke-width="3"></circle>
+<ellipse cx="62" cy="102" rx="12" ry="14" fill="#FFFFFF" stroke="#111111" stroke-width="4"></ellipse><ellipse cx="92" cy="102" rx="12" ry="14" fill="#FFFFFF" stroke="#111111" stroke-width="4"></ellipse><circle cx="65" cy="106" r="6" fill="#111111"></circle><circle cx="95" cy="106" r="6" fill="#111111"></circle><circle cx="67" cy="103" r="2" fill="#FFFFFF"></circle><circle cx="97" cy="103" r="2" fill="#FFFFFF"></circle>
+<ellipse cx="48" cy="128" rx="8" ry="5" fill="#FF8FA3"></ellipse><ellipse cx="104" cy="128" rx="8" ry="5" fill="#FF8FA3"></ellipse>
+<path d="M68 130 Q77 142 86 130" fill="none" stroke="#111111" stroke-width="5" stroke-linecap="round"></path>
+</svg></div></sc-if>
+<sc-if value="{{done}}" hint-placeholder-val="{{ false }}"><div style="animation: pop 0.5s ease both"><svg width="150" height="150" viewBox="0 0 200 200" role="img" aria-label="Dompi senang">
+<path d="M170 112 Q196 98 184 70" fill="none" stroke="#111111" stroke-width="6" stroke-linecap="round"></path>
+<circle cx="150" cy="48" r="26" fill="#FFE14D" stroke="#111111" stroke-width="5"></circle><circle cx="150" cy="48" r="15" fill="none" stroke="#111111" stroke-width="3"></circle>
+<path d="M30 110 Q6 92 14 62" fill="none" stroke="#111111" stroke-width="6" stroke-linecap="round"></path>
+<rect x="58" y="160" width="22" height="24" rx="8" fill="#111111"></rect><rect x="112" y="160" width="22" height="24" rx="8" fill="#111111"></rect>
+<rect x="30" y="62" width="140" height="108" rx="30" fill="#2DC653" stroke="#111111" stroke-width="6"></rect>
+<rect x="114" y="96" width="62" height="40" rx="14" fill="#1E9E42" stroke="#111111" stroke-width="6"></rect><circle cx="134" cy="116" r="7" fill="#FFE14D" stroke="#111111" stroke-width="3"></circle>
+<path d="M52 106 Q62 92 72 106" fill="none" stroke="#111111" stroke-width="5" stroke-linecap="round"></path><path d="M82 106 Q92 92 102 106" fill="none" stroke="#111111" stroke-width="5" stroke-linecap="round"></path>
+<ellipse cx="48" cy="128" rx="8" ry="5" fill="#FF8FA3"></ellipse><ellipse cx="104" cy="128" rx="8" ry="5" fill="#FF8FA3"></ellipse>
+<path d="M64 124 Q77 150 90 124 Z" fill="#111111" stroke="#111111" stroke-width="3" stroke-linejoin="round"></path><ellipse cx="77" cy="136" rx="6" ry="4" fill="#FF8FA3"></ellipse>
+</svg></div></sc-if>
+<div style="text-align: center; display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 900; letter-spacing: -0.5px">{{title}}</h1>
+<p style="margin: 0; font-size: 15px; font-weight: 600">{{sub}}</p>
+</div>
+<div role="img" aria-label="{{dotsAria}}" style="display: flex; gap: 8px">
+<sc-for list="{{boxes}}" as="b" hint-placeholder-count="6"><span style="width: 44px; height: 52px; border-radius: 12px; border: 2.5px solid #111111; background: {{b.bg}}; box-shadow: {{b.sh}}; display: flex; align-items: center; justify-content: center"><span style="width: 14px; height: 14px; border-radius: 7px; background: #111111; opacity: {{b.op}}; animation: {{b.anim}}"></span></span></sc-for>
+</div>
+<sc-if value="{{typing}}" hint-placeholder-val="{{ true }}">
+<div style="align-self: stretch; margin-top: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{keys}}" as="k" hint-placeholder-count="12"><button onClick="{{k.press}}" aria-label="{{k.aria}}" class="pr" style="height: 58px; border-radius: 16px; border: {{k.border}}; background: {{k.bg}}; font: inherit; font-size: 22px; font-weight: 900; color: #111111; box-shadow: {{k.sh}}">{{k.label}}</button></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{done}}" hint-placeholder-val="{{ false }}">
+<div style="align-self: stretch; margin-top: auto; display: flex; flex-direction: column; gap: 12px">
+<button onClick="{{toggleBio}}" style="height: 64px; border-radius: 16px; border: 3px solid #111111; background: #FFFFFF; font: inherit; font-size: 16px; font-weight: 800; color: #111111; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; box-shadow: 4px 4px 0 #111111">Buka pakai sidik jari<span style="width: 56px; height: 32px; border-radius: 16px; border: 2.5px solid #111111; background: {{bioTrack}}; box-sizing: border-box; padding: 2px; display: flex; justify-content: {{bioAlign}}"><span style="width: 23px; height: 23px; border-radius: 12px; border: 2.5px solid #111111; background: #FFFFFF; box-sizing: border-box"></span></span></button>
+<a href="KartunBeranda.dc.html" class="pr" style="height: 60px; border-radius: 16px; border: 3px solid #111111; background: #12892C; color: #FFFFFF; font-size: 18px; font-weight: 900; display: flex; align-items: center; justify-content: center; box-shadow: 5px 5px 0 #111111">Masuk ke dompetku</a>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { pin: '', bio: true }; }
+  renderVals() {
+    const n = this.state.pin.length, done = n >= 6;
+    const press = (k) => () => {
+      const p = this.state.pin;
+      if (k === 'del') this.setState({ pin: p.slice(0, -1) });
+      else if (k !== '' && p.length < 6) this.setState({ pin: p + k });
+    };
+    return {
+      done, typing: !done,
+      title: done ? 'PIN aman tersimpan!' : 'Bikin PIN dulu, yuk',
+      sub: done ? 'Dompi bakal jagain dompetmu.' : '6 angka biar cuma kamu yang bisa buka.',
+      dotsAria: n + ' dari 6 angka terisi',
+      boxes: [0,1,2,3,4,5].map((i) => ({ bg: i < n ? (done ? '#C9F2D0' : '#FFE14D') : '#FFFFFF', sh: i < n ? '3px 3px 0 #111111' : 'none', op: i < n ? 1 : 0, anim: i === n - 1 ? 'pop 0.25s ease' : 'none' })),
+      bioTrack: this.state.bio ? '#12892C' : '#E5E7DD',
+      bioAlign: this.state.bio ? 'flex-end' : 'flex-start',
+      toggleBio: () => this.setState({ bio: !this.state.bio }),
+      keys: ['1','2','3','4','5','6','7','8','9','','0','del'].map((k) => ({
+        label: k === 'del' ? '⌫' : k, aria: k === 'del' ? 'Hapus' : (k || 'kosong'),
+        bg: k === '' ? 'transparent' : (k === 'del' ? '#FFDCC7' : '#FFFFFF'),
+        border: k === '' ? '0' : '2.5px solid #111111', sh: k === '' ? 'none' : '3px 3px 0 #111111',
+        press: press(k)
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

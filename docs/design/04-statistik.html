@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Statistik kartun</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;800;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#111111;text-decoration:none}
+.pr{transition:transform .08s ease,box-shadow .08s ease}
+.pr:active{transform:translate(4px,4px);box-shadow:0 0 0 #111111 !important}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-10px) rotate(2deg)}}
+@keyframes pop{0%{transform:scale(0.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F3F7EA; color: #111111; font-family: Lexend, system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<div style="flex: 1; padding: 20px 24px 0; display: flex; flex-direction: column; gap: 16px">
+<header style="display: flex; align-items: center; justify-content: space-between">
+<h1 style="margin: 0; font-size: 24px; font-weight: 900; letter-spacing: -0.5px">Statistik</h1>
+<span style="padding: 8px 14px; border-radius: 999px; border: 2.5px solid #111111; background: #FFFFFF; font-size: 13px; font-weight: 800; box-shadow: 3px 3px 0 #111111">2026</span>
+</header>
+<section style="border-radius: 22px; border: 3px solid #111111; background: #C9F2D0; padding: 16px 18px; box-shadow: 5px 5px 0 #111111; display: flex; align-items: flex-end; justify-content: space-between">
+<div><p style="margin: 0; font-size: 13px; font-weight: 800">Keluar {{selFull}}</p><p style="margin: 2px 0 0; font-size: 32px; font-weight: 900; letter-spacing: -1px">Rp {{selVal}}</p></div>
+<span style="padding: 6px 10px; border-radius: 999px; border: 2px solid #111111; background: {{deltaBg}}; font-size: 12px; font-weight: 900">{{delta}}</span>
+</section>
+<section style="border-radius: 22px; border: 3px solid #111111; background: #FFFFFF; padding: 16px; box-shadow: 5px 5px 0 #111111; display: flex; flex-direction: column; gap: 8px">
+<p style="margin: 0; font-size: 13px; font-weight: 700; color: #3F4A3B">Tap batang untuk lihat bulannya</p>
+<div style="height: 160px; display: flex; align-items: flex-end; gap: 10px">
+<sc-for list="{{bars}}" as="b" hint-placeholder-count="6">
+<button onClick="{{b.pick}}" aria-label="{{b.aria}}" style="flex: 1; height: 160px; border: 0; background: transparent; padding: 0; font: inherit; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px">
+<span style="font-size: 11px; font-weight: 900; padding: 2px 6px; border-radius: 8px; border: 2px solid #111111; background: #FFE14D; opacity: {{b.tip}}">{{b.short}}</span>
+<span style="width: 100%; height: {{b.h}}; border-radius: 10px 10px 4px 4px; border: 2.5px solid #111111; box-sizing: border-box; background: {{b.bg}}; box-shadow: {{b.sh}}; transform-origin: bottom; animation: pop 0.5s ease {{b.delay}} both"></span>
+<span style="font-size: 12px; font-weight: {{b.fw}}">{{b.m}}</span>
+</button>
+</sc-for>
+</div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 900">Paling banyak buat</h2>
+<sc-for list="{{cats}}" as="c" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 800"><span>{{c.label}}</span><span>Rp {{c.val}}</span></div>
+<div style="height: 16px; border-radius: 8px; border: 2.5px solid #111111; background: #FFFFFF; overflow: hidden"><div style="width: {{c.w}}; height: 100%; border-right: 2.5px solid #111111; background: {{c.bg}}"></div></div>
+</div>
+</sc-for>
+</section>
+<section style="display: flex; align-items: flex-end; gap: 8px; margin-top: -4px">
+<div style="flex-shrink: 0; animation: bob 3s ease-in-out infinite"><svg width="76" height="76" viewBox="0 0 200 200" aria-hidden="true">
+<path d="M170 112 Q196 98 184 70" fill="none" stroke="#111111" stroke-width="6" stroke-linecap="round"></path>
+<circle cx="150" cy="48" r="26" fill="#FFE14D" stroke="#111111" stroke-width="5"></circle><circle cx="150" cy="48" r="15" fill="none" stroke="#111111" stroke-width="3"></circle>
+<path d="M30 124 Q8 128 14 150" fill="none" stroke="#111111" stroke-width="6" stroke-linecap="round"></path>
+<rect x="58" y="160" width="22" height="24" rx="8" fill="#111111"></rect><rect x="112" y="160" width="22" height="24" rx="8" fill="#111111"></rect>
+<rect x="30" y="62" width="140" height="108" rx="30" fill="#2DC653" stroke="#111111" stroke-width="6"></rect>
+<rect x="114" y="96" width="62" height="40" rx="14" fill="#1E9E42" stroke="#111111" stroke-width="6"></rect><circle cx="134" cy="116" r="7" fill="#FFE14D" stroke="#111111" stroke-width="3"></circle>
+<ellipse cx="62" cy="102" rx="12" ry="14" fill="#FFFFFF" stroke="#111111" stroke-width="4"></ellipse><ellipse cx="92" cy="102" rx="12" ry="14" fill="#FFFFFF" stroke="#111111" stroke-width="4"></ellipse>
+<circle cx="65" cy="106" r="6" fill="#111111"></circle><circle cx="95" cy="106" r="6" fill="#111111"></circle><circle cx="67" cy="103" r="2" fill="#FFFFFF"></circle><circle cx="97" cy="103" r="2" fill="#FFFFFF"></circle>
+<ellipse cx="48" cy="128" rx="8" ry="5" fill="#FF8FA3"></ellipse><ellipse cx="104" cy="128" rx="8" ry="5" fill="#FF8FA3"></ellipse>
+<path d="M68 130 Q77 142 86 130" fill="none" stroke="#111111" stroke-width="5" stroke-linecap="round"></path>
+</svg>
+</div>
+<div style="flex: 1; margin-bottom: 18px; padding: 10px 14px; border-radius: 18px 18px 18px 4px; border: 2.5px solid #111111; background: #FFDCC7; font-size: 13px; font-weight: 800; line-height: 1.4; box-shadow: 3px 3px 0 #111111">Kamu paling boros tiap Sabtu. Coba kasih jatah Rp 100rb aja!</div>
+</section>
+</div>
+<nav style="height: 84px; flex-shrink: 0; background: #FFFFFF; border-top: 3px solid #111111; display: flex; align-items: center; justify-content: space-around; padding: 0 8px">
+<a href="KartunBeranda.dc.html" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Beranda</a>
+<a href="KartunStatistik.dc.html" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 900; color: #12892C"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#12892C" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Statistik</a>
+<a href="KartunCatat.dc.html" class="pr" aria-label="Catat transaksi" style="width: 60px; height: 60px; margin-top: -34px; border-radius: 20px; border: 3px solid #111111; background: #12892C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 4px 4px 0 #111111"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+<a href="KartunBudget.dc.html" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle></svg>Target</a>
+<a href="KartunAkun.dc.html" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Akun</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sel: 5 }; }
+  renderVals() {
+    const s = this.state.sel;
+    const data = [['Jul', 'Juli', 2600000, '#CFE6FF'], ['Agu', 'Agustus', 2900000, '#E4DBFF'], ['Sep', 'September', 2400000, '#FFD1E1'], ['Okt', 'Oktober', 2800000, '#FFF1A8'], ['Nov', 'November', 2710000, '#FFDCC7'], ['Des', 'Desember', 3120000, '#C9F2D0']];
+    const cur = data[s][2], prev = s > 0 ? data[s - 1][2] : null;
+    const pct = prev ? Math.round((cur - prev) / prev * 100) : 0;
+    return {
+      selFull: data[s][1], selVal: cur.toLocaleString('id-ID'),
+      delta: prev ? (pct > 0 ? '▲ ' : '▼ ') + Math.abs(pct) + '% dari ' + data[s - 1][0] : 'bulan pertama',
+      deltaBg: pct > 0 ? '#FFDCC7' : '#FFFFFF',
+      bars: data.map(([m, full, v, bg], i) => ({
+        m, aria: full + ' Rp ' + v.toLocaleString('id-ID'),
+        short: (v / 1e6).toFixed(1).replace('.', ',') + 'jt',
+        h: Math.round(v / 3120000 * 104) + 'px',
+        bg: i === s ? '#12892C' : bg, sh: i === s ? '4px 4px 0 #111111' : 'none',
+        tip: i === s ? 1 : 0, fw: i === s ? 900 : 600,
+        delay: (i * 0.06) + 's',
+        pick: () => this.setState({ sel: i })
+      })),
+      cats: [
+        { label: 'Makan', val: '1.150.000', w: '100%', bg: '#FF9F43' },
+        { label: 'Kos', val: '900.000', w: '78%', bg: '#A78BFA' },
+        { label: 'Transport', val: '420.000', w: '37%', bg: '#60A5FA' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

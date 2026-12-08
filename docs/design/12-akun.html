@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Akun kartun</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;800;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#111111;text-decoration:none}
+.pr{transition:transform .08s ease,box-shadow .08s ease}
+.pr:active{transform:translate(4px,4px);box-shadow:0 0 0 #111111 !important}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-10px) rotate(2deg)}}
+@keyframes fall{0%{transform:translateY(-40px) rotate(0)}100%{transform:translateY(900px) rotate(540deg)}}
+@keyframes pop{0%{transform:scale(0.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F3F7EA; color: #111111; font-family: Lexend, system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<div style="flex: 1; overflow-y: auto; padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 16px">
+<section style="position: relative; border-radius: 24px; border: 3px solid #111111; background: #FFE14D; padding: 18px; box-shadow: 6px 6px 0 #111111; display: flex; align-items: center; gap: 14px">
+<span style="width: 60px; height: 60px; flex-shrink: 0; border-radius: 18px; border: 3px solid #111111; background: #FFDCC7; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 900">IP</span>
+<div style="flex: 1"><h1 style="margin: 0; font-size: 22px; font-weight: 900">Ipin</h1><p style="margin: 2px 0 0; font-size: 13px; font-weight: 700">7 hari beruntun · 4 dompet</p></div>
+<div style="position: absolute; right: -6px; top: -30px; animation: bob 3s ease-in-out infinite"><svg width="76" height="76" viewBox="0 0 200 200" aria-hidden="true">
+<path d="M170 112 Q196 98 184 70" fill="none" stroke="#111111" stroke-width="6" stroke-linecap="round"></path>
+<circle cx="150" cy="48" r="26" fill="#FFE14D" stroke="#111111" stroke-width="5"></circle><circle cx="150" cy="48" r="15" fill="none" stroke="#111111" stroke-width="3"></circle>
+<path d="M30 124 Q8 128 14 150" fill="none" stroke="#111111" stroke-width="6" stroke-linecap="round"></path>
+<rect x="58" y="160" width="22" height="24" rx="8" fill="#111111"></rect><rect x="112" y="160" width="22" height="24" rx="8" fill="#111111"></rect>
+<rect x="30" y="62" width="140" height="108" rx="30" fill="#2DC653" stroke="#111111" stroke-width="6"></rect>
+<rect x="114" y="96" width="62" height="40" rx="14" fill="#1E9E42" stroke="#111111" stroke-width="6"></rect><circle cx="134" cy="116" r="7" fill="#FFE14D" stroke="#111111" stroke-width="3"></circle>
+<ellipse cx="62" cy="102" rx="12" ry="14" fill="#FFFFFF" stroke="#111111" stroke-width="4"></ellipse><ellipse cx="92" cy="102" rx="12" ry="14" fill="#FFFFFF" stroke="#111111" stroke-width="4"></ellipse><circle cx="65" cy="106" r="6" fill="#111111"></circle><circle cx="95" cy="106" r="6" fill="#111111"></circle><circle cx="67" cy="103" r="2" fill="#FFFFFF"></circle><circle cx="97" cy="103" r="2" fill="#FFFFFF"></circle>
+<ellipse cx="48" cy="128" rx="8" ry="5" fill="#FF8FA3"></ellipse><ellipse cx="104" cy="128" rx="8" ry="5" fill="#FF8FA3"></ellipse>
+<path d="M68 130 Q77 142 86 130" fill="none" stroke="#111111" stroke-width="5" stroke-linecap="round"></path>
+</svg></div>
+</section>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 900; letter-spacing: 0.5px">{{g.title}}</h2>
+<div style="border-radius: 20px; border: 3px solid #111111; background: #FFFFFF; padding: 0 14px; box-shadow: 4px 4px 0 #111111">
+<sc-for list="{{g.rows}}" as="r" hint-placeholder-count="3">
+<div style="min-height: 56px; padding: 8px 0; box-sizing: border-box; display: flex; align-items: center; gap: 12px; border-bottom: {{r.line}}">
+<span style="width: 38px; height: 38px; flex-shrink: 0; border-radius: 12px; border: 2px solid #111111; background: {{r.bg}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.d}}"></path></svg></span>
+<div style="flex: 1; min-width: 0"><p style="margin: 0; font-size: 15px; font-weight: 800">{{r.label}}</p><p style="margin: 2px 0 0; font-size: 12px; font-weight: 600">{{r.sub}}</p></div>
+<sc-if value="{{r.isToggle}}" hint-placeholder-val="{{ false }}"><button onClick="{{r.flip}}" aria-label="{{r.label}}" aria-pressed="{{r.on}}" style="width: 56px; height: 32px; flex-shrink: 0; border-radius: 16px; border: 2.5px solid #111111; background: {{r.track}}; padding: 2px; display: flex; justify-content: {{r.align}}"><span style="width: 23px; height: 23px; border-radius: 12px; border: 2.5px solid #111111; background: #FFFFFF; box-sizing: border-box"></span></button></sc-if>
+<sc-if value="{{r.isLink}}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg></sc-if>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-for>
+<a href="KartunIntro.dc.html" class="pr" style="height: 52px; flex-shrink: 0; border-radius: 16px; border: 3px solid #111111; background: #FFFFFF; color: #B42318; font-size: 15px; font-weight: 900; display: flex; align-items: center; justify-content: center; box-shadow: 4px 4px 0 #111111">Keluar</a>
+</div>
+<nav style="height: 84px; flex-shrink: 0; background: #FFFFFF; border-top: 3px solid #111111; display: flex; align-items: center; justify-content: space-around; padding: 0 8px">
+<a href="KartunBeranda.dc.html" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #111111"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Beranda</a>
+<a href="KartunStatistik.dc.html" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #111111"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Statistik</a>
+<a href="KartunCatat.dc.html" class="pr" aria-label="Catat transaksi" style="width: 60px; height: 60px; margin-top: -34px; border-radius: 20px; border: 3px solid #111111; background: #12892C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 4px 4px 0 #111111"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+<a href="KartunBudget.dc.html" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #111111"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle></svg>Target</a>
+<a href="KartunAkun.dc.html" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 900; color: #12892C"><svg width="24" height="24" viewBox="0 0 24 24" fill="#C9F2D0" stroke="#12892C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Akun</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { auto: true, bills: true, bio: true, dark: false }; }
+  renderVals() {
+    const s = this.state;
+    const tg = (key, label, sub, d, bg) => ({ label, sub, d, bg, isToggle: true, isLink: false, on: s[key] ? 'true' : 'false', track: s[key] ? '#2DC653' : '#E5E7DD', align: s[key] ? 'flex-end' : 'flex-start', flip: () => this.setState({ [key]: !s[key] }) });
+    const ln = (label, sub, d, bg) => ({ label, sub, d, bg, isToggle: false, isLink: true });
+    const groups = [
+      { title: 'OTOMATIS', rows: [
+        tg('auto', 'Catat otomatis', 'Dari notif m-banking & e-wallet', 'M13 2L4 14h7l-1 8 9-12h-7z', '#FFE14D'),
+        tg('bills', 'Pengingat tagihan', 'H-3 sebelum jatuh tempo', 'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4', '#FFDCC7')
+      ] },
+      { title: 'KEAMANAN & TAMPILAN', rows: [
+        tg('bio', 'Kunci sidik jari', 'Wajib saat buka aplikasi', 'M12 11v3M8.5 8.5a5 5 0 0 1 8.5 3.5c0 3-1 5-2 7M7 12c0 2.5.5 4.5 1.5 6.5', '#E4DBFF'),
+        ln('Ubah PIN', '6 digit', 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', '#E4DBFF'),
+        tg('dark', 'Mode gelap', 'Ikuti tema HP', 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z', '#CFE6FF')
+      ] },
+      { title: 'DATA', rows: [
+        ln('Backup Google Drive', 'Terakhir: hari ini, 09.00', 'M7 18a5 5 0 1 1 .8-9.9A6 6 0 0 1 19 9a4.5 4.5 0 0 1-1 9zM12 11v6M9 14l3-3 3 3', '#C9F2D0'),
+        ln('Export Excel / PDF', 'Laporan per bulan', 'M12 3v12M7 10l5 5 5-5M4 21h16', '#C9F2D0'),
+        ln('Kelola kategori', '12 kategori', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', '#FFF1A8')
+      ] }
+    ].map((g) => ({ ...g, rows: g.rows.map((r, i) => ({ ...r, line: i < g.rows.length - 1 ? '2px dashed #D3D8C8' : '0' })) }));
+    return { groups };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Utang kartun</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;800;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#111111;text-decoration:none}
+.pr{transition:transform .08s ease,box-shadow .08s ease}
+.pr:active{transform:translate(4px,4px);box-shadow:0 0 0 #111111 !important}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-10px) rotate(2deg)}}
+@keyframes fall{0%{transform:translateY(-40px) rotate(0)}100%{transform:translateY(900px) rotate(540deg)}}
+@keyframes pop{0%{transform:scale(0.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F3F7EA; color: #111111; font-family: Lexend, system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<div style="flex: 1; padding: 20px 24px 0; display: flex; flex-direction: column; gap: 14px; overflow: hidden">
+<header style="display: flex; align-items: center; gap: 12px"><a href="KartunBeranda.dc.html" class="pr" aria-label="Kembali" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; border: 2.5px solid #111111; background: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 3px 3px 0 #111111"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a><h1 style="margin: 0; font-size: 24px; font-weight: 900; letter-spacing: -0.5px">Utang &amp; piutang</h1></header>
+<section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="border-radius: 20px; border: 3px solid #111111; background: #C9F2D0; padding: 14px; box-shadow: 4px 4px 0 #111111"><p style="margin: 0; font-size: 12px; font-weight: 800">Orang utang ke kamu</p><p style="margin: 4px 0 0; font-size: 22px; font-weight: 900; letter-spacing: -0.5px">Rp 250rb</p></div>
+<div style="border-radius: 20px; border: 3px solid #111111; background: #FFDCC7; padding: 14px; box-shadow: 4px 4px 0 #111111"><p style="margin: 0; font-size: 12px; font-weight: 800">Kamu utang</p><p style="margin: 4px 0 0; font-size: 22px; font-weight: 900; letter-spacing: -0.5px">Rp 100rb</p></div>
+</section>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 2.5px solid #111111; border-radius: 16px; overflow: hidden; background: #FFFFFF">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="2"><button onClick="{{t.pick}}" style="height: 44px; border: 0; border-right: {{t.sep}}; background: {{t.bg}}; font: inherit; font-size: 14px; font-weight: 900; color: #111111">{{t.label}}</button></sc-for>
+</div>
+<sc-for list="{{people}}" as="p" hint-placeholder-count="2">
+<article style="border-radius: 22px; border: 3px solid #111111; background: #FFFFFF; padding: 14px; box-shadow: 5px 5px 0 #111111; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="width: 48px; height: 48px; flex-shrink: 0; border-radius: 24px; border: 2.5px solid #111111; background: {{p.av}}; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 900">{{p.ini}}</span>
+<div style="flex: 1; min-width: 0"><p style="margin: 0; font-size: 16px; font-weight: 900">{{p.name}}</p><p style="margin: 2px 0 0; font-size: 12px; font-weight: 600">{{p.note}}</p></div>
+<div style="text-align: right"><p style="margin: 0; font-size: 16px; font-weight: 900">{{p.amt}}</p><span style="display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; border: 2px solid #111111; background: {{p.dueBg}}; font-size: 11px; font-weight: 900">{{p.due}}</span></div>
+</div>
+<sc-if value="{{p.partial}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 14px; border-radius: 7px; border: 2.5px solid #111111; background: #F3F7EA; overflow: hidden"><div style="width: {{p.paidW}}; height: 100%; border-right: 2.5px solid #111111; background: #2DC653"></div></div><span style="font-size: 12px; font-weight: 700">{{p.paidText}}</span></div></sc-if>
+<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 8px">
+<button class="pr" style="height: 44px; border-radius: 14px; border: 2.5px solid #111111; background: #12892C; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 900; box-shadow: 3px 3px 0 #111111">{{p.primary}}</button>
+<button class="pr" style="height: 44px; border-radius: 14px; border: 2.5px solid #111111; background: #FFFFFF; font: inherit; font-size: 13px; font-weight: 900; color: #111111; box-shadow: 3px 3px 0 #111111">Lunas</button>
+</div>
+</article>
+</sc-for>
+<a href="#baru" style="height: 52px; flex-shrink: 0; border-radius: 18px; border: 3px dashed #111111; font-size: 15px; font-weight: 900; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Catat utang baru</a>
+</div>
+<nav style="height: 84px; flex-shrink: 0; background: #FFFFFF; border-top: 3px solid #111111; display: flex; align-items: center; justify-content: space-around; padding: 0 8px">
+<a href="KartunBeranda.dc.html" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 900; color: #12892C"><svg width="24" height="24" viewBox="0 0 24 24" fill="#C9F2D0" stroke="#12892C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Beranda</a>
+<a href="KartunStatistik.dc.html" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #111111"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Statistik</a>
+<a href="KartunCatat.dc.html" class="pr" aria-label="Catat transaksi" style="width: 60px; height: 60px; margin-top: -34px; border-radius: 20px; border: 3px solid #111111; background: #12892C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 4px 4px 0 #111111"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+<a href="KartunBudget.dc.html" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #111111"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle></svg>Target</a>
+<a href="KartunAkun.dc.html" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #111111"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Akun</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 0 }; }
+  renderVals() {
+    const t = this.state.tab;
+    const piutang = [
+      { ini: 'AN', name: 'Andi', note: 'Patungan tiket konser', amt: 'Rp 150rb', due: '3 HARI LAGI', dueBg: '#FFDCC7', av: '#E4DBFF', partial: true, paidW: '25%', paidText: 'Udah bayar Rp 50rb dari Rp 200rb', primary: 'Ingatkan via WA' },
+      { ini: 'RN', name: 'Rina', note: 'Pinjam buat bensin', amt: 'Rp 100rb', due: '20 DES', dueBg: '#FFFFFF', av: '#FFD1E1', partial: false, primary: 'Ingatkan via WA' }
+    ];
+    const utang = [{ ini: 'BG', name: 'Bagas', note: 'Talangan makan siang', amt: 'Rp 100rb', due: '15 DES', dueBg: '#FFFFFF', av: '#CFE6FF', partial: false, primary: 'Bayar sekarang' }];
+    return {
+      people: t === 0 ? piutang : utang,
+      tabs: ['Piutang (2)', 'Utang (1)'].map((l, i) => ({ label: l, bg: t === i ? '#FFE14D' : '#FFFFFF', sep: i === 0 ? '2.5px solid #111111' : '0', pick: () => this.setState({ tab: i }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

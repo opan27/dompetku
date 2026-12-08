@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Beranda kartun</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;800;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#111111;text-decoration:none}
+.pr{transition:transform .08s ease,box-shadow .08s ease}
+.pr:active{transform:translate(4px,4px);box-shadow:0 0 0 #111111 !important}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-10px) rotate(2deg)}}
+@keyframes pop{0%{transform:scale(0.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; background: #F3F7EA; color: #111111; font-family: Lexend, system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<div style="flex: 1; padding: 20px 24px 0; display: flex; flex-direction: column; gap: 16px">
+<header style="display: flex; align-items: center; gap: 10px">
+<span style="flex: 1; font-size: 22px; font-weight: 900; letter-spacing: -1px; color: #12892C">dompetku</span>
+<button class="pr" aria-label="Notifikasi" style="position: relative; width: 44px; height: 44px; border-radius: 14px; border: 2.5px solid #111111; background: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 3px 3px 0 #111111"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10 21h4"></path></svg><span style="position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; border-radius: 10px; border: 2px solid #111111; background: #FF6B6B; color: #FFFFFF; font-size: 11px; font-weight: 900; display: flex; align-items: center; justify-content: center">2</span></button>
+<span style="width: 44px; height: 44px; border-radius: 14px; border: 2.5px solid #111111; background: #FFDCC7; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 900">IP</span>
+</header>
+<section style="position: relative; border-radius: 24px; border: 3px solid #111111; background: #FFE14D; padding: 20px; box-shadow: 6px 6px 0 #111111; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px"><span style="font-size: 14px; font-weight: 800">Total saldo</span><button onClick="{{toggle}}" aria-label="{{eyeLabel}}" style="width: 32px; height: 32px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></div>
+<span style="font-size: 34px; font-weight: 900; letter-spacing: -1.5px; font-variant-numeric: tabular-nums">{{saldo}}</span>
+<div style="display: flex; gap: 8px; margin-top: 4px">
+<span style="padding: 6px 10px; border-radius: 999px; border: 2px solid #111111; background: #C9F2D0; font-size: 12px; font-weight: 800">▲ 5,5jt masuk</span>
+<span style="padding: 6px 10px; border-radius: 999px; border: 2px solid #111111; background: #FFFFFF; font-size: 12px; font-weight: 800">▼ 3,1jt keluar</span>
+</div>
+<div style="position: absolute; right: -10px; bottom: -14px; animation: bob 3s ease-in-out infinite"><svg width="104" height="104" viewBox="0 0 200 200" aria-hidden="true">
+<path d="M170 112 Q196 98 184 70" fill="none" stroke="#111111" stroke-width="6" stroke-linecap="round"></path>
+<circle cx="150" cy="48" r="26" fill="#FFE14D" stroke="#111111" stroke-width="5"></circle><circle cx="150" cy="48" r="15" fill="none" stroke="#111111" stroke-width="3"></circle>
+<path d="M30 124 Q8 128 14 150" fill="none" stroke="#111111" stroke-width="6" stroke-linecap="round"></path>
+<rect x="58" y="160" width="22" height="24" rx="8" fill="#111111"></rect><rect x="112" y="160" width="22" height="24" rx="8" fill="#111111"></rect>
+<rect x="30" y="62" width="140" height="108" rx="30" fill="#2DC653" stroke="#111111" stroke-width="6"></rect>
+<rect x="114" y="96" width="62" height="40" rx="14" fill="#1E9E42" stroke="#111111" stroke-width="6"></rect><circle cx="134" cy="116" r="7" fill="#FFE14D" stroke="#111111" stroke-width="3"></circle>
+<ellipse cx="62" cy="102" rx="12" ry="14" fill="#FFFFFF" stroke="#111111" stroke-width="4"></ellipse><ellipse cx="92" cy="102" rx="12" ry="14" fill="#FFFFFF" stroke="#111111" stroke-width="4"></ellipse>
+<circle cx="65" cy="106" r="6" fill="#111111"></circle><circle cx="95" cy="106" r="6" fill="#111111"></circle><circle cx="67" cy="103" r="2" fill="#FFFFFF"></circle><circle cx="97" cy="103" r="2" fill="#FFFFFF"></circle>
+<ellipse cx="48" cy="128" rx="8" ry="5" fill="#FF8FA3"></ellipse><ellipse cx="104" cy="128" rx="8" ry="5" fill="#FF8FA3"></ellipse>
+<path d="M68 130 Q77 142 86 130" fill="none" stroke="#111111" stroke-width="5" stroke-linecap="round"></path>
+</svg>
+</div>
+</section>
+<section style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px"><a href="KartunCatat.dc.html" class="pr" style="display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 800"><span style="width: 64px; height: 64px; border-radius: 18px; border: 2.5px solid #111111; background: #C9F2D0; display: flex; align-items: center; justify-content: center; box-shadow: 3px 3px 0 #111111"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span>Catat</a><a href="KartunCatat.dc.html" class="pr" style="display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 800"><span style="width: 64px; height: 64px; border-radius: 18px; border: 2.5px solid #111111; background: #CFE6FF; display: flex; align-items: center; justify-content: center; box-shadow: 3px 3px 0 #111111"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"></path></svg></span>Scan struk</a><a href="KartunDompet.dc.html" class="pr" style="display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 800"><span style="width: 64px; height: 64px; border-radius: 18px; border: 2.5px solid #111111; background: #E4DBFF; display: flex; align-items: center; justify-content: center; box-shadow: 3px 3px 0 #111111"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M7 7h13l-4-4M17 17H4l4 4"></path></svg></span>Transfer</a><a href="KartunBudget.dc.html" class="pr" style="display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 800"><span style="width: 64px; height: 64px; border-radius: 18px; border: 2.5px solid #111111; background: #FFDCC7; display: flex; align-items: center; justify-content: center; box-shadow: 3px 3px 0 #111111"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle></svg></span>Target</a></section>
+<section style="border-radius: 20px; border: 3px solid #111111; background: #FFFFFF; padding: 16px; box-shadow: 4px 4px 0 #111111; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 15px; font-weight: 900">Budget makan</span><span style="padding: 4px 10px; border-radius: 999px; border: 2px solid #111111; background: #FFDCC7; font-size: 12px; font-weight: 900">82% · hati-hati</span></div>
+<div style="height: 20px; border-radius: 10px; border: 2.5px solid #111111; background: #F3F7EA; overflow: hidden"><div style="width: 82%; height: 100%; border-right: 2.5px solid #111111; background: repeating-linear-gradient(-45deg, #FF9F43 0 8px, #FFB86B 8px 16px)"></div></div>
+<span style="font-size: 13px; font-weight: 600">Sisa Rp 250rb buat 23 hari. Masak sendiri dulu ya!</span>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 18px; font-weight: 900">Transaksi terakhir</h2><a href="KartunRiwayat.dc.html" style="font-size: 13px; font-weight: 800; color: #12892C; padding: 8px 0">Lihat semua</a></div>
+<div style="border-radius: 20px; border: 3px solid #111111; background: #FFFFFF; padding: 4px 14px; box-shadow: 4px 4px 0 #111111">
+<sc-for list="{{trx}}" as="t" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: {{t.line}}">
+<span style="width: 40px; height: 40px; border-radius: 12px; border: 2px solid #111111; background: {{t.bg}}; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900">{{t.ini}}</span>
+<div style="flex: 1"><p style="margin: 0; font-size: 15px; font-weight: 800">{{t.name}}</p><p style="margin: 2px 0 0; font-size: 12px; font-weight: 500; color: #3F4A3B">{{t.meta}}</p></div>
+<span style="font-size: 15px; font-weight: 900; color: {{t.color}}">{{t.amt}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+</div>
+<nav style="height: 84px; flex-shrink: 0; background: #FFFFFF; border-top: 3px solid #111111; display: flex; align-items: center; justify-content: space-around; padding: 0 8px">
+<a href="KartunBeranda.dc.html" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 900; color: #12892C"><svg width="24" height="24" viewBox="0 0 24 24" fill="#C9F2D0" stroke="#111111" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Beranda</a>
+<a href="KartunStatistik.dc.html" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Statistik</a>
+<a href="KartunCatat.dc.html" class="pr" aria-label="Catat transaksi" style="width: 60px; height: 60px; margin-top: -34px; border-radius: 20px; border: 3px solid #111111; background: #12892C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 4px 4px 0 #111111"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+<a href="KartunBudget.dc.html" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle></svg>Target</a>
+<a href="KartunAkun.dc.html" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Akun</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { hide: false }; }
+  renderVals() {
+    const h = this.state.hide;
+    const list = [
+      { ini: 'MK', name: 'Makan siang', meta: 'GoPay · dicatat otomatis', amt: '−25.000', color: '#111111', bg: '#FFDCC7' },
+      { ini: 'GJ', name: 'Gaji Desember', meta: 'BCA · 09.00', amt: '+5.500.000', color: '#12892C', bg: '#C9F2D0' },
+      { ini: 'OJ', name: 'Ojek online', meta: 'GoPay · kemarin', amt: '−18.000', color: '#111111', bg: '#CFE6FF' }
+    ];
+    return {
+      saldo: h ? 'Rp ••••••' : 'Rp 4.250.000',
+      eyeLabel: h ? 'Tampilkan saldo' : 'Sembunyikan saldo',
+      toggle: () => this.setState({ hide: !h }),
+      trx: list.map((t, i) => ({ ...t, line: i < list.length - 1 ? '2px dashed #D3D8C8' : '0' }))
+    };
+  }
+}
+</script>
+</body>
+</html>
