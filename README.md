@@ -76,3 +76,12 @@ dimigrasi otomatis oleh plugin.
 | File | Perubahan | Alasan | Task |
 |---|---|---|---|
 | `Runner/Info.plist` | `NSFaceIDUsageDescription` = "Dompetku pakai Face ID buat buka aplikasi tanpa ngetik PIN." | Wajib untuk Face ID (tanpa ini app crash saat minta Face ID) | T-11 |
+
+### Backup & pulihkan (T-15)
+Tidak ada perubahan manifest / Info.plist dan **tidak ada dependency baru** di T-15.
+File backup (`.dompetku`) dibuat di folder cache app; DB aktif ada di
+`<ApplicationDocuments>/dompetku.sqlite` (lokasi bawaan `drift_flutter`).
+Share sheet, pemilih file, dan enkripsi password masih stub
+(`lib/services/backup_gateways.dart`, `lib/services/backup_cipher.dart`) sampai
+plugin disetujui user; tombol terkait tampil nonaktif. Saat plugin ditambahkan,
+catat perubahannya di tabel Android/iOS di atas.

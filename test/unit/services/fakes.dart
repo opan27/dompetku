@@ -1,5 +1,11 @@
 // Pengganti in-memory untuk test service.
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
+import 'package:dompetku/services/backup_cipher.dart';
+import 'package:dompetku/services/backup_gateways.dart';
 import 'package:dompetku/services/biometric_service.dart';
+import 'package:dompetku/services/pbkdf2.dart';
 import 'package:dompetku/services/secure_store.dart';
 
 class InMemorySecureStore implements SecureStore {
@@ -34,5 +40,81 @@ class FakeBiometricService implements BiometricService {
     authCalls++;
     lastReason = reason;
     return authResult;
+  }
+}
+
+// ─── Backup ──────────────────────────────────────────────────────────────
+
+/// AEAD palsu KHUSUS TEST (keystream SHA-256 + tag HMAC-SHA256). Bukan untuk
+/// produksi; cukup untuk menguji alur password benar/salah & data dirusak.
+class FakeAeadCipher implements BackupCipher {
+  @override
+  bool get isAvailable => true;
+
+  @override
+  String get algorithm => 'test-aead';
+
+  @override
+  int get nonceLength => 12;
+
+  Uint8List _xor(Uint8List key, Uint8List nonce, Uint8List data) {
+    final out = Uint8List(data.length);
+    for (var block = 0; block * 32 < data.length; block++) {
+      final ks = sha256.convert([...key, ...nonce, block >> 8 & 0xff, block & 0xff]).bytes;
+      for (var i = 0; i < 32 && block * 32 + i < data.length; i++) {
+        out[block * 32 + i] = data[block * 32 + i] ^ ks[i];
+      }
+    }
+    return out;
+  }
+
+  List<int> _tag(Uint8List key, Uint8List nonce, Uint8List aad, Uint8List ct) =>
+      Hmac(sha256, key).convert([...nonce, ...aad, ...ct]).bytes;
+
+  @override
+  Future<Uint8List> encrypt(
+      {required Uint8List key, required Uint8List nonce, required Uint8List plaintext, required Uint8List aad}) async {
+    final ct = _xor(key, nonce, plaintext);
+    return Uint8List.fromList([...ct, ..._tag(key, nonce, aad, ct)]);
+  }
+
+  @override
+  Future<Uint8List> decrypt(
+      {required Uint8List key, required Uint8List nonce, required Uint8List ciphertext, required Uint8List aad}) async {
+    if (ciphertext.length < 32) throw const BackupCipherAuthException();
+    final ct = Uint8List.sublistView(ciphertext, 0, ciphertext.length - 32);
+    final tag = Uint8List.sublistView(ciphertext, ciphertext.length - 32);
+    if (!constantTimeEquals(_tag(key, nonce, aad, ct), tag)) throw const BackupCipherAuthException();
+    return _xor(key, nonce, ct);
+  }
+}
+
+class FakeShareGateway implements ShareGateway {
+  FakeShareGateway({this.isAvailable = true, this.outcome = ShareOutcome.shared});
+
+  @override
+  bool isAvailable;
+  ShareOutcome outcome;
+  final shared = <String>[];
+
+  @override
+  Future<ShareOutcome> shareFile(String path, {required String mimeType, String? subject, String? text}) async {
+    shared.add(path);
+    return outcome;
+  }
+}
+
+class FakeFilePickerGateway implements FilePickerGateway {
+  FakeFilePickerGateway({this.isAvailable = true, this.path});
+
+  @override
+  bool isAvailable;
+  String? path;
+  int calls = 0;
+
+  @override
+  Future<String?> pickFile() async {
+    calls++;
+    return path;
   }
 }
