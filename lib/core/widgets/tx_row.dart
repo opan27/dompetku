@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../tokens.dart';
 import '../utils/format.dart';
 import 'brutal_box.dart';
+import 'count_up_rupiah.dart' show hiddenRupiah;
 import 'dashed_divider.dart';
 
 /// Jenis transaksi untuk tampilan [TxRow] (sengaja terpisah dari lib/data).
@@ -33,6 +34,7 @@ class TxRow extends StatelessWidget {
     this.divider = false,
     this.onTap,
     this.semanticLabel,
+    this.amountHidden = false,
   });
 
   /// Nama transaksi / kategori, mis. "Makan siang".
@@ -63,6 +65,9 @@ class TxRow extends StatelessWidget {
   /// Default: "Makan siang, keluar Rp 25.000, GoPay, 12.10".
   final String? semanticLabel;
 
+  /// `true` = nominal diganti [hiddenRupiah] (saldo disembunyikan), juga bagi pembaca layar.
+  final bool amountHidden;
+
   /// Inisial 2 huruf: "Makan siang" → "MS", "Makan" → "MA".
   static String initialsOf(String text) {
     final words = text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
@@ -74,7 +79,7 @@ class TxRow extends StatelessWidget {
     return (words[0][0] + words[1][0]).toUpperCase();
   }
 
-  String get _amountText => switch (kind) {
+  String get _amountText => amountHidden ? hiddenRupiah : switch (kind) {
         TxRowKind.income => rupiah(amount.abs(), sign: true),
         TxRowKind.expense => rupiah(-amount.abs(), sign: true),
         TxRowKind.transfer => rupiah(amount.abs()),
@@ -83,7 +88,7 @@ class TxRow extends StatelessWidget {
   String get _spoken {
     final parts = [
       title,
-      '${kind.spoken} ${rupiah(amount.abs())}',
+      '${kind.spoken} ${amountHidden ? 'nominal disembunyikan' : rupiah(amount.abs())}',
       if (meta != null && meta!.isNotEmpty) meta!.replaceAll(' · ', ', '),
       if (auto) 'dicatat otomatis',
     ];
