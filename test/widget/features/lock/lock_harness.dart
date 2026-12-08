@@ -1,0 +1,72 @@
+// Perangkat bantu test layar PIN & auto-lock: service PIN asli di atas
+// secure storage in-memory (iterasi kecil, tanpa isolate), sidik jari palsu,
+// jam palsu yang dipakai bersama oleh service, controller, dan auto-lock.
+import 'package:dompetku/app_router.dart';
+import 'package:dompetku/data/database.dart';
+import 'package:dompetku/data/providers.dart';
+import 'package:dompetku/features/lock/pin_screen.dart';
+import 'package:dompetku/services/biometric_service.dart';
+import 'package:dompetku/services/pin_service.dart';
+import 'package:dompetku/services/secure_store.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../unit/services/fakes.dart';
+import '../../helpers.dart';
+
+class LockHarness {
+  LockHarness({bool bioAvailable = false, bool bioAuth = true})
+      : bio = FakeBiometricService(available: bioAvailable, authResult: bioAuth);
+
+  final clock = TestClock();
+  final store = InMemorySecureStore();
+  final FakeBiometricService bio;
+  late final AppDatabase db = createTestDb();
+  late final SecurePinService pin = SecurePinService(store, iterations: 1, clock: clock.call, useIsolate: false);
+  late ProviderContainer container;
+
+  List<Override> get overrides => [
+        secureStoreProvider.overrideWithValue(store),
+        pinServiceProvider.overrideWithValue(pin),
+        biometricServiceProvider.overrideWithValue(bio),
+      ];
+
+  /// Simpan preferensi sidik jari langsung ke tabel settings.
+  Future<void> setBioPref(bool on) => SettingsRepository(db).setBool(SettingKeys.bioEnabled, on);
+  Future<bool> bioPref() async => await SettingsRepository(db).getBool(SettingKeys.bioEnabled) ?? false;
+
+  /// Pompa app utuh dengan penjaga kunci aktif (mulai di /lock).
+  Future<ProviderContainer> pump(WidgetTester tester, {String initialLocation = AppRoutes.lock}) async {
+    container = await pumpRouterApp(
+      tester,
+      initialLocation: initialLocation,
+      lockGuard: true,
+      db: db,
+      clock: clock.call,
+      overrides: overrides,
+    );
+    return container;
+  }
+
+  String location() => container.read(routerProvider).routerDelegate.currentConfiguration.uri.path;
+}
+
+/// Ketik [pin] lewat keypad lalu tunggu verifikasi selesai.
+Future<void> enterPin(WidgetTester tester, String pin) async {
+  for (final d in pin.split('')) {
+    await tester.tap(find.descendant(of: find.byType(PinScreen), matching: find.text(d)));
+    await tester.pump();
+  }
+  await tester.pumpAndSettle();
+}
+
+/// Kirim urutan siklus hidup app ke background lalu kembali.
+void sendLifecycle(WidgetTester tester, List<AppLifecycleState> states) {
+  for (final s in states) {
+    tester.binding.handleAppLifecycleStateChanged(s);
+  }
+}
+
+const toBackground = [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused];
+const toForeground = [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed];

@@ -42,6 +42,7 @@ abstract final class AppStroke {
   static const dashed = 2.0; // pemisah putus-putus antar baris
   static const icon = 2.4; // garis ikon default
   static const iconBold = 3.0; // ikon tebal (mis. + di tombol tengah nav)
+  static const iconMedium = 2.6; // ikon tombol cepat Beranda
 }
 
 /// Offset bayangan keras (blur 0, warna ink).
@@ -79,6 +80,7 @@ abstract final class AppRadius {
   static const cardLarge = 22.0;
   static const hero = 24.0;
   static const pill = 999.0;
+  static const quickAction = 18.0; // tombol cepat Beranda
 }
 
 /// Jarak & padding.
@@ -173,6 +175,20 @@ abstract final class AppSize {
   static const menuRow = 56.0; // tinggi minimum baris
   static const menuIcon = 38.0; // kotak ikon berwarna
   static const menuGlyph = 18.0; // ikon di dalam kotak & chevron
+
+  // Beranda.
+  static const eyeIcon = 18.0; // ikon mata di kartu saldo
+  static const quickActionIcon = 26.0; // ikon tombol cepat
+  static const progressAlert = 20.0; // progress kartu peringatan budget
+  static const dompiMini = 56.0; // Dompi kecil di kartu peringatan budget
+  static const dompiPeekRight = -10.0; // Dompi mengintip keluar kartu saldo (kanan)
+  static const dompiPeekBottom = -14.0; // Dompi mengintip keluar kartu saldo (bawah)
+  static const dompiCardInset = 72.0; // ruang kanan di kartu saldo agar teks tak tertutup Dompi
+
+  // Kotak PIN (layar PIN).
+  static const pinBoxWidth = 44.0;
+  static const pinBoxHeight = 52.0;
+  static const pinDot = 14.0; // titik hitam di kotak terisi
 }
 
 /// Durasi animasi.
@@ -184,6 +200,9 @@ abstract final class AppDuration {
   static const bob = Duration(seconds: 3); // satu siklus naik-turun Dompi
   static const bobPanic = Duration(milliseconds: 1200); // bob cepat saat panik
   static const toast = Duration(seconds: 1); // snackbar singkat (galeri)
+  static const countUp = Duration(milliseconds: 1400); // angka saldo naik 0 → nilai
+  static const pinPop = Duration(milliseconds: 250); // titik PIN muncul
+  static const shake = Duration(milliseconds: 400); // kotak PIN goyang saat salah
 }
 
 /// Parameter gerak (animasi) di luar durasi.
@@ -196,6 +215,8 @@ abstract final class AppMotion {
   static const popSettleWeight = 40.0; // porsi (%) fase mantul ke 1
   static const popFadeEnd = 0.4; // opacity penuh di 40% durasi pop
   static const disabledOpacity = 0.5; // elemen nonaktif tampil pudar
+  static const shakeOffset = 10.0; // px, simpangan goyang kotak PIN
+  static const shakeCycles = 3.0; // jumlah ayunan kiri-kanan
 }
 
 /// Tipografi Lexend.
@@ -265,4 +286,12 @@ abstract final class AppText {
       fontFamily: family, fontSize: 11, fontWeight: FontWeight.w900, color: AppColors.green);
   static const tooltip = TextStyle(
       fontFamily: family, fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.surface);
+  static const labelLarge = TextStyle(
+      fontFamily: family, fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.ink); // "Total saldo"
+  static const titleSmall = TextStyle(
+      fontFamily: family, fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.ink); // judul kartu kecil
+  static const hint = TextStyle(
+      fontFamily: family, fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ink); // kalimat saran
+  static const link = TextStyle(
+      fontFamily: family, fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.green); // "Lihat semua"
 }

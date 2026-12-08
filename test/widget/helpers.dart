@@ -29,6 +29,7 @@ import 'package:dompetku/app_router.dart';
 import 'package:dompetku/core/theme.dart';
 import 'package:dompetku/data/database.dart';
 import 'package:dompetku/data/providers.dart';
+import 'package:dompetku/features/lock/app_lock_controller.dart';
 import 'package:dompetku/main.dart';
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
@@ -195,9 +196,13 @@ Future<ProviderContainer> pumpApp(
 }
 
 /// Pompa app utuh ([DompetkuApp]) dengan router baru mulai di [initialLocation].
+///
+/// [lockGuard] `true` = router memakai penjaga kunci asli ([appLockProvider]):
+/// app mulai terkunci dan semua route dialihkan ke /lock sampai PIN benar.
 Future<ProviderContainer> pumpRouterApp(
   WidgetTester tester, {
   String initialLocation = AppRoutes.home,
+  bool lockGuard = false,
   AppDatabase? db,
   DateTime Function()? clock,
   List<Override> overrides = const [],
@@ -214,7 +219,10 @@ Future<ProviderContainer> pumpRouterApp(
     clock: clock,
     overrides: [
       routerProvider.overrideWith((ref) {
-        final router = buildRouter(initialLocation: initialLocation);
+        final router = buildRouter(
+          initialLocation: initialLocation,
+          lock: lockGuard ? ref.read(appLockProvider) : null,
+        );
         ref.onDispose(router.dispose);
         return router;
       }),

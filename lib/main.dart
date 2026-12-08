@@ -6,6 +6,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'app_router.dart';
 import 'core/theme.dart';
 import 'data/providers.dart';
+import 'features/lock/app_lock_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,9 +14,10 @@ Future<void> main() async {
   runApp(const ProviderScope(child: DompetkuApp()));
 }
 
-/// Root app. Juga memantau siklus hidup app: saat kembali dibuka (resumed),
-/// tanggal "hari ini" dibaca ulang karena Timer tengah malam bisa terlewat
-/// selama app di background.
+/// Root app. Juga memantau siklus hidup app:
+/// - saat kembali dibuka (resumed), tanggal "hari ini" dibaca ulang karena
+///   Timer tengah malam bisa terlewat selama app di background;
+/// - auto-lock: di background ≥ 60 dtk → kunci lagi ([AppLockController]).
 class DompetkuApp extends ConsumerStatefulWidget {
   const DompetkuApp({super.key});
 
@@ -38,6 +40,7 @@ class _DompetkuAppState extends ConsumerState<DompetkuApp> with WidgetsBindingOb
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    ref.read(appLockProvider).handleLifecycle(state);
     if (state == AppLifecycleState.resumed) {
       ref.read(todayProvider.notifier).refresh();
     }

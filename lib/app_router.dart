@@ -11,6 +11,7 @@ import 'features/categories/categories_screen.dart';
 import 'features/dev/gallery_screen.dart';
 import 'features/history/history_screen.dart';
 import 'features/home/home_screen.dart';
+import 'features/lock/app_lock_controller.dart';
 import 'features/lock/pin_screen.dart';
 import 'features/shell/app_shell.dart';
 import 'features/stats/stats_screen.dart';
@@ -54,10 +55,15 @@ abstract final class AppRoutes {
 }
 
 /// Bikin router baru. [initialLocation] bisa diganti di test.
-/// Logika kunci PIN (redirect) menyusul di T-10.
-GoRouter buildRouter({String initialLocation = AppRoutes.lock}) {
+///
+/// [lock] = penjaga kunci aplikasi: selama terkunci, route apa pun dialihkan
+/// ke /lock (tab yang sedang dibuka diingat untuk tujuan setelah buka kunci).
+/// null = tanpa penjaga (test route biasa).
+GoRouter buildRouter({String initialLocation = AppRoutes.lock, AppLockController? lock}) {
   return GoRouter(
     initialLocation: initialLocation,
+    refreshListenable: lock,
+    redirect: lock == null ? null : (_, state) => _lockRedirect(lock, state),
     routes: [
       GoRoute(path: AppRoutes.lock, builder: (_, __) => const PinScreen()),
       StatefulShellRoute.indexedStack(
@@ -80,6 +86,12 @@ GoRouter buildRouter({String initialLocation = AppRoutes.lock}) {
   );
 }
 
+String? _lockRedirect(AppLockController lock, GoRouterState state) {
+  if (!lock.isLocked || state.matchedLocation == AppRoutes.lock) return null;
+  lock.rememberLocation(state.matchedLocation);
+  return AppRoutes.lock;
+}
+
 StatefulShellBranch _tab(String path, Widget screen) => StatefulShellBranch(
       routes: [GoRoute(path: path, builder: (_, __) => screen)],
     );
@@ -96,7 +108,7 @@ int? _txId(GoRouterState state) {
 
 /// Router aplikasi. Override di test lewat `routerProvider.overrideWith`.
 final routerProvider = Provider<GoRouter>((ref) {
-  final router = buildRouter();
+  final router = buildRouter(lock: ref.read(appLockProvider));
   ref.onDispose(router.dispose);
   return router;
 });

@@ -39,6 +39,7 @@ class Keypad extends StatelessWidget {
     this.mode = KeypadMode.amount,
     this.onBiometric,
     this.keyHeight,
+    this.enabled = true,
   });
 
   /// Dipanggil dengan '0'..'9' atau '000'.
@@ -51,6 +52,10 @@ class Keypad extends StatelessWidget {
 
   /// Default 48 (amount) / 58 (pin).
   final double? keyHeight;
+
+  /// `false` = angka & ⌫ nonaktif (mis. PIN dikunci). Tombol sidik jari
+  /// tetap mengikuti [onBiometric].
+  final bool enabled;
 
   bool get _pin => mode == KeypadMode.pin;
 
@@ -67,7 +72,7 @@ class Keypad extends StatelessWidget {
         h,
         color: AppColors.peach,
         label: 'Hapus',
-        onPressed: onBackspace,
+        onPressed: enabled ? onBackspace : null,
         child: const Icon(Icons.backspace_outlined, color: AppColors.ink, size: AppSize.iconLarge),
       ),
     ];
@@ -90,7 +95,7 @@ class Keypad extends StatelessWidget {
   Widget _digit(String d, double h) => _key(
         h,
         label: d,
-        onPressed: () => onDigits(d),
+        onPressed: enabled ? () => onDigits(d) : null,
         child: Text(d, style: _pin ? AppText.keyLarge : AppText.key),
       );
 

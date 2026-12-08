@@ -1,142 +1,114 @@
-import 'dart:convert';
-
-import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:local_auth/local_auth.dart';
 
 import '../../core/theme.dart';
 import '../../core/widgets/widgets.dart';
+import '../../services/pin_service.dart';
+import 'pin_controller.dart';
+import 'widgets/pin_boxes.dart';
+import 'widgets/pin_done_panel.dart';
+import 'widgets/pin_header.dart';
+import 'widgets/pin_prompt.dart';
 
-const _storage = FlutterSecureStorage();
-const _pinKey = 'pin_hash';
-const _bioKey = 'bio_enabled';
-
-String _hash(String pin) => sha256.convert(utf8.encode('dompetku:$pin')).toString();
-
-/// Layar PIN: buat PIN baru kalau belum ada, kalau sudah ada minta PIN / sidik jari.
-class PinScreen extends StatefulWidget {
+/// Layar PIN (PRD §6.2): buat PIN (2× konfirmasi) kalau belum ada, kalau
+/// sudah ada minta PIN / sidik jari. Semua logika di [PinController].
+class PinScreen extends ConsumerWidget {
   const PinScreen({super.key});
 
   @override
-  State<PinScreen> createState() => _PinScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(pinControllerProvider.select((s) => s.goTo), (_, target) {
+      if (target != null) context.go(target);
+    });
+    final state = ref.watch(pinControllerProvider);
+    final controller = ref.read(pinControllerProvider.notifier);
+    final confirming = state.phase == PinPhase.confirm;
+
+    return PopScope(
+      // Kunci tidak bisa dilewati dengan tombol back. Saat konfirmasi,
+      // back = ulang dari ketik pertama.
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) controller.restartCreate();
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: state.phase == PinPhase.loading
+              ? const SizedBox.expand()
+              : CustomScrollView(
+                  slivers: [
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Padding(
+                        padding: AppSpace.screen,
+                        child: _PinBody(state: state, controller: controller, confirming: confirming),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
 }
 
-class _PinScreenState extends State<PinScreen> {
-  final _auth = LocalAuthentication();
-  String _pin = '';
-  String? _savedHash;
-  bool _loading = true;
-  String? _error;
+class _PinBody extends StatelessWidget {
+  const _PinBody({required this.state, required this.controller, required this.confirming});
 
-  bool get _isCreate => _savedHash == null;
+  final PinState state;
+  final PinController controller;
+  final bool confirming;
 
-  @override
-  void initState() {
-    super.initState();
-    _init();
-  }
-
-  Future<void> _init() async {
-    _savedHash = await _storage.read(key: _pinKey);
-    setState(() => _loading = false);
-    if (!_isCreate && await _storage.read(key: _bioKey) == '1') _tryBiometric();
-  }
-
-  Future<void> _tryBiometric() async {
-    try {
-      final ok = await _auth.authenticate(
-        localizedReason: 'Buka Dompetku',
-        options: const AuthenticationOptions(biometricOnly: true),
-      );
-      if (ok && mounted) context.go('/home');
-    } catch (_) {/* fallback ke PIN */}
-  }
-
-  Future<void> _press(String k) async {
-    if (k == 'del') {
-      if (_pin.isNotEmpty) setState(() => _pin = _pin.substring(0, _pin.length - 1));
-      return;
-    }
-    if (_pin.length >= 6) return;
-    setState(() {
-      _pin += k;
-      _error = null;
-    });
-    if (_pin.length < 6) return;
-
-    if (_isCreate) {
-      await _storage.write(key: _pinKey, value: _hash(_pin));
-      final canBio = await _auth.canCheckBiometrics;
-      if (canBio) await _storage.write(key: _bioKey, value: '1');
-      if (mounted) context.go('/home');
-    } else if (_hash(_pin) == _savedHash) {
-      if (mounted) context.go('/home');
-    } else {
-      setState(() {
-        _pin = '';
-        _error = 'PIN salah, coba lagi';
-      });
-    }
-  }
+  String? get _step => switch (state.phase) {
+        PinPhase.create => 'LANGKAH 1/2',
+        PinPhase.confirm => 'LANGKAH 2/2',
+        _ => null,
+      };
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Scaffold(body: SizedBox());
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.huge),
-          child: Column(
-            children: [
-              const Spacer(),
-              Text(_isCreate ? 'Bikin PIN dulu, yuk' : 'Masukkan PIN', style: AppText.titleLarge),
-              const SizedBox(height: AppSpace.md),
-              Text(
-                _error ?? (_isCreate ? '6 angka biar cuma kamu yang bisa buka.' : 'Halo lagi!'),
-                style: AppText.bodyMed.copyWith(color: _error != null ? AppColors.redText : AppColors.ink),
-              ),
-              const SizedBox(height: AppSpace.huge),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(6, (i) {
-                  final filled = i < _pin.length;
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-                    child: BrutalBox(
-                      width: 44,
-                      height: 52,
-                      color: filled ? AppColors.yellow : AppColors.surface,
-                      radius: AppRadius.pinBox,
-                      border: AppStroke.medium,
-                      shadow: filled ? AppShadow.m : AppShadow.none,
-                      padding: EdgeInsets.zero,
-                      alignment: Alignment.center,
-                      child: AnimatedScale(
-                        scale: filled ? 1 : 0,
-                        duration: AppDuration.select,
-                        child: Container(
-                          width: 14,
-                          height: 14,
-                          decoration: const BoxDecoration(color: AppColors.ink, shape: BoxShape.circle),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-              ),
-              const Spacer(),
-              Keypad(
-                mode: KeypadMode.pin,
-                onDigits: _press,
-                onBackspace: () => _press('del'),
-                onBiometric: _isCreate ? null : _tryBiometric,
-              ),
-            ],
-          ),
+    final done = state.phase == PinPhase.created;
+    final mood = done
+        ? DompiMood.celebrate
+        : state.isLocked
+            ? DompiMood.panic
+            : DompiMood.happy;
+    return Column(
+      children: [
+        PinHeader(step: _step, onBack: confirming ? controller.restartCreate : null),
+        const SizedBox(height: AppSpace.section),
+        DompiMascot(
+          mood: mood,
+          size: done ? AppSize.dompiPinDone : AppSize.dompiPin,
+          excludeFromSemantics: !done,
         ),
-      ),
+        const SizedBox(height: AppSpace.section),
+        PinPrompt(state: state),
+        const SizedBox(height: AppSpace.section),
+        PinBoxes(
+          filled: state.entered.length,
+          length: PinService.pinLength,
+          done: done,
+          shakeTick: state.shakeTick,
+        ),
+        const Spacer(),
+        const SizedBox(height: AppSpace.section),
+        if (done)
+          PinDonePanel(
+            offer: state.bioOffer,
+            onAnswer: controller.answerBiometric,
+            onEnter: controller.enterApp,
+          )
+        else
+          Keypad(
+            mode: KeypadMode.pin,
+            enabled: !state.isLocked,
+            onDigits: controller.input,
+            onBackspace: controller.backspace,
+            onBiometric: state.showBiometric && state.phase == PinPhase.unlock ? controller.tryBiometric : null,
+          ),
+      ],
     );
   }
 }
