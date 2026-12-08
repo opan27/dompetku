@@ -35,6 +35,9 @@ int daysInMonth(DateTime month) => DateTime(month.year, month.month + 1, 0).day;
 /// Sisa hari di bulan berjalan, **termasuk hari ini**.
 /// Bulan lampau → 0, bulan depan → seluruh hari di bulan itu.
 int remainingDaysInMonth(DateTime month, DateTime today) {
+  // Normalisasi ke waktu lokal: DateTime UTC dihitung per hari kalender lokal.
+  month = month.toLocal();
+  today = today.toLocal();
   final m = DateTime(month.year, month.month);
   final t = DateTime(today.year, today.month);
   if (m.isBefore(t)) return 0;
@@ -58,8 +61,11 @@ int dailyAllowance({
 
 /// Streak = jumlah hari berturut-turut (berakhir hari ini atau kemarin) yang
 /// punya ≥ 1 transaksi.
+/// Semua tanggal dihitung per hari kalender lokal (DateTime UTC dikonversi).
+/// Transaksi bertanggal setelah [today] diabaikan.
 int computeStreak(Iterable<DateTime> txDates, DateTime today) {
   final days = txDates.map(_dayKey).toSet();
+  today = today.toLocal();
   var cursor = DateTime(today.year, today.month, today.day);
   if (!days.contains(_dayKey(cursor))) {
     cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
@@ -73,10 +79,16 @@ int computeStreak(Iterable<DateTime> txDates, DateTime today) {
   return streak;
 }
 
-int _dayKey(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
+int _dayKey(DateTime d) {
+  d = d.toLocal();
+  return d.year * 10000 + d.month * 100 + d.day;
+}
 
 /// Kunci bulan format `yyyy-MM` (dipakai kolom `budgets.month`).
-String monthKey(DateTime d) =>
+/// DateTime UTC dikonversi ke lokal dulu.
+String monthKey(DateTime d) => _monthKeyLocal(d.toLocal());
+
+String _monthKeyLocal(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}';
 
 /// Kebalikan [monthKey]: `'2026-03'` → `DateTime(2026, 3)`.
@@ -89,7 +101,11 @@ DateTime parseMonthKey(String key) {
 }
 
 /// Rentang [awal, akhir) satu bulan.
-({DateTime start, DateTime end}) monthRange(DateTime month) => (
-      start: DateTime(month.year, month.month),
-      end: DateTime(month.year, month.month + 1),
-    );
+/// DateTime UTC dikonversi ke lokal dulu.
+({DateTime start, DateTime end}) monthRange(DateTime month) {
+  month = month.toLocal();
+  return (
+    start: DateTime(month.year, month.month),
+    end: DateTime(month.year, month.month + 1),
+  );
+}

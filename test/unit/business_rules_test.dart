@@ -1,4 +1,4 @@
-// Test dasar aturan bisnis murni. Test lengkap PRD §5 ada di T-05.
+// Test dasar aturan bisnis murni. Kasus batas PRD §5 (T-05) ada di test/unit/rules/.
 import 'package:dompetku/data/business_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
