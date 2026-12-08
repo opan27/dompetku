@@ -1,0 +1,178 @@
+import 'package:flutter/widgets.dart';
+
+import '../tokens.dart';
+import '../utils/format.dart';
+import 'brutal_box.dart';
+import 'dashed_divider.dart';
+
+/// Jenis transaksi untuk tampilan [TxRow] (sengaja terpisah dari lib/data).
+enum TxRowKind {
+  expense('keluar'),
+  income('masuk'),
+  transfer('transfer');
+
+  const TxRowKind(this.spoken);
+
+  /// Kata yang dibacakan pembaca layar.
+  final String spoken;
+}
+
+/// Satu baris transaksi (Beranda, Riwayat): ikon inisial 40×40 warna kategori,
+/// nama 15/800, meta 12/600 + badge AUTO, nominal 15/900 (masuk hijau `+`,
+/// keluar hitam `−`). Tinggi ±60. Opsi garis putus-putus di bawah.
+class TxRow extends StatelessWidget {
+  const TxRow({
+    super.key,
+    required this.title,
+    required this.amount,
+    required this.kind,
+    required this.color,
+    this.meta,
+    this.initials,
+    this.auto = false,
+    this.divider = false,
+    this.onTap,
+    this.semanticLabel,
+  });
+
+  /// Nama transaksi / kategori, mis. "Makan siang".
+  final String title;
+
+  /// Nominal rupiah (positif; tanda diambil dari [kind]).
+  final int amount;
+  final TxRowKind kind;
+
+  /// Warna kotak ikon (warna kategori).
+  final Color color;
+
+  /// Info kecil di bawah nama, mis. "GoPay · 12.10".
+  final String? meta;
+
+  /// Isi kotak ikon (maks 2 huruf). Default: inisial dari [title].
+  final String? initials;
+
+  /// Tampilkan badge AUTO (dicatat otomatis).
+  final bool auto;
+
+  /// Garis putus-putus di bawah baris (pakai untuk semua kecuali baris terakhir).
+  final bool divider;
+
+  /// `null` = baris tidak bisa ditekan.
+  final VoidCallback? onTap;
+
+  /// Default: "Makan siang, keluar Rp 25.000, GoPay, 12.10".
+  final String? semanticLabel;
+
+  /// Inisial 2 huruf: "Makan siang" → "MS", "Makan" → "MA".
+  static String initialsOf(String text) {
+    final words = text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) return '';
+    if (words.length == 1) {
+      final w = words.first;
+      return (w.length >= 2 ? w.substring(0, 2) : w).toUpperCase();
+    }
+    return (words[0][0] + words[1][0]).toUpperCase();
+  }
+
+  String get _amountText => switch (kind) {
+        TxRowKind.income => rupiah(amount.abs(), sign: true),
+        TxRowKind.expense => rupiah(-amount.abs(), sign: true),
+        TxRowKind.transfer => rupiah(amount.abs()),
+      };
+
+  String get _spoken {
+    final parts = [
+      title,
+      '${kind.spoken} ${rupiah(amount.abs())}',
+      if (meta != null && meta!.isNotEmpty) meta!.replaceAll(' · ', ', '),
+      if (auto) 'dicatat otomatis',
+    ];
+    return parts.join(', ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
+      child: LayoutBuilder(builder: (context, c) => Row(
+        children: [
+          BrutalBox(
+            width: AppSize.txIcon,
+            height: AppSize.txIcon,
+            color: color,
+            radius: AppRadius.txIcon,
+            border: AppStroke.thin,
+            shadow: AppShadow.none,
+            padding: EdgeInsets.zero,
+            alignment: Alignment.center,
+            child: Text(initials ?? initialsOf(title), style: AppText.chip, maxLines: 1),
+          ),
+          const SizedBox(width: AppSpace.xl),
+          Expanded(child: _texts()),
+          const SizedBox(width: AppSpace.xl),
+          // Nominal sangat besar dikecilkan agar tidak overflow di layar sempit.
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: c.maxWidth * AppSize.txAmountMaxFraction),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                _amountText,
+                style: kind == TxRowKind.income ? AppText.amountRowIn : AppText.amountRow,
+                maxLines: 1,
+              ),
+            ),
+          ),
+        ],
+      )),
+    );
+
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      label: semanticLabel ?? _spoken,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSize.minTouch),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [row, if (divider) const DashedDivider()],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _texts() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(title, style: AppText.body, maxLines: 1, overflow: TextOverflow.ellipsis),
+        if (meta != null || auto) ...[
+          const SizedBox(height: AppSpace.line),
+          Row(
+            children: [
+              if (meta != null)
+                Flexible(child: Text(meta!, style: AppText.meta, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              if (meta != null && auto) const SizedBox(width: AppSpace.sm),
+              if (auto)
+                const BrutalBox(
+                  color: AppColors.yellow,
+                  radius: AppRadius.badgeMini,
+                  border: AppStroke.hairline,
+                  shadow: AppShadow.none,
+                  padding: AppSpace.badgeMini,
+                  child: Text('AUTO', style: AppText.badgeMini),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}

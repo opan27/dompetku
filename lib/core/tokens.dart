@@ -30,6 +30,7 @@ abstract final class AppColors {
   static const chartPurple = Color(0xFFA78BFA); // progress kategori Kos (statistik)
   static const chartBlue = Color(0xFF60A5FA); // progress kategori Transport (statistik)
   static const onGreen = surface; // teks di atas green (weight >= 800)
+  static const decoWhite = Color(0x80FFFFFF); // lingkaran dekor WalletCard (putih 50%)
 }
 
 /// Tebal garis.
@@ -39,6 +40,8 @@ abstract final class AppStroke {
   static const thin = 2.0; // avatar kecil, chip kecil
   static const hairline = 1.5; // badge mini (AUTO)
   static const dashed = 2.0; // pemisah putus-putus antar baris
+  static const icon = 2.4; // garis ikon default
+  static const iconBold = 3.0; // ikon tebal (mis. + di tombol tengah nav)
 }
 
 /// Offset bayangan keras (blur 0, warna ink).
@@ -62,7 +65,10 @@ abstract final class AppShadow {
 
 /// Radius sudut.
 abstract final class AppRadius {
+  static const badgeMini = 6.0; // badge AUTO
   static const pinBox = 12.0;
+  static const txIcon = 12.0; // kotak inisial TxRow
+  static const walletAction = 12.0; // tombol aksi WalletCard
   static const tile = 14.0;
   static const button = 16.0;
   static const bubble = 18.0;
@@ -78,6 +84,7 @@ abstract final class AppRadius {
 /// Jarak & padding.
 abstract final class AppSpace {
   static const xxs = 2.0;
+  static const line = 3.0; // jarak antar baris teks (nama ↔ meta)
   static const xs = 4.0;
   static const sm = 6.0;
   static const md = 8.0;
@@ -93,6 +100,9 @@ abstract final class AppSpace {
   static const screenH = 24.0;
   static const chip = EdgeInsets.symmetric(horizontal: 10, vertical: 4);
   static const chipLarge = EdgeInsets.symmetric(horizontal: 12, vertical: 6);
+  static const chipTiny = EdgeInsets.symmetric(horizontal: 8, vertical: 3); // badge jenis dompet
+  static const chipFilter = EdgeInsets.symmetric(horizontal: 14); // chip filter Riwayat
+  static const badgeMini = EdgeInsets.symmetric(horizontal: 6, vertical: 1); // badge AUTO
   static const bubble = EdgeInsets.symmetric(horizontal: 14, vertical: 10);
   static const field = EdgeInsets.symmetric(horizontal: 16);
 }
@@ -126,6 +136,29 @@ abstract final class AppSize {
   static const navCenterOverhang = 6.0; // tombol + menonjol di atas bar
   static const icon = 20.0;
   static const iconLarge = 24.0;
+  static const iconChip = 14.0; // ikon di chip filter
+  static const badgeOffset = -6.0; // badge di pojok kanan atas tombol ikon
+
+  // Chip filter.
+  static const chipFilter = 36.0;
+
+  // CategoryTile (Catat).
+  static const categoryTileWidth = 76.0;
+  static const categoryTileHeight = 72.0;
+  static const categoryIcon = 22.0;
+
+  // TxRow.
+  static const txIcon = 40.0;
+  static const txAmountMaxFraction = 0.45; // nominal maks 45% lebar baris, sisanya dikecilkan
+
+  // WalletCard.
+  static const walletAction = 40.0; // tinggi tombol Top up/Transfer/Riwayat
+  static const walletDeco = 90.0; // lingkaran dekor
+  static const walletDecoOffset = -26.0; // lingkaran menjorok keluar kanan-atas
+
+  // Garis putus-putus.
+  static const dash = 6.0;
+  static const dashGap = 4.0;
 
   // Maskot Dompi (lebar = tinggi, viewBox SVG 200×200).
   static const dompiHero = 190.0; // Intro
@@ -145,6 +178,7 @@ abstract final class AppDuration {
   static const pop = Duration(milliseconds: 500);
   static const bob = Duration(seconds: 3); // satu siklus naik-turun Dompi
   static const bobPanic = Duration(milliseconds: 1200); // bob cepat saat panik
+  static const toast = Duration(seconds: 1); // snackbar singkat (galeri)
 }
 
 /// Parameter gerak (animasi) di luar durasi.
@@ -153,6 +187,10 @@ abstract final class AppMotion {
   static const bobTiltDeg = 2.0; // derajat, miring −2° ↔ 2°
   static const popFrom = 0.6; // skala awal pop
   static const popOvershoot = 1.08; // skala puncak pop sebelum mantul ke 1
+  static const popRiseWeight = 60.0; // porsi (%) fase naik ke overshoot
+  static const popSettleWeight = 40.0; // porsi (%) fase mantul ke 1
+  static const popFadeEnd = 0.4; // opacity penuh di 40% durasi pop
+  static const disabledOpacity = 0.5; // elemen nonaktif tampil pudar
 }
 
 /// Tipografi Lexend.
@@ -191,12 +229,33 @@ abstract final class AppText {
       fontFamily: family, fontSize: 14, fontWeight: FontWeight.w800, height: 1.4, color: AppColors.ink);
   static const label = TextStyle(
       fontFamily: family, fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.ink);
+  static const amountM = TextStyle(
+      fontFamily: family, fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: -1, color: AppColors.ink);
+  static const cardTitle = TextStyle(
+      fontFamily: family, fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.ink);
+  static const amountRow = TextStyle(
+      fontFamily: family, fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.ink);
+  static const amountRowIn = TextStyle(
+      fontFamily: family, fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.green);
+  static const labelHeavy = TextStyle(
+      fontFamily: family, fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.ink);
+  static const tileLabel = TextStyle(
+      fontFamily: family, fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.ink);
+  static const meta = TextStyle(
+      fontFamily: family, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.ink);
   static const caption = TextStyle(
       fontFamily: family, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.muted);
   static const chip = TextStyle(
       fontFamily: family, fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.ink);
   static const badge = TextStyle(
       fontFamily: family, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 0.5, color: AppColors.ink);
+  static const badgeMini = TextStyle(
+      fontFamily: family, fontSize: 10, fontWeight: FontWeight.w900, color: AppColors.ink);
+  // Lexend 700 tidak dibundel (cuma 500/600/800/900) → pakai 800.
   static const nav = TextStyle(
-      fontFamily: family, fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.ink);
+      fontFamily: family, fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.ink);
+  static const navActive = TextStyle(
+      fontFamily: family, fontSize: 11, fontWeight: FontWeight.w900, color: AppColors.green);
+  static const tooltip = TextStyle(
+      fontFamily: family, fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.surface);
 }

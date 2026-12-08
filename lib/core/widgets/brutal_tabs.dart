@@ -50,14 +50,18 @@ class BrutalTabs<T> extends StatelessWidget {
 
   Widget _cell(BrutalTabItem<T> item, {required bool last}) {
     final active = item.value == value;
+    void onTap() => onChanged(item.value);
     return Semantics(
+      container: true,
       button: true,
       selected: active,
       label: item.label,
       excludeSemantics: true,
+      onTap: onTap,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => onChanged(item.value),
+        excludeFromSemantics: true,
+        onTap: onTap,
         child: AnimatedContainer(
           duration: AppDuration.select,
           alignment: Alignment.center,

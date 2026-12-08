@@ -24,7 +24,7 @@ ThemeData buildTheme() {
       titleTextStyle: AppText.title,
     ),
     tooltipTheme: const TooltipThemeData(
-      textStyle: TextStyle(fontFamily: AppText.family, color: AppColors.surface, fontWeight: FontWeight.w700),
+      textStyle: AppText.tooltip,
       decoration: BoxDecoration(color: AppColors.ink),
     ),
   );

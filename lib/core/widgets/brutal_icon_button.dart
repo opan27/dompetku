@@ -49,7 +49,7 @@ class BrutalIconButton extends StatelessWidget {
     if (badge == null) return button;
     return Stack(
       clipBehavior: Clip.none,
-      children: [button, Positioned(top: -6, right: -6, child: ExcludeSemantics(child: badge!))],
+      children: [button, Positioned(top: AppSize.badgeOffset, right: AppSize.badgeOffset, child: ExcludeSemantics(child: badge!))],
     );
   }
 }

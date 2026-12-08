@@ -67,7 +67,7 @@ void galleryToast(BuildContext context, String message) {
     ..showSnackBar(SnackBar(
       content: Text(message, style: AppText.body.copyWith(color: AppColors.yellow)),
       backgroundColor: AppColors.ink,
-      duration: const Duration(seconds: 1),
+      duration: AppDuration.toast,
       behavior: SnackBarBehavior.floating,
     ));
 }

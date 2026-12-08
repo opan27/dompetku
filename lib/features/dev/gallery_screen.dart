@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/widgets.dart';
 import 'widgets/button_demos.dart';
+import 'widgets/finance_demos.dart';
 import 'widgets/keypad_demo.dart';
 import 'widgets/mascot_demos.dart';
 import 'widgets/progress_input_demos.dart';
@@ -42,6 +43,7 @@ class GalleryScreen extends StatelessWidget {
             const SpeechBubble(text: 'Ini etalase komponenku. Pencet-pencet aja, aman kok!'),
             const ButtonDemos(),
             const SelectionDemos(),
+            const FinanceDemos(),
             const ProgressInputDemos(),
             const KeypadDemo(),
             const MascotDemos(),

@@ -47,7 +47,7 @@ void main() {
     const expected = {
       BrutalBox, BrutalPressable, BrutalButton, BrutalIconButton, BrutalIcon, BrutalChip,
       BrutalTabs<String>, BrutalToggle, BrutalProgress, BrutalTextField, Keypad, SpeechBubble, BrutalBottomNav,
-      DompiMascot,
+      DompiMascot, CategoryTile, TxRow, WalletCard, DashedDivider,
     };
     final scrollable = find.byType(Scrollable).first;
     for (var i = 0; i < 60; i++) {
@@ -93,10 +93,31 @@ void main() {
     final auto = tester.widget<BrutalChip>(find.widgetWithText(BrutalChip, 'Auto'));
     expect(auto.selected, isTrue);
 
-    await tester.scrollUntilVisible(find.text('Transfer'), 300, scrollable: scrollable);
+    // "Transfer" juga ada di WalletCard → batasi ke BrutalTabs.
+    final transferTab = find.descendant(of: find.byType(BrutalTabs<String>), matching: find.text('Transfer'));
+    await tester.scrollUntilVisible(transferTab, 300, scrollable: scrollable);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Transfer'));
+    await tester.tap(transferTab);
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('demo keuangan: pilih kategori & dompet', (tester) async {
+    await _pumpGallery(tester, const Size(390, 844));
+    final scrollable = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(find.text('Kos'), 300, scrollable: scrollable);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kos'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<CategoryTile>(find.widgetWithText(CategoryTile, 'Kos')).selected, isTrue);
+
+    await tester.scrollUntilVisible(find.text('GoPay'), 300, scrollable: scrollable);
+    await tester.pumpAndSettle();
+    expect(find.text('Top up'), findsOneWidget); // BCA terpilih awal
+    await tester.tap(find.text('GoPay'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<WalletCard>(find.widgetWithText(WalletCard, 'GoPay')).selected, isTrue);
+    expect(find.text('Top up'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -16,7 +16,15 @@ enum BrutalIcons {
   bell('M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4'),
   eye('M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0.01 0z'),
   scan('M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10'),
-  transfer('M7 7h13l-4-4M17 17H4l4 4');
+  transfer('M7 7h13l-4-4M17 17H4l4 4'),
+
+  // Ikon kategori default (docs/design/03-catat.html).
+  food('M5 3v8a2 2 0 0 0 4 0V3M7 13v8M17 3c-2 2-2 6 0 8v10'),
+  transport('M5 17h14M6 17l1.5-6h9L18 17M8 11l1-4h6l1 4M7 20a1 1 0 1 0 0-2M17 20a1 1 0 1 0 0-2'),
+  rent('M3 11 12 4l9 7v9H3z'),
+  wifi('M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01'),
+  coffee('M4 8h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 9h2a2 2 0 0 1 0 4h-2'),
+  bag('M5 7h14l-1 13H6zM9 7a3 3 0 0 1 6 0');
 
   const BrutalIcons(this.path);
   final String path;
@@ -30,7 +38,7 @@ class BrutalIcon extends StatelessWidget {
     this.size = AppSize.icon,
     this.color = AppColors.ink,
     this.fill,
-    this.strokeWidth = 2.4,
+    this.strokeWidth = AppStroke.icon,
   });
 
   final BrutalIcons icon;

@@ -20,6 +20,7 @@ class BrutalPressable extends StatefulWidget {
     this.tooltip,
     this.selected,
     this.alignment = Alignment.center,
+    this.offset = Offset.zero,
   });
 
   final Widget child;
@@ -40,6 +41,9 @@ class BrutalPressable extends StatefulWidget {
   /// Posisi isi. `null` = ukuran mengikuti isi (untuk chip/pill).
   final AlignmentGeometry? alignment;
 
+  /// Geser visual saat diam, mis. [AppShadow.liftOffset] untuk item terpilih.
+  final Offset offset;
+
   @override
   State<BrutalPressable> createState() => _BrutalPressableState();
 }
@@ -57,6 +61,8 @@ class _BrutalPressableState extends State<BrutalPressable> {
   Widget build(BuildContext context) {
     final shadow = _down ? 0.0 : widget.shadow;
     final shift = widget.shadow - shadow;
+    final dx = _down ? shift : widget.offset.dx;
+    final dy = _down ? shift : widget.offset.dy;
     Widget box = AnimatedContainer(
       duration: AppDuration.press,
       curve: Curves.easeOut,
@@ -64,7 +70,7 @@ class _BrutalPressableState extends State<BrutalPressable> {
       height: widget.height,
       padding: widget.padding,
       alignment: widget.alignment,
-      transform: Matrix4.translationValues(shift, shift, 0),
+      transform: Matrix4.translationValues(dx, dy, 0),
       decoration: BoxDecoration(
         color: widget.color,
         borderRadius: BorderRadius.circular(widget.radius),
@@ -74,14 +80,19 @@ class _BrutalPressableState extends State<BrutalPressable> {
       child: widget.child,
     );
 
+    // Aksi tap dipasang langsung di Semantics: GestureDetector di bawahnya
+    // tidak ikut ke pohon semantik (bisa terbuang oleh excludeSemantics).
     box = Semantics(
+      container: true,
       button: true,
       enabled: _enabled,
       selected: widget.selected,
       label: widget.semanticLabel,
       excludeSemantics: widget.semanticLabel != null,
+      onTap: widget.onPressed,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
         onTapDown: (_) => _set(true),
         onTapCancel: () => _set(false),
         onTapUp: (_) => _set(false),
@@ -92,7 +103,7 @@ class _BrutalPressableState extends State<BrutalPressable> {
           child: Align(
             widthFactor: 1,
             heightFactor: 1,
-            child: Opacity(opacity: _enabled ? 1 : 0.5, child: box),
+            child: Opacity(opacity: _enabled ? 1 : AppMotion.disabledOpacity, child: box),
           ),
         ),
       ),

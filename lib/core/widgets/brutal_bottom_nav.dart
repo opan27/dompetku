@@ -89,7 +89,7 @@ class BrutalBottomNav extends StatelessWidget {
                   BrutalIcons.plus,
                   size: AppSize.navCenterIcon,
                   color: AppColors.onGreen,
-                  strokeWidth: 3,
+                  strokeWidth: AppStroke.iconBold,
                 ),
               ),
             ),
@@ -102,14 +102,18 @@ class BrutalBottomNav extends StatelessWidget {
   Widget _slot(int i) {
     final item = items[i];
     final active = i == currentIndex;
+    void tap() => onTap(i);
     return Semantics(
+      container: true,
       button: true,
       selected: active,
       label: item.label,
       excludeSemantics: true,
+      onTap: tap,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => onTap(i),
+        excludeFromSemantics: true,
+        onTap: tap,
         child: SizedBox(
           width: AppSize.navSlot,
           height: AppSize.navSlot,
@@ -123,9 +127,7 @@ class BrutalBottomNav extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.visible,
                 softWrap: false,
-                style: active
-                    ? AppText.nav.copyWith(color: AppColors.green, fontWeight: FontWeight.w900)
-                    : AppText.nav,
+                style: active ? AppText.navActive : AppText.nav,
               ),
             ],
           ),

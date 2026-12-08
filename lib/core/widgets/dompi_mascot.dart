@@ -63,14 +63,14 @@ class _DompiMascotState extends State<DompiMascot> with TickerProviderStateMixin
   static final _popScale = TweenSequence<double>([
     TweenSequenceItem(
       tween: Tween(begin: AppMotion.popFrom, end: AppMotion.popOvershoot).chain(CurveTween(curve: Curves.easeOut)),
-      weight: 60,
+      weight: AppMotion.popRiseWeight,
     ),
     TweenSequenceItem(
       tween: Tween(begin: AppMotion.popOvershoot, end: 1.0).chain(CurveTween(curve: Curves.easeInOut)),
-      weight: 40,
+      weight: AppMotion.popSettleWeight,
     ),
   ]);
-  static final _popOpacity = CurveTween(curve: const Interval(0, 0.4, curve: Curves.easeOut));
+  static final _popOpacity = CurveTween(curve: const Interval(0, AppMotion.popFadeEnd, curve: Curves.easeOut));
 
   // Setengah siklus: naik lalu (reverse) turun.
   Duration get _bobHalf =>

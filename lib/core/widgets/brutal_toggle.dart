@@ -23,21 +23,25 @@ class BrutalToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onChanged != null;
+    final onTap = enabled ? () => onChanged!(!value) : null;
     return Semantics(
+      container: true,
       toggled: value,
       enabled: enabled,
       label: semanticLabel,
       excludeSemantics: true,
+      onTap: onTap,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: enabled ? () => onChanged!(!value) : null,
+        excludeFromSemantics: true,
+        onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minWidth: AppSize.minTouch, minHeight: AppSize.minTouch),
           child: Align(
             widthFactor: 1,
             heightFactor: 1,
             child: Opacity(
-              opacity: enabled ? 1 : 0.5,
+              opacity: enabled ? 1 : AppMotion.disabledOpacity,
               child: AnimatedContainer(
                 duration: AppDuration.select,
                 width: AppSize.toggleWidth,
