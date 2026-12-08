@@ -52,3 +52,27 @@ lib/
 - Maskot Dompi pakai Rive (ekspresi senang / panik / rayakan)
 - Catat otomatis dari notifikasi (Android, `notification_listener_service`)
 - Backup: export file database `dompetku.sqlite` ke Drive secara manual
+
+## Setting platform
+
+Catatan semua perubahan izin / manifest / Info.plist. Aturan: **tidak ada izin
+`INTERNET` di `android/app/src/main/AndroidManifest.xml`** (izin itu hanya ada
+di manifest `debug`/`profile` bawaan Flutter untuk hot reload, tidak ikut ke APK rilis).
+
+### Android
+| File | Perubahan | Alasan | Task |
+|---|---|---|---|
+| `app/src/main/kotlin/.../MainActivity.kt` | `MainActivity : FlutterFragmentActivity()` | `local_auth` (BiometricPrompt) butuh FragmentActivity | T-11 |
+| `app/src/main/AndroidManifest.xml` | `<uses-permission android:name="android.permission.USE_BIOMETRIC"/>` | Sidik jari / wajah | T-11 |
+| `app/src/main/AndroidManifest.xml` | `android:allowBackup="false"` di `<application>` | Data `flutter_secure_storage` (hash PIN) terenkripsi kunci Keystore yang tidak ikut ter-backup; restore auto-backup bikin data rusak. Backup data pakai fitur Backup app (T-15). | T-11 |
+| `app/src/main/res/values/styles.xml` | `LaunchTheme` & `NormalTheme` → `Theme.AppCompat.Light.NoActionBar` | Dialog biometrik crash di Android ≤ 8 tanpa tema AppCompat (README `local_auth`). AppCompat ikut sebagai dependensi runtime `androidx.biometric`. | T-11 |
+| `app/src/main/res/values-night/styles.xml` | `LaunchTheme` & `NormalTheme` → `Theme.AppCompat.NoActionBar` | Sama, untuk mode gelap | T-11 |
+| `app/build.gradle.kts` | `minSdk = 23` | PRD §3 (Android 6.0); `local_auth` tidak mendukung biometrik di bawah 23 | T-11 |
+
+Secure storage Android memakai `encryptedSharedPreferences: true`; data starter lama
+dimigrasi otomatis oleh plugin.
+
+### iOS
+| File | Perubahan | Alasan | Task |
+|---|---|---|---|
+| `Runner/Info.plist` | `NSFaceIDUsageDescription` = "Dompetku pakai Face ID buat buka aplikasi tanpa ngetik PIN." | Wajib untuk Face ID (tanpa ini app crash saat minta Face ID) | T-11 |
