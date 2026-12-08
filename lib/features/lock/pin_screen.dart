@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:local_auth/local_auth.dart';
 
 import '../../core/theme.dart';
+import '../../core/widgets/widgets.dart';
 
 const _storage = FlutterSecureStorage();
 const _pinKey = 'pin_hash';
@@ -86,38 +87,39 @@ class _PinScreenState extends State<PinScreen> {
     return Scaffold(
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpace.huge),
           child: Column(
             children: [
               const Spacer(),
-              Text(
-                _isCreate ? 'Bikin PIN dulu, yuk' : 'Masukkan PIN',
-                style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 8),
+              Text(_isCreate ? 'Bikin PIN dulu, yuk' : 'Masukkan PIN', style: AppText.titleLarge),
+              const SizedBox(height: AppSpace.md),
               Text(
                 _error ?? (_isCreate ? '6 angka biar cuma kamu yang bisa buka.' : 'Halo lagi!'),
-                style: TextStyle(fontWeight: FontWeight.w600, color: _error != null ? C.red : C.ink),
+                style: AppText.bodyMed.copyWith(color: _error != null ? AppColors.redText : AppColors.ink),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpace.huge),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: List.generate(6, (i) {
                   final filled = i < _pin.length;
                   return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
                     child: BrutalBox(
-                      color: filled ? C.yellow : Colors.white,
-                      radius: 12,
-                      border: 2.5,
-                      shadow: filled ? 3 : 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
-                      child: Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: filled ? C.ink : Colors.transparent,
-                          shape: BoxShape.circle,
+                      width: 44,
+                      height: 52,
+                      color: filled ? AppColors.yellow : AppColors.surface,
+                      radius: AppRadius.pinBox,
+                      border: AppStroke.medium,
+                      shadow: filled ? AppShadow.m : AppShadow.none,
+                      padding: EdgeInsets.zero,
+                      alignment: Alignment.center,
+                      child: AnimatedScale(
+                        scale: filled ? 1 : 0,
+                        duration: AppDuration.select,
+                        child: Container(
+                          width: 14,
+                          height: 14,
+                          decoration: const BoxDecoration(color: AppColors.ink, shape: BoxShape.circle),
                         ),
                       ),
                     ),
@@ -125,33 +127,11 @@ class _PinScreenState extends State<PinScreen> {
                 }),
               ),
               const Spacer(),
-              GridView.count(
-                crossAxisCount: 3,
-                shrinkWrap: true,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: 1.8,
-                physics: const NeverScrollableScrollPhysics(),
-                children: ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'bio', '0', 'del'].map((k) {
-                  if (k == 'bio') {
-                    return _isCreate
-                        ? const SizedBox()
-                        : BrutalButton(
-                            color: C.mint,
-                            shadow: 3,
-                            onTap: _tryBiometric,
-                            child: const Icon(Icons.fingerprint, color: C.ink),
-                          );
-                  }
-                  return BrutalButton(
-                    color: k == 'del' ? C.peach : Colors.white,
-                    shadow: 3,
-                    onTap: () => _press(k),
-                    child: k == 'del'
-                        ? const Icon(Icons.backspace_outlined, color: C.ink)
-                        : Text(k, style: const TextStyle(fontSize: 22)),
-                  );
-                }).toList(),
+              Keypad(
+                mode: KeypadMode.pin,
+                onDigits: _press,
+                onBackspace: () => _press('del'),
+                onBiometric: _isCreate ? null : _tryBiometric,
               ),
             ],
           ),

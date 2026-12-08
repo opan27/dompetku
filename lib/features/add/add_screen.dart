@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme.dart';
+import '../../core/widgets/widgets.dart';
 import '../../data/database.dart';
 import '../../data/providers.dart';
-import '../home/home_screen.dart' show hex;
 
 class AddScreen extends ConsumerStatefulWidget {
   const AddScreen({super.key});
@@ -17,27 +17,22 @@ class AddScreen extends ConsumerStatefulWidget {
 
 class _AddScreenState extends ConsumerState<AddScreen> {
   TxType _type = TxType.expense;
-  String _amount = '0';
+  int _amount = 0; // rupiah
   int? _catId;
   int? _walletId;
   final _note = TextEditingController();
 
-  void _press(String k) {
-    setState(() {
-      if (k == 'del') {
-        _amount = _amount.length > 1 ? _amount.substring(0, _amount.length - 1) : '0';
-      } else if (_amount.length < 11) {
-        _amount = _amount == '0' ? (k == '000' ? '0' : k) : _amount + k;
-      }
-    });
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
   }
 
   Future<void> _save() async {
-    final amt = int.parse(_amount);
-    if (amt == 0 || _walletId == null) return;
+    if (_amount == 0 || _walletId == null) return;
     await ref.read(dbProvider).addTransaction(TransactionsCompanion.insert(
           type: _type,
-          amount: amt,
+          amount: _amount,
           walletId: _walletId!,
           categoryId: Value(_type == TxType.transfer ? null : _catId),
           note: Value(_note.text.trim()),
@@ -54,32 +49,28 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     _catId ??= cats.isNotEmpty ? cats.first.id : null;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: C.bg,
-        title: const Text('Catat transaksi', style: TextStyle(fontWeight: FontWeight.w900)),
-      ),
+      appBar: AppBar(title: const Text('Catat transaksi')),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+          padding: const EdgeInsets.fromLTRB(AppSpace.screenH, AppSpace.md, AppSpace.screenH, AppSpace.huge),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Jenis transaksi
-              SegmentedButton<TxType>(
-                segments: const [
-                  ButtonSegment(value: TxType.expense, label: Text('Keluar')),
-                  ButtonSegment(value: TxType.income, label: Text('Masuk')),
-                  ButtonSegment(value: TxType.transfer, label: Text('Transfer')),
+              BrutalTabs<TxType>(
+                items: const [
+                  BrutalTabItem(value: TxType.expense, label: 'Keluar', activeColor: AppColors.peach),
+                  BrutalTabItem(value: TxType.income, label: 'Masuk', activeColor: AppColors.mint),
+                  BrutalTabItem(value: TxType.transfer, label: 'Transfer', activeColor: AppColors.sky),
                 ],
-                selected: {_type},
-                onSelectionChanged: (s) => setState(() => _type = s.first),
+                value: _type,
+                onChanged: (t) => setState(() => _type = t),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpace.section),
               BrutalBox(
-                child: Text(rupiah(int.parse(_amount)),
-                    style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w900, letterSpacing: -1)),
+                child: Text(rupiah(_amount), style: AppText.amountXL),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpace.section),
 
               // Kategori
               if (_type == TxType.expense)
@@ -91,67 +82,49 @@ class _AddScreenState extends ConsumerState<AddScreen> {
                     children: cats.map((c) {
                       final on = c.id == _catId;
                       return Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: GestureDetector(
-                          onTap: () => setState(() => _catId = c.id),
-                          child: BrutalBox(
-                            color: on ? C.yellow : hex(c.color),
-                            radius: 14,
-                            border: 2.5,
-                            shadow: on ? 4 : 0,
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            child: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+                        padding: const EdgeInsets.only(right: AppSpace.md),
+                        child: Semantics(
+                          button: true,
+                          selected: on,
+                          child: GestureDetector(
+                            onTap: () => setState(() => _catId = c.id),
+                            child: BrutalBox(
+                              color: on ? AppColors.yellow : colorFromHex(c.color),
+                              radius: AppRadius.tile,
+                              border: AppStroke.medium,
+                              shadow: on ? AppShadow.l : AppShadow.none,
+                              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxl, vertical: AppSpace.lg),
+                              child: Text(c.name, style: AppText.body),
+                            ),
                           ),
                         ),
                       );
                     }).toList(),
                   ),
                 ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpace.xl),
 
               // Dompet
               Wrap(
-                spacing: 8,
-                children: wallets.map((w) {
-                  final on = w.id == _walletId;
-                  return ChoiceChip(
-                    label: Text(w.name),
-                    selected: on,
-                    onSelected: (_) => setState(() => _walletId = w.id),
-                    side: const BorderSide(color: C.ink, width: 2),
-                    selectedColor: C.ink,
-                    labelStyle: TextStyle(fontWeight: FontWeight.w800, color: on ? C.yellow : C.ink),
-                  );
-                }).toList(),
-              ),
-              TextField(
-                controller: _note,
-                decoration: const InputDecoration(hintText: 'Catatan (opsional)'),
-              ),
-              const Spacer(),
-
-              // Keypad
-              GridView.count(
-                crossAxisCount: 3,
-                shrinkWrap: true,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: 2.4,
-                physics: const NeverScrollableScrollPhysics(),
-                children: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', 'del']
-                    .map((k) => BrutalButton(
-                          color: k == 'del' ? C.peach : Colors.white,
-                          shadow: 3,
-                          height: 48,
-                          onTap: () => _press(k),
-                          child: k == 'del'
-                              ? const Icon(Icons.backspace_outlined, color: C.ink)
-                              : Text(k, style: const TextStyle(fontSize: 20)),
+                spacing: AppSpace.md,
+                children: wallets
+                    .map((w) => BrutalChip(
+                          label: w.name,
+                          selected: w.id == _walletId,
+                          onTap: () => setState(() => _walletId = w.id),
                         ))
                     .toList(),
               ),
-              const SizedBox(height: 16),
-              BrutalButton(onTap: _save, child: const Text('Simpan')),
+              const SizedBox(height: AppSpace.xl),
+              BrutalTextField(controller: _note, hint: 'Catatan (opsional)'),
+              const Spacer(),
+
+              Keypad(
+                onDigits: (d) => setState(() => _amount = applyAmountDigits(_amount, d)),
+                onBackspace: () => setState(() => _amount = removeAmountDigit(_amount)),
+              ),
+              const SizedBox(height: AppSpace.section),
+              BrutalButton(label: 'Simpan', onPressed: _save),
             ],
           ),
         ),

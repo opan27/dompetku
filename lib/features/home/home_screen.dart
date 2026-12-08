@@ -5,10 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme.dart';
+import '../../core/widgets/widgets.dart';
 import '../../data/database.dart';
 import '../../data/providers.dart';
-
-Color hex(String h) => Color(int.parse('FF${h.replaceFirst('#', '')}', radix: 16));
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -22,28 +21,26 @@ class HomeScreen extends ConsumerWidget {
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 120),
+          padding: const EdgeInsets.fromLTRB(AppSpace.screenH, AppSpace.section, AppSpace.screenH, 120),
           children: [
-            const Text('dompetku',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: C.green)),
-            const SizedBox(height: 16),
+            Text('dompetku', style: AppText.title.copyWith(color: AppColors.green, letterSpacing: -1)),
+            const SizedBox(height: AppSpace.section),
 
             // Kartu saldo
             BrutalBox(
-              color: C.yellow,
-              radius: 24,
-              shadow: 6,
+              color: AppColors.yellow,
+              radius: AppRadius.hero,
+              shadow: AppShadow.xl,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Total saldo', style: TextStyle(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 4),
-                  Text(rupiah(total),
-                      style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: -1)),
+                  const Text('Total saldo', style: AppText.body),
+                  const SizedBox(height: AppSpace.xs),
+                  Text(rupiah(total), style: AppText.amountL),
                 ],
               ),
             ).animate().fadeIn().slideY(begin: 0.1),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpace.section),
 
             // Dompet
             SizedBox(
@@ -52,23 +49,22 @@ class HomeScreen extends ConsumerWidget {
                 scrollDirection: Axis.horizontal,
                 clipBehavior: Clip.none,
                 itemCount: wallets.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                separatorBuilder: (_, __) => const SizedBox(width: AppSpace.xl),
                 itemBuilder: (_, i) {
                   final w = wallets[i];
                   return SizedBox(
                     width: 140,
                     child: BrutalBox(
-                      color: hex(w.color),
-                      shadow: 3,
-                      radius: 18,
-                      padding: const EdgeInsets.all(12),
+                      color: colorFromHex(w.color),
+                      shadow: AppShadow.m,
+                      radius: AppRadius.categoryTile,
+                      padding: const EdgeInsets.all(AppSpace.xl),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(w.name, style: const TextStyle(fontWeight: FontWeight.w800)),
-                          Text(rupiah(w.balance),
-                              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                          Text(w.name, style: AppText.body),
+                          Text(rupiah(w.balance), style: AppText.body.copyWith(fontWeight: FontWeight.w900)),
                         ],
                       ),
                     ),
@@ -76,19 +72,17 @@ class HomeScreen extends ConsumerWidget {
                 },
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpace.big),
 
-            const Text('Transaksi terakhir',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 10),
+            const Text('Transaksi terakhir', style: AppText.section),
+            const SizedBox(height: AppSpace.lg),
             BrutalBox(
-              shadow: 4,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              shadow: AppShadow.l,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxl, vertical: AppSpace.xs),
               child: recent.isEmpty
                   ? const Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Text('Belum ada transaksi. Tekan + buat mulai catat!',
-                          style: TextStyle(fontWeight: FontWeight.w600)),
+                      padding: EdgeInsets.all(AppSpace.big),
+                      child: Text('Belum ada transaksi. Tekan + buat mulai catat!', style: AppText.bodyMed),
                     )
                   : Column(children: recent.map((t) => _TxRow(t)).toList()),
             ),
@@ -96,14 +90,15 @@ class HomeScreen extends ConsumerWidget {
         ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: SizedBox(
-        width: 68,
-        child: BrutalButton(
-          height: 64,
-          radius: 20,
-          onTap: () => context.push('/add'),
-          child: const Icon(Icons.add, color: Colors.white, size: 32),
-        ),
+      floatingActionButton: BrutalIconButton(
+        label: 'Catat transaksi',
+        color: AppColors.green,
+        size: 64,
+        radius: AppRadius.navCenter,
+        border: AppStroke.thick,
+        shadow: AppShadow.lPlus,
+        onPressed: () => context.push('/add'),
+        icon: const BrutalIcon(BrutalIcons.plus, size: 32, color: AppColors.onGreen, strokeWidth: 3),
       ),
     );
   }
@@ -120,34 +115,33 @@ class _TxRow extends StatelessWidget {
     final amount = isIn ? t.amount : -t.amount;
     final name = t.note.isNotEmpty ? t.note : (v.category?.name ?? 'Transfer');
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
       child: Row(
         children: [
-          Container(
+          BrutalBox(
             width: 40,
             height: 40,
-            decoration: BoxDecoration(
-              color: v.category != null ? hex(v.category!.color) : C.sky,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: C.ink, width: 2),
-            ),
+            color: v.category != null ? colorFromHex(v.category!.color) : AppColors.sky,
+            radius: AppRadius.pinBox,
+            border: AppStroke.thin,
+            shadow: AppShadow.none,
+            padding: EdgeInsets.zero,
             alignment: Alignment.center,
-            child: Text(name.substring(0, 1).toUpperCase(),
-                style: const TextStyle(fontWeight: FontWeight.w900)),
+            child: Text(name.substring(0, 1).toUpperCase(), style: AppText.chip),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpace.xl),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                Text(name, style: AppText.body),
                 Text('${v.wallet.name} · ${DateFormat('d MMM, HH.mm', 'id').format(t.date)}',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                    style: AppText.caption),
               ],
             ),
           ),
           Text(rupiah(amount, sign: true),
-              style: TextStyle(fontWeight: FontWeight.w900, color: isIn ? C.green : C.ink)),
+              style: AppText.body.copyWith(fontWeight: FontWeight.w900, color: isIn ? AppColors.green : AppColors.ink)),
         ],
       ),
     );

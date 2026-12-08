@@ -1,0 +1,181 @@
+import 'package:flutter/material.dart';
+
+/// Token desain Dompetku (gaya kartun tebal / neo-brutalism).
+/// Sumber nilai: docs/DESIGN.md §1 dan docs/design/*.html.
+/// Layar & komponen WAJIB pakai token ini, jangan hardcode.
+
+/// Warna.
+abstract final class AppColors {
+  static const ink = Color(0xFF111111); // teks, garis, bayangan
+  static const bg = Color(0xFFF3F7EA); // latar semua layar
+  static const surface = Color(0xFFFFFFFF);
+  static const green = Color(0xFF12892C); // tombol utama, angka pemasukan
+  static const greenLight = Color(0xFF2DC653); // progress aman, badan Dompi
+  static const greenDark = Color(0xFF1E9E42); // tutup dompet Dompi
+  static const yellow = Color(0xFFFFE14D); // kartu saldo, item terpilih
+  static const mint = Color(0xFFC9F2D0);
+  static const peach = Color(0xFFFFDCC7);
+  static const sky = Color(0xFFCFE6FF);
+  static const lilac = Color(0xFFE4DBFF);
+  static const pink = Color(0xFFFFD1E1);
+  static const butter = Color(0xFFFFF1A8);
+  static const red = Color(0xFFFF6B6B); // budget jebol, badge notifikasi
+  static const redText = Color(0xFFB42318); // teks bahaya
+  static const orange = Color(0xFFFF9F43); // budget >= 80%
+  static const orangeLight = Color(0xFFFFB86B); // strip progress oranye
+  static const muted = Color(0xFF3F4A3B); // teks sekunder
+  static const divider = Color(0xFFD3D8C8); // garis putus-putus antar baris
+  static const track = Color(0xFFE5E7DD); // sakelar mati
+  static const decoMint = Color(0xFFCDEFC4); // lingkaran dekor intro
+  static const chartPurple = Color(0xFFA78BFA); // progress kategori Kos (statistik)
+  static const chartBlue = Color(0xFF60A5FA); // progress kategori Transport (statistik)
+  static const onGreen = surface; // teks di atas green (weight >= 800)
+}
+
+/// Tebal garis.
+abstract final class AppStroke {
+  static const thick = 3.0; // kartu besar, tombol utama
+  static const medium = 2.5; // input, tile, chip besar, kotak PIN
+  static const thin = 2.0; // avatar kecil, chip kecil
+  static const hairline = 1.5; // badge mini (AUTO)
+  static const dashed = 2.0; // pemisah putus-putus antar baris
+}
+
+/// Offset bayangan keras (blur 0, warna ink).
+abstract final class AppShadow {
+  static const none = 0.0;
+  static const s = 2.0; // elemen kecil
+  static const m = 3.0; // tombol, tile, input
+  static const l = 4.0; // kartu konten
+  static const lPlus = 5.0; // kartu nominal, tombol utama
+  static const xl = 6.0; // kartu hero
+
+  /// Geser elemen terpilih ke kiri-atas.
+  static const liftOffset = Offset(-2, -2);
+
+  /// Bayangan keras tanpa blur.
+  static List<BoxShadow> hard(double offset, {Color color = AppColors.ink}) =>
+      offset <= 0
+          ? const []
+          : [BoxShadow(color: color, offset: Offset(offset, offset), blurRadius: 0)];
+}
+
+/// Radius sudut.
+abstract final class AppRadius {
+  static const pinBox = 12.0;
+  static const tile = 14.0;
+  static const button = 16.0;
+  static const bubble = 18.0;
+  static const bubbleTail = 4.0;
+  static const categoryTile = 18.0;
+  static const navCenter = 20.0;
+  static const card = 20.0;
+  static const cardLarge = 22.0;
+  static const hero = 24.0;
+  static const pill = 999.0;
+}
+
+/// Jarak & padding.
+abstract final class AppSpace {
+  static const xxs = 2.0;
+  static const xs = 4.0;
+  static const sm = 6.0;
+  static const md = 8.0;
+  static const lg = 10.0;
+  static const xl = 12.0;
+  static const xxl = 14.0;
+  static const section = 16.0; // jarak antar seksi
+  static const card = 16.0; // padding kartu
+  static const big = 20.0;
+  static const huge = 24.0;
+
+  static const screen = EdgeInsets.fromLTRB(24, 20, 24, 24);
+  static const screenH = 24.0;
+  static const chip = EdgeInsets.symmetric(horizontal: 10, vertical: 4);
+  static const chipLarge = EdgeInsets.symmetric(horizontal: 12, vertical: 6);
+  static const bubble = EdgeInsets.symmetric(horizontal: 14, vertical: 10);
+  static const field = EdgeInsets.symmetric(horizontal: 16);
+}
+
+/// Ukuran komponen.
+abstract final class AppSize {
+  static const minTouch = 44.0; // target sentuh minimum
+  static const buttonPrimary = 60.0;
+  static const buttonMedium = 56.0;
+  static const buttonSecondary = 44.0;
+  static const iconButton = 44.0;
+  static const keyAmount = 48.0; // keypad di Catat
+  static const keyPin = 58.0; // keypad di PIN
+  static const tabs = 44.0;
+  static const field = 56.0;
+  static const toggleWidth = 56.0;
+  static const toggleHeight = 32.0;
+  static const toggleKnob = 23.0;
+  static const toggleInset = 2.0;
+  static const progress = 18.0;
+  static const progressSmall = 14.0;
+  static const progressLarge = 22.0;
+  static const stripeWidth = 8.0;
+  static const navHeight = 84.0;
+  static const navSlot = 60.0;
+  static const navIcon = 24.0;
+  static const navCenter = 60.0;
+  static const navCenterIcon = 28.0;
+  static const navCenterOverhang = 6.0; // tombol + menonjol di atas bar
+  static const icon = 20.0;
+  static const iconLarge = 24.0;
+}
+
+/// Durasi animasi.
+abstract final class AppDuration {
+  static const press = Duration(milliseconds: 80);
+  static const select = Duration(milliseconds: 150);
+  static const progress = Duration(milliseconds: 400);
+  static const pop = Duration(milliseconds: 500);
+}
+
+/// Tipografi Lexend.
+abstract final class AppText {
+  static const family = 'Lexend';
+
+  static const display = TextStyle(
+      fontFamily: family, fontSize: 46, fontWeight: FontWeight.w900, letterSpacing: -2, color: AppColors.ink);
+  static const amountXL = TextStyle(
+      fontFamily: family, fontSize: 38, fontWeight: FontWeight.w900, letterSpacing: -1.5, color: AppColors.ink);
+  static const amountL = TextStyle(
+      fontFamily: family, fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: -1.5, color: AppColors.ink);
+  static const title = TextStyle(
+      fontFamily: family, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -0.5, color: AppColors.ink);
+  static const titleLarge = TextStyle(
+      fontFamily: family, fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: -0.5, color: AppColors.ink);
+  static const section = TextStyle(
+      fontFamily: family, fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.ink);
+  static const button = TextStyle(
+      fontFamily: family, fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.ink);
+  static const buttonSmall = TextStyle(
+      fontFamily: family, fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.ink);
+  static const key = TextStyle(
+      fontFamily: family, fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.ink);
+  static const keyLarge = TextStyle(
+      fontFamily: family, fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.ink);
+  static const tab = TextStyle(
+      fontFamily: family, fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.ink);
+  static const body = TextStyle(
+      fontFamily: family, fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.ink);
+  static const bodyMed = TextStyle(
+      fontFamily: family, fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.ink);
+  static const input = TextStyle(
+      fontFamily: family, fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.ink);
+  static const bubble = TextStyle(
+      fontFamily: family, fontSize: 14, fontWeight: FontWeight.w800, height: 1.4, color: AppColors.ink);
+  static const label = TextStyle(
+      fontFamily: family, fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.ink);
+  static const caption = TextStyle(
+      fontFamily: family, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.muted);
+  static const chip = TextStyle(
+      fontFamily: family, fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.ink);
+  static const badge = TextStyle(
+      fontFamily: family, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 0.5, color: AppColors.ink);
+  static const nav = TextStyle(
+      fontFamily: family, fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.ink);
+}
