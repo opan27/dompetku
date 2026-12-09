@@ -2,7 +2,7 @@
     <!-- Sidik jari / wajah (local_auth). Tidak ada izin INTERNET di build rilis. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <application
-        android:label="dompetku"
+        android:label="Dompetku"
         android:allowBackup="false"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
