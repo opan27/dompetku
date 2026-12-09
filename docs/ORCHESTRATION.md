@@ -44,7 +44,7 @@ Agent utama bertindak sebagai **orkestrator**: membaca file ini, membagi task ke
 | T-15 | Backup & pulihkan file `.sqlite` (opsional password) via share sheet + impor | platform-integrations | T-04 | T-12–T-14 |
 | T-16 | Dompet: daftar, tambah/edit, arsipkan, aksi per kartu | flutter-ui | T-04 | T-15 |
 | T-17 | Kelola kategori (tambah/edit/urutkan, ikon + warna) | flutter-ui | T-04 | T-16 |
-| [ ] | **QA M1** + build APK uji coba | qa-reviewer | T-10–T-17 | — |
+| [x] | **QA M1** + build APK uji coba — LULUS 2026-12-09 (0 Blocker/Major, 7 Minor + 2 Nit tercatat) | qa-reviewer | T-10–T-17 | — |
 
 ## M2 — Kontrol
 
