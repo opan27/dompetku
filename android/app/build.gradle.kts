@@ -12,9 +12,12 @@ val keystorePropsFile = rootProject.file("key.properties")
 val keystoreProps = Properties().apply {
     if (keystorePropsFile.exists()) keystorePropsFile.inputStream().use { load(it) }
 }
+// Keystore boleh belum dibuat walau key.properties sudah ada → pakai kunci debug dulu.
+val useReleaseKey = keystorePropsFile.exists() &&
+    keystoreProps.getProperty("storeFile")?.let { File(it).exists() } == true
 
 android {
-    namespace = "com.example.dompetku"
+    namespace = "com.taufan.dompetku"
     compileSdk = flutter.compileSdkVersion
     // NDK 27: diminta plugin (file_picker, flutter_secure_storage, local_auth_android,
     // path_provider_android, share_plus, sqlite3_flutter_libs, dll); default Flutter masih 26.
@@ -30,8 +33,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.dompetku"
+        applicationId = "com.taufan.dompetku"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // API 23: minimum PRD §3 & local_auth (isDeviceSupported false di bawah 23).
@@ -42,7 +44,7 @@ android {
     }
 
     signingConfigs {
-        if (keystorePropsFile.exists()) {
+        if (useReleaseKey) {
             create("release") {
                 fun prop(name: String): String = keystoreProps.getProperty(name)?.takeIf { it.isNotBlank() }
                     ?: throw GradleException("android/key.properties: '$name' belum diisi.")
@@ -56,12 +58,12 @@ android {
 
     buildTypes {
         release {
-            // Pakai kunci rilis kalau key.properties ada; tanpa file itu (mis. mesin
-            // lain) jatuh ke kunci debug supaya `flutter run --release` tetap jalan.
-            signingConfig = if (keystorePropsFile.exists()) {
+            // Pakai kunci rilis kalau key.properties DAN file keystore-nya ada; selain
+            // itu jatuh ke kunci debug supaya `flutter run --release` tetap jalan.
+            signingConfig = if (useReleaseKey) {
                 signingConfigs.getByName("release")
             } else {
-                logger.warn("android/key.properties tidak ada: APK rilis ditandatangani kunci DEBUG.")
+                logger.warn("Keystore rilis belum ada (android/key.properties / storeFile): APK rilis ditandatangani kunci DEBUG.")
                 signingConfigs.getByName("debug")
             }
         }
