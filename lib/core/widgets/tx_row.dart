@@ -31,6 +31,7 @@ class TxRow extends StatelessWidget {
     this.meta,
     this.initials,
     this.auto = false,
+    this.badge,
     this.divider = false,
     this.onTap,
     this.semanticLabel,
@@ -55,6 +56,11 @@ class TxRow extends StatelessWidget {
 
   /// Tampilkan badge AUTO (dicatat otomatis).
   final bool auto;
+
+  /// Teks badge kuning kecil, mis. "OCR" (scan struk). Default: "AUTO" kalau [auto].
+  final String? badge;
+
+  String? get _badge => badge ?? (auto ? 'AUTO' : null);
 
   /// Garis putus-putus di bawah baris (pakai untuk semua kecuali baris terakhir).
   final bool divider;
@@ -90,7 +96,7 @@ class TxRow extends StatelessWidget {
       title,
       '${kind.spoken} ${amountHidden ? 'nominal disembunyikan' : rupiah(amount.abs())}',
       if (meta != null && meta!.isNotEmpty) meta!.replaceAll(' · ', ', '),
-      if (auto) 'dicatat otomatis',
+      if (_badge == 'AUTO') 'dicatat otomatis' else if (_badge == 'OCR') 'dari scan struk' else if (_badge != null) _badge!,
     ];
     return parts.join(', ');
   }
@@ -158,21 +164,21 @@ class TxRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(title, style: AppText.body, maxLines: 1, overflow: TextOverflow.ellipsis),
-        if (meta != null || auto) ...[
+        if (meta != null || _badge != null) ...[
           const SizedBox(height: AppSpace.line),
           Row(
             children: [
               if (meta != null)
                 Flexible(child: Text(meta!, style: AppText.meta, maxLines: 1, overflow: TextOverflow.ellipsis)),
-              if (meta != null && auto) const SizedBox(width: AppSpace.sm),
-              if (auto)
-                const BrutalBox(
+              if (meta != null && _badge != null) const SizedBox(width: AppSpace.sm),
+              if (_badge != null)
+                BrutalBox(
                   color: AppColors.yellow,
                   radius: AppRadius.badgeMini,
                   border: AppStroke.hairline,
                   shadow: AppShadow.none,
                   padding: AppSpace.badgeMini,
-                  child: Text('AUTO', style: AppText.badgeMini),
+                  child: Text(_badge!, style: AppText.badgeMini),
                 ),
             ],
           ),

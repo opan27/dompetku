@@ -121,6 +121,7 @@ class HomeTxItem {
     required this.color,
     required this.auto,
     required this.amount,
+    this.ocr = false,
   });
 
   final int id;
@@ -130,6 +131,12 @@ class HomeTxItem {
   final Color color;
   final bool auto;
   final int amount;
+
+  /// Dicatat dari scan struk.
+  final bool ocr;
+
+  /// Teks badge untuk [TxRow.badge]: AUTO / OCR / null.
+  String? get badge => auto ? 'AUTO' : (ocr ? 'OCR' : null);
 }
 
 /// Waktu singkat: hari ini "09.00", kemarin "kemarin", lainnya "5 Des".
@@ -144,7 +151,8 @@ String shortWhen(DateTime date, DateTime today) {
   return DateFormat('d MMM', 'id').format(d);
 }
 
-HomeTxItem homeTxItemOf(TxView v, DateTime today) {
+/// [when] = format waktu di meta; default [shortWhen] (Riwayat pakai jam saja).
+HomeTxItem homeTxItemOf(TxView v, DateTime today, {String Function(DateTime date)? when}) {
   final t = v.tx;
   final kind = switch (t.type) {
     TxType.income => TxRowKind.income,
@@ -156,10 +164,11 @@ HomeTxItem homeTxItemOf(TxView v, DateTime today) {
   return HomeTxItem(
     id: t.id,
     title: t.note.isNotEmpty ? t.note : fallback,
-    meta: '$wallet · ${shortWhen(t.date, today)}',
+    meta: '$wallet · ${when?.call(t.date) ?? shortWhen(t.date, today)}',
     kind: kind,
     color: v.category != null ? colorFromHex(v.category!.color) : AppColors.sky,
     auto: t.source == TxSource.auto,
+    ocr: t.source == TxSource.ocr,
     amount: t.amount,
   );
 }

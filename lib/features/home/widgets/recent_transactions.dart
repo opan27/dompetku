@@ -51,7 +51,7 @@ class RecentTransactions extends ConsumerWidget {
                   kind: items[i].kind,
                   color: items[i].color,
                   meta: items[i].meta,
-                  auto: items[i].auto,
+                  badge: items[i].badge,
                   amountHidden: hidden,
                   divider: i < items.length - 1,
                   onTap: () => context.push(AppRoutes.edit(items[i].id)),

@@ -85,7 +85,7 @@ GoRouter buildRouter({String initialLocation = AppRoutes.lock, AppLockController
           walletId: _int(state, 'wallet') ?? _int(state, 'from'),
         ),
       ),
-      _page(AppRoutes.history, const HistoryScreen()),
+      GoRoute(path: AppRoutes.history, builder: (_, state) => HistoryScreen(walletId: _int(state, 'wallet'))),
       _page(AppRoutes.wallets, const WalletsScreen()),
       _page(AppRoutes.categories, const CategoriesScreen()),
       _page(AppRoutes.backup, const BackupScreen()),

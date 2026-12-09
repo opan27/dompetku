@@ -223,6 +223,7 @@ abstract final class AppDuration {
   static const shake = Duration(milliseconds: 400); // kotak PIN goyang saat salah
   static const snack = Duration(seconds: 2); // snackbar info singkat (mis. "Tersimpan!")
   static const undo = Duration(seconds: 5); // snackbar "Urungkan" setelah hapus (PRD §5)
+  static const debounce = Duration(milliseconds: 300); // jeda ketik sebelum cari (Riwayat)
 }
 
 /// Parameter gerak (animasi) di luar durasi.
