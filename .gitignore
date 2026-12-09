@@ -43,3 +43,9 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Kunci rilis Android: jangan pernah masuk git (keystore ada di luar project).
+key.properties
+**/key.properties
+*.jks
+*.keystore
