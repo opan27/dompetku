@@ -22,14 +22,12 @@ class TxValidationException extends DataException {
 
 /// Dompet masih punya transaksi/tagihan → hanya boleh diarsipkan.
 class WalletInUseException extends DataException {
-  const WalletInUseException()
-      : super('Dompet ini masih punya transaksi, arsipkan aja ya.');
+  const WalletInUseException() : super('Dompet ini masih punya transaksi, arsipkan aja ya.');
 }
 
 /// Kategori masih dipakai transaksi → tidak bisa dihapus.
 class CategoryInUseException extends DataException {
-  const CategoryInUseException()
-      : super('Kategori ini masih dipakai transaksi, jadi belum bisa dihapus.');
+  const CategoryInUseException() : super('Kategori ini masih dipakai transaksi, jadi belum bisa dihapus.');
 }
 
 /// Data input umum tidak valid (nominal ≤ 0, nama kosong, dll).
@@ -60,10 +58,7 @@ class MonthSummary {
   int get net => income - expense;
 
   @override
-  bool operator ==(Object other) =>
-      other is MonthSummary &&
-      other.income == income &&
-      other.expense == expense;
+  bool operator ==(Object other) => other is MonthSummary && other.income == income && other.expense == expense;
 
   @override
   int get hashCode => Object.hash(income, expense);
@@ -124,8 +119,7 @@ class TxFilter {
         type: identical(type, _keep) ? this.type : type as TxType?,
         source: identical(source, _keep) ? this.source : source as TxSource?,
         walletId: identical(walletId, _keep) ? this.walletId : walletId as int?,
-        categoryId:
-            identical(categoryId, _keep) ? this.categoryId : categoryId as int?,
+        categoryId: identical(categoryId, _keep) ? this.categoryId : categoryId as int?,
         from: identical(from, _keep) ? this.from : from as DateTime?,
         to: identical(to, _keep) ? this.to : to as DateTime?,
         limit: limit ?? this.limit,
@@ -149,8 +143,7 @@ class TxFilter {
       other.offset == offset;
 
   @override
-  int get hashCode => Object.hash(
-      query, type, source, walletId, categoryId, from, to, limit, offset);
+  int get hashCode => Object.hash(query, type, source, walletId, categoryId, from, to, limit, offset);
 }
 
 /// Penanda "tidak diubah" untuk [TxFilter.copyWith].
@@ -176,9 +169,7 @@ class TxDayGroup {
   /// Total bersih = pemasukan − pengeluaran (transfer tidak dihitung).
   int get net => income - expense;
 
-  int _sum(TxType type) => items
-      .where((v) => v.tx.type == type)
-      .fold<int>(0, (sum, v) => sum + v.tx.amount);
+  int _sum(TxType type) => items.where((v) => v.tx.type == type).fold<int>(0, (sum, v) => sum + v.tx.amount);
 }
 
 /// Kelompokkan transaksi per hari kalender lokal, urutan hari mengikuti
@@ -223,8 +214,7 @@ class BudgetUsage {
   int get percent => rules.budgetPercent(spent: spent, limit: limit);
 
   /// Rasio 0..1 (dipotong) untuk progress bar.
-  double get progress =>
-      limit <= 0 ? (spent > 0 ? 1 : 0) : (spent / limit).clamp(0, 1).toDouble();
+  double get progress => limit <= 0 ? (spent > 0 ? 1 : 0) : (spent / limit).clamp(0, 1).toDouble();
 
   /// Sisa per hari (PRD §5).
   int get dailyAllowance => rules.dailyAllowance(
@@ -233,6 +223,75 @@ class BudgetUsage {
         month: rules.parseMonthKey(budget.month),
         today: today,
       );
+
+  /// Kelebihan pemakaian di atas limit (0 jika belum jebol), mis. balon
+  /// "Budget nongkrong udah jebol Rp 50rb".
+  int get overspent => spent > limit ? spent - limit : 0;
+}
+
+/// Ringkasan layar Budget satu bulan (PRD §6.9).
+///
+/// [items] = kategori pengeluaran yang punya budget di bulan ini, urut
+/// sesuai urutan kategori (stabil, tidak loncat saat angka berubah).
+/// [unbudgeted] = kategori pengeluaran yang belum punya budget (untuk
+/// tombol "Atur limit"), beserta pengeluarannya bulan ini.
+class BudgetOverview {
+  const BudgetOverview({
+    required this.month,
+    required this.today,
+    required this.items,
+    required this.unbudgeted,
+    required this.copyableFromPrevious,
+  });
+
+  /// Kunci bulan `yyyy-MM`.
+  final String month;
+
+  /// Tanggal acuan (hari ini, lokal).
+  final DateTime today;
+  final List<BudgetUsage> items;
+  final List<CategoryTotal> unbudgeted;
+
+  /// Jumlah budget bulan lalu yang bisa disalin ke bulan ini (kategorinya
+  /// belum punya budget di bulan ini). 0 → sembunyikan tombol "Salin dari
+  /// bulan lalu".
+  final int copyableFromPrevious;
+
+  /// Awal bulan (lokal).
+  DateTime get monthStart => rules.parseMonthKey(month);
+
+  bool get canCopyFromPrevious => copyableFromPrevious > 0;
+  bool get isEmpty => items.isEmpty;
+
+  int get totalLimit => items.fold<int>(0, (s, b) => s + b.limit);
+  int get totalSpent => items.fold<int>(0, (s, b) => s + b.spent);
+  int get totalRemaining => totalLimit - totalSpent;
+  int get totalPercent => rules.budgetPercent(spent: totalSpent, limit: totalLimit);
+  BudgetStatus get totalStatus => rules.budgetStatusOf(spent: totalSpent, limit: totalLimit);
+
+  /// Budget yang jebol, kelebihan terbesar dulu.
+  List<BudgetUsage> get jebol =>
+      items.where((b) => b.status == BudgetStatus.jebol).toList()..sort((a, b) => b.overspent.compareTo(a.overspent));
+
+  /// Ada yang jebol → Dompi `panic` + balon.
+  bool get hasJebol => items.any((b) => b.status == BudgetStatus.jebol);
+
+  /// Budget dengan status terburuk (lalu persen terbesar); null jika kosong.
+  BudgetUsage? get worst {
+    BudgetUsage? w;
+    for (final b in items) {
+      if (w == null || b.status.index > w.status.index || (b.status == w.status && b.percent > w.percent)) {
+        w = b;
+      }
+    }
+    return w;
+  }
+
+  /// Bulan ini = bulan berjalan (sisa per hari hanya bermakna di sini).
+  bool get isCurrentMonth => month == rules.monthKey(today);
+
+  /// Sisa hari di bulan ini termasuk hari ini (0 untuk bulan lampau).
+  int get remainingDays => rules.remainingDaysInMonth(monthStart, today);
 }
 
 // ─── Target ──────────────────────────────────────────────────────────────
@@ -241,20 +300,91 @@ class GoalProgress {
   const GoalProgress(this.goal);
   final Goal goal;
 
+  int get id => goal.id;
+  String get name => goal.name;
   int get saved => goal.saved;
   int get target => goal.target;
+  DateTime? get deadline => goal.deadline;
   int get remaining => (target - saved) < 0 ? 0 : target - saved;
+
+  /// Selesai (≥ 100%) → UI pakai Dompi `celebrate`.
   bool get isCompleted => target > 0 && saved >= target;
 
-  /// Persen (dibulatkan ke bawah, maks 100).
+  /// Persen untuk tampilan (dibulatkan ke bawah, maks 100).
   int get percent {
-    if (target <= 0) return 0;
-    final p = saved * 100 ~/ target;
+    final p = rawPercent;
     return p > 100 ? 100 : p;
   }
 
-  double get progress =>
-      target <= 0 ? 0 : (saved / target).clamp(0, 1).toDouble();
+  /// Persen asli (dibulatkan ke bawah, bisa > 100 kalau lebih nabung).
+  int get rawPercent => target <= 0 ? 0 : saved * 100 ~/ target;
+
+  double get progress => target <= 0 ? 0 : (saved / target).clamp(0, 1).toDouble();
+
+  /// Sisa hari menuju tenggat dari [today] (0 = hari ini, negatif = lewat);
+  /// null jika tanpa tenggat. Per hari kalender lokal (input UTC aman).
+  int? daysLeft(DateTime today) {
+    final d = goal.deadline?.toLocal();
+    if (d == null) return null;
+    final t = today.toLocal();
+    return DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(t.year, t.month, t.day)).inDays;
+  }
+
+  /// Tenggat sudah lewat dan target belum tercapai.
+  bool isOverdue(DateTime today) {
+    final d = daysLeft(today);
+    return d != null && d < 0 && !isCompleted;
+  }
+}
+
+/// Ringkasan tab Target (PRD §6.9).
+class GoalsOverview {
+  const GoalsOverview({required this.goals, required this.today});
+
+  /// Urut tenggat terdekat (tanpa tenggat di akhir).
+  final List<GoalProgress> goals;
+
+  /// Acuan untuk [GoalProgress.daysLeft] (hari ini, lokal).
+  final DateTime today;
+
+  bool get isEmpty => goals.isEmpty;
+  int get totalSaved => goals.fold<int>(0, (s, g) => s + g.saved);
+  int get totalTarget => goals.fold<int>(0, (s, g) => s + g.target);
+
+  List<GoalProgress> get completed => goals.where((g) => g.isCompleted).toList();
+
+  /// Ada target 100% → Dompi `celebrate`.
+  bool get anyCompleted => goals.any((g) => g.isCompleted);
+
+  /// Target belum selesai yang paling dekat tercapai (persen terbesar),
+  /// untuk balon "HP baru tinggal 36% lagi"; null jika tidak ada.
+  GoalProgress? get closest {
+    GoalProgress? best;
+    for (final g in goals) {
+      if (g.isCompleted) continue;
+      if (best == null || g.rawPercent > best.rawPercent) best = g;
+    }
+    return best;
+  }
+}
+
+/// Satu setoran target + transfer ke Celengan yang terkait (jika setoran
+/// itu memotong saldo dompet).
+class GoalDepositView {
+  const GoalDepositView({required this.deposit, this.transfer, this.fromWallet});
+  final GoalDeposit deposit;
+
+  /// Transaksi transfer dompet asal → Celengan; null jika setoran tanpa
+  /// potong saldo (atau transfernya sudah dihapus dari Riwayat).
+  final Transaction? transfer;
+
+  /// Dompet asal transfer.
+  final Wallet? fromWallet;
+
+  int get id => deposit.id;
+  int get amount => deposit.amount;
+  DateTime get date => deposit.date;
+  bool get cutsBalance => transfer != null;
 }
 
 // ─── Utang ───────────────────────────────────────────────────────────────
@@ -263,11 +393,9 @@ class DebtView {
   const DebtView(this.debt);
   final Debt debt;
 
-  int get remaining =>
-      (debt.amount - debt.paid) < 0 ? 0 : debt.amount - debt.paid;
+  int get remaining => (debt.amount - debt.paid) < 0 ? 0 : debt.amount - debt.paid;
   bool get isPaid => debt.paid >= debt.amount;
-  double get progress =>
-      debt.amount <= 0 ? 1 : (debt.paid / debt.amount).clamp(0, 1).toDouble();
+  double get progress => debt.amount <= 0 ? 1 : (debt.paid / debt.amount).clamp(0, 1).toDouble();
 
   /// Hari menuju jatuh tempo dari [today] (negatif = lewat). Null jika
   /// tidak ada tanggal jatuh tempo.
@@ -279,9 +407,7 @@ class DebtView {
     final due = debt.dueDate?.toLocal();
     if (due == null) return null;
     final now = today.toLocal();
-    return DateTime.utc(due.year, due.month, due.day)
-        .difference(DateTime.utc(now.year, now.month, now.day))
-        .inDays;
+    return DateTime.utc(due.year, due.month, due.day).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
   }
 
   /// Chip merah muda jika jatuh tempo ≤ 3 hari lagi (PRD §6.10).
@@ -302,10 +428,7 @@ class DebtSummary {
   final int iOwe;
 
   @override
-  bool operator ==(Object other) =>
-      other is DebtSummary &&
-      other.theyOweMe == theyOweMe &&
-      other.iOwe == iOwe;
+  bool operator ==(Object other) => other is DebtSummary && other.theyOweMe == theyOweMe && other.iOwe == iOwe;
 
   @override
   int get hashCode => Object.hash(theyOweMe, iOwe);

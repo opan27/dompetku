@@ -59,57 +59,152 @@ class BudgetRepository {
     String month, {
     DateTime Function() today = DateTime.now,
   }) =>
-      watchBudgets(month, today: today).map((list) =>
-          list.isEmpty || list.first.status == BudgetStatus.aman
-              ? null
-              : list.first);
+      watchBudgets(month, today: today)
+          .map((list) => list.isEmpty || list.first.status == BudgetStatus.aman ? null : list.first);
 
-  /// Atur limit kategori di bulan [month] (buat baru atau timpa).
+  /// Ringkasan layar Budget bulan [month] (`yyyy-MM`): kategori pengeluaran
+  /// yang punya budget + yang belum, total, dan jumlah budget bulan lalu
+  /// yang bisa disalin. Satu query; ikut berubah saat budget, kategori,
+  /// atau transaksi berubah. [today] dibaca ulang tiap emit.
+  Stream<BudgetOverview> watchOverview(
+    String month, {
+    DateTime Function() today = DateTime.now,
+  }) {
+    final m = parseMonthKey(month);
+    final range = monthRange(m);
+    final prev = monthKey(DateTime(m.year, m.month - 1));
+    final expense = TxType.expense.index;
+    return _db
+        .customSelect(
+          '''
+      SELECT c.*,
+        b.id AS b_id, b.limit_amount AS b_limit,
+        COALESCE((SELECT SUM(t.amount) FROM transactions t
+          WHERE t.category_id = c.id AND t.type = $expense
+            AND t.date >= ? AND t.date < ?), 0) AS spent,
+        EXISTS(SELECT 1 FROM budgets pb
+          WHERE pb.category_id = c.id AND pb.month = ?) AS in_prev
+      FROM categories c
+      LEFT JOIN budgets b ON b.category_id = c.id AND b.month = ?
+      WHERE c.type = $expense
+      ORDER BY c.sort_order, c.id
+      ''',
+          variables: [
+            Variable.withDateTime(range.start),
+            Variable.withDateTime(range.end),
+            Variable.withString(prev),
+            Variable.withString(month),
+          ],
+          readsFrom: {_db.categories, _db.budgets, _db.transactions},
+        )
+        .watch()
+        .map((rows) {
+          final now = today();
+          final items = <BudgetUsage>[];
+          final unbudgeted = <CategoryTotal>[];
+          var copyable = 0;
+          for (final r in rows) {
+            final category = _db.categories.map(r.data);
+            final spent = r.read<int>('spent');
+            final budgetId = r.readNullable<int>('b_id');
+            if (budgetId == null) {
+              unbudgeted.add(CategoryTotal(category, spent));
+              if (r.read<bool>('in_prev')) copyable++;
+            } else {
+              items.add(BudgetUsage(
+                budget: Budget(
+                  id: budgetId,
+                  categoryId: category.id,
+                  month: month,
+                  limitAmount: r.read<int>('b_limit'),
+                ),
+                category: category,
+                spent: spent,
+                today: now,
+              ));
+            }
+          }
+          return BudgetOverview(
+            month: month,
+            today: now,
+            items: items,
+            unbudgeted: unbudgeted,
+            copyableFromPrevious: copyable,
+          );
+        });
+  }
+
+  /// Atur limit kategori pengeluaran di bulan [month] (buat baru atau
+  /// timpa). Lempar [InvalidInputException] (pesan siap tampil) jika limit
+  /// ≤ 0, bulan tidak valid, kategori tidak ada, atau bukan pengeluaran.
   Future<void> setLimit({
     required int categoryId,
     required String month,
     required int limitAmount,
-  }) async {
-    parseMonthKey(month); // validasi format
-    if (limitAmount <= 0) {
-      throw const InvalidInputException('Limit budget harus lebih dari nol.');
-    }
-    await _db.into(_db.budgets).insert(
-          BudgetsCompanion.insert(
-              categoryId: categoryId, month: month, limitAmount: limitAmount),
-          onConflict: DoUpdate(
-            (_) => BudgetsCompanion(limitAmount: Value(limitAmount)),
-            target: [_db.budgets.categoryId, _db.budgets.month],
-          ),
-        );
-  }
+  }) =>
+      _db.transaction(() async {
+        _checkMonth(month);
+        if (limitAmount <= 0) {
+          throw const InvalidInputException('Limit budget-nya masih nol, isi dulu ya.');
+        }
+        final cat = await (_db.select(_db.categories)..where((c) => c.id.equals(categoryId))).getSingleOrNull();
+        if (cat == null) {
+          throw const InvalidInputException('Kategorinya sudah nggak ada, pilih yang lain ya.');
+        }
+        if (cat.type != TxType.expense) {
+          throw InvalidInputException('"${cat.name}" itu kategori pemasukan, '
+              'budget cuma buat kategori pengeluaran ya.');
+        }
+        await _db.into(_db.budgets).insert(
+              BudgetsCompanion.insert(categoryId: categoryId, month: month, limitAmount: limitAmount),
+              onConflict: DoUpdate(
+                (_) => BudgetsCompanion(limitAmount: Value(limitAmount)),
+                target: [_db.budgets.categoryId, _db.budgets.month],
+              ),
+            );
+      });
 
-  Future<void> delete(int budgetId) =>
-      (_db.delete(_db.budgets)..where((b) => b.id.equals(budgetId))).go();
+  Future<void> delete(int budgetId) => (_db.delete(_db.budgets)..where((b) => b.id.equals(budgetId))).go();
+
+  /// Hapus limit kategori [categoryId] di bulan [month] (tidak apa-apa jika
+  /// memang belum ada).
+  Future<void> deleteLimit({required int categoryId, required String month}) =>
+      (_db.delete(_db.budgets)..where((b) => b.categoryId.equals(categoryId) & b.month.equals(month))).go();
 
   /// "Salin dari bulan lalu": salin limit bulan sebelum [month] ke [month].
-  /// Budget yang sudah ada di [month] tidak ditimpa. Mengembalikan jumlah
-  /// budget yang disalin.
+  /// Budget yang sudah ada di [month] tidak ditimpa, kategori yang kini
+  /// bukan pengeluaran dilewati. Bulan lalu kosong → 0, tidak ada yang
+  /// berubah. Mengembalikan jumlah budget yang disalin. Atomik.
   Future<int> copyFromPreviousMonth(String month) => _db.transaction(() async {
-        final m = parseMonthKey(month);
+        final m = _checkMonth(month);
         final prev = monthKey(DateTime(m.year, m.month - 1));
-        final source = await (_db.select(_db.budgets)
-              ..where((b) => b.month.equals(prev)))
+        final b = _db.budgets;
+        final c = _db.categories;
+        final source = await (_db.select(b).join([
+          innerJoin(c, c.id.equalsExp(b.categoryId)),
+        ])
+              ..where(b.month.equals(prev) & c.type.equalsValue(TxType.expense)))
+            .map((r) => r.readTable(b))
             .get();
-        final existing = (await (_db.select(_db.budgets)
-                  ..where((b) => b.month.equals(month)))
-                .get())
-            .map((b) => b.categoryId)
-            .toSet();
-        final toCopy =
-            source.where((b) => !existing.contains(b.categoryId)).toList();
+        final existing =
+            (await (_db.select(b)..where((x) => x.month.equals(month))).get()).map((x) => x.categoryId).toSet();
+        final toCopy = source.where((x) => !existing.contains(x.categoryId)).toList();
+        if (toCopy.isEmpty) return 0;
         await _db.batch((batch) => batch.insertAll(
-              _db.budgets,
-              toCopy.map((b) => BudgetsCompanion.insert(
-                  categoryId: b.categoryId,
-                  month: month,
-                  limitAmount: b.limitAmount)),
+              b,
+              toCopy.map(
+                  (x) => BudgetsCompanion.insert(categoryId: x.categoryId, month: month, limitAmount: x.limitAmount)),
             ));
         return toCopy.length;
       });
+
+  /// Validasi kunci bulan `yyyy-MM`; pesan ramah jika salah format.
+  DateTime _checkMonth(String month) {
+    final ok = RegExp(r'^\d{4}-\d{2}$').hasMatch(month);
+    final mm = ok ? int.parse(month.substring(5)) : 0;
+    if (!ok || mm < 1 || mm > 12) {
+      throw const InvalidInputException('Bulannya nggak valid, coba lagi ya.');
+    }
+    return parseMonthKey(month);
+  }
 }
