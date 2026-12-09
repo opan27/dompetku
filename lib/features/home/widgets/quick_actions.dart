@@ -19,7 +19,7 @@ class QuickActions extends StatelessWidget {
     final actions = [
       _QuickAction('Catat', BrutalIcons.plus, AppColors.mint, () => context.push(AppRoutes.add)),
       _QuickAction('Scan struk', BrutalIcons.scan, AppColors.sky, soon),
-      _QuickAction('Transfer', BrutalIcons.transfer, AppColors.lilac, () => context.push(AppRoutes.wallets)),
+      _QuickAction('Transfer', BrutalIcons.transfer, AppColors.lilac, () => context.push('${AppRoutes.add}?type=transfer')),
       _QuickAction('Target', BrutalIcons.target, AppColors.peach, () => context.go(AppRoutes.budget)),
     ];
     return Row(

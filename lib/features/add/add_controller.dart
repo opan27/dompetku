@@ -183,10 +183,26 @@ class AddController extends AutoDisposeFamilyAsyncNotifier<AddState, AddArgs> {
   /// Pilih dompet tujuan transfer. Sama dengan dompet asal = ditolak.
   void pickToWallet(int id) => _update((s) => id == s.walletId ? s : s.copyWith(toWalletId: id));
 
-  /// Ganti tanggal; jam lama dipertahankan.
+  /// Ganti tanggal; jam lama dipertahankan (dipotong ke sekarang kalau
+  /// jadinya hari ini tapi jamnya belum lewat).
   void setDate(DateTime day) => _update((s) => s.copyWith(
-        date: DateTime(day.year, day.month, day.day, s.date.hour, s.date.minute, s.date.second),
+        date: _notFuture(DateTime(day.year, day.month, day.day, s.date.hour, s.date.minute, s.date.second)),
       ));
+
+  /// Ganti jam & menit; tanggal tetap. Hari ini + jam yang belum lewat →
+  /// dipotong ke sekarang (transaksi tidak boleh di masa depan).
+  void setTime(int hour, int minute) => _update((s) => s.copyWith(
+        date: _notFuture(DateTime(s.date.year, s.date.month, s.date.day, hour, minute)),
+      ));
+
+  /// Waktu di hari ini yang melewati sekarang → sekarang. Tanggal lain
+  /// dibiarkan (tanggal masa depan hanya mungkin dari transaksi lama yang
+  /// diedit; date picker tidak menawarkannya).
+  DateTime _notFuture(DateTime date) {
+    final now = ref.read(clockProvider)();
+    final sameDay = date.year == now.year && date.month == now.month && date.day == now.day;
+    return sameDay && date.isAfter(now) ? now : date;
+  }
 
   void setNote(String note) {
     final s = state.valueOrNull;
@@ -239,9 +255,20 @@ class AddController extends AutoDisposeFamilyAsyncNotifier<AddState, AddArgs> {
   }
 }
 
+/// Pesan kalau tombol "Urungkan" gagal memulihkan transaksi.
+const undoFailedMessage = 'Gagal mengurungkan. Transaksinya udah nggak bisa dibalikin.';
+
 /// Pulihkan transaksi hasil [AddController.delete] (tombol "Urungkan").
 /// Dipanggil dengan repository yang ditangkap sebelum layar ditutup.
-Future<void> undoDelete(TransactionRepository repo, Transaction tx) => repo.restore(tx);
+/// false = gagal (mis. dompetnya sudah dihapus); tidak pernah melempar.
+Future<bool> undoDelete(TransactionRepository repo, Transaction tx) async {
+  try {
+    await repo.restore(tx);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
 
 /// Label tombol tanggal: "Hari ini", "Kemarin", "6 Des", atau "6 Des 2025".
 String addDateLabel(DateTime date, DateTime today) {
@@ -251,3 +278,6 @@ String addDateLabel(DateTime date, DateTime today) {
   if (d == DateTime(t.year, t.month, t.day - 1)) return 'Kemarin';
   return DateFormat(d.year == t.year ? 'd MMM' : 'd MMM y', 'id').format(d);
 }
+
+/// Label tombol jam, format 24 jam: "09.05".
+String addTimeLabel(DateTime date) => DateFormat('HH.mm', 'id').format(date);

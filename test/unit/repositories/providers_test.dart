@@ -52,13 +52,6 @@ void main() {
     }
   });
 
-  test('provider kompatibilitas lama tetap tersedia', () async {
-    expect(await container.read(walletBalancesProvider.future), hasLength(4));
-    expect(
-        await container.read(expenseCategoriesProvider.future), hasLength(6));
-    expect(await container.read(recentTxProvider.future), isEmpty);
-  });
-
   test('hideBalanceProvider default false', () async {
     expect(await container.read(hideBalanceProvider.future), isFalse);
     await container

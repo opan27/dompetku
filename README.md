@@ -68,6 +68,7 @@ di manifest `debug`/`profile` bawaan Flutter untuk hot reload, tidak ikut ke APK
 | `app/src/main/res/values/styles.xml` | `LaunchTheme` & `NormalTheme` → `Theme.AppCompat.Light.NoActionBar` | Dialog biometrik crash di Android ≤ 8 tanpa tema AppCompat (README `local_auth`). AppCompat ikut sebagai dependensi runtime `androidx.biometric`. | T-11 |
 | `app/src/main/res/values-night/styles.xml` | `LaunchTheme` & `NormalTheme` → `Theme.AppCompat.NoActionBar` | Sama, untuk mode gelap | T-11 |
 | `app/build.gradle.kts` | `minSdk = 23` | PRD §3 (Android 6.0); `local_auth` tidak mendukung biometrik di bawah 23 | T-11 |
+| `app/build.gradle.kts` | `ndkVersion = "27.0.12077973"` (sebelumnya `flutter.ndkVersion` = 26.3.11579264) | Plugin `file_picker`, `flutter_secure_storage`, `local_auth_android`, `path_provider_android`, `share_plus`, `sqlite3_flutter_libs`, `flutter_plugin_android_lifecycle` meminta NDK 27; NDK lebih baru kompatibel mundur. Bukan perubahan izin. | Q-7 |
 
 Secure storage Android memakai `encryptedSharedPreferences: true`; data starter lama
 dimigrasi otomatis oleh plugin.

@@ -25,6 +25,7 @@ enum BrutalIcons {
   backup('M7 18a5 5 0 1 1 .8-9.9A6 6 0 0 1 19 9a4.5 4.5 0 0 1-1 9zM12 11v6M9 14l3-3 3 3'),
   history('M12 3a9 9 0 1 0 0.01 0zM12 7v5l3 3'),
   lock('M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4'),
+  fingerprint('M12 11v3M8.5 8.5a5 5 0 0 1 8.5 3.5c0 3-1 5-2 7M7 12c0 2.5.5 4.5 1.5 6.5'),
 
   // Ikon kategori default (docs/design/03-catat.html).
   food('M5 3v8a2 2 0 0 0 4 0V3M7 13v8M17 3c-2 2-2 6 0 8v10'),

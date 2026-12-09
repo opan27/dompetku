@@ -3,10 +3,12 @@ import 'package:dompetku/core/utils/format.dart';
 import 'package:dompetku/core/widgets/widgets.dart';
 import 'package:dompetku/data/database.dart';
 import 'package:dompetku/data/providers.dart';
+import 'package:dompetku/features/add/add_controller.dart' show undoFailedMessage;
 import 'package:dompetku/features/add/add_screen.dart';
 import 'package:dompetku/features/history/history_controller.dart';
 import 'package:dompetku/features/history/history_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -39,6 +41,14 @@ Future<ProviderContainer> _pump(WidgetTester tester, {AppDatabase? db, int? wall
   await c.read(settingsRepositoryProvider).setBool(SettingKeys.hideBalance, false);
   await tester.pumpAndSettle();
   return c;
+}
+
+/// Repository yang gagal memulihkan (mis. dompetnya keburu dihapus).
+class _NoRestoreRepo extends TransactionRepository {
+  _NoRestoreRepo(super.db);
+
+  @override
+  Future<void> restore(Transaction tx) async => throw StateError('dompet sudah tidak ada');
 }
 
 Finder _row(String title) => find.byWidgetPredicate((w) => w is TxRow && w.title == title);
@@ -95,18 +105,82 @@ void main() {
     expect(_row('Makan siang'), findsOneWidget);
   });
 
-  testWidgets('geser hapus → hilang + saldo balik, Urungkan → kembali', (tester) async {
+  testWidgets('geser hapus → dialog; Batal → baris tetap & DB utuh', (tester) async {
     final c = await _pump(tester);
+    final before = (await balances(c))[gopay];
     await tester.drag(_row('Ojek online'), const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus transaksi ini?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(BrutalButton, 'Batal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus transaksi ini?'), findsNothing);
+    expect(_row('Ojek online'), findsOneWidget);
+    expect(await allTx(c), hasLength(4));
+    expect((await balances(c))[gopay], before);
+    expect(find.text('Transaksi dihapus.'), findsNothing);
+  });
+
+  testWidgets('geser hapus → Hapus → hilang + saldo balik, Urungkan → kembali', (tester) async {
+    final c = await _pump(tester);
+    final before = (await balances(c))[gopay]!;
+    await tester.drag(_row('Ojek online'), const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(BrutalButton, 'Hapus'));
     await tester.pumpAndSettle();
     expect(_row('Ojek online'), findsNothing);
     expect(await allTx(c), hasLength(3));
+    expect((await balances(c))[gopay], before + 18000);
     expect(find.text('Transaksi dihapus.'), findsOneWidget);
 
     await tester.tap(find.text('Urungkan'));
     await tester.pumpAndSettle();
     expect(await allTx(c), hasLength(4));
+    expect((await balances(c))[gopay], before);
     expect(_row('Ojek online'), findsOneWidget);
+  });
+
+  testWidgets('aksi semantik "Hapus" lewat dialog yang sama', (tester) async {
+    final c = await _pump(tester);
+    // Handler aksi kustom "Hapus" yang dipanggil TalkBack/VoiceOver.
+    void perform() {
+      final semantics = tester.widget<Semantics>(find.ancestor(
+        of: _row('Ojek online'),
+        matching: find.byWidgetPredicate((w) => w is Semantics && w.properties.customSemanticsActions != null),
+      ));
+      semantics.properties.customSemanticsActions![const CustomSemanticsAction(label: 'Hapus')]!();
+    }
+
+    perform();
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus transaksi ini?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(BrutalButton, 'Batal'));
+    await tester.pumpAndSettle();
+    expect(await allTx(c), hasLength(4));
+
+    perform();
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(BrutalButton, 'Hapus'));
+    await tester.pumpAndSettle();
+    expect(await allTx(c), hasLength(3));
+    expect(_row('Ojek online'), findsNothing);
+  });
+
+  testWidgets('Urungkan gagal → snackbar pesan gagal, tanpa error', (tester) async {
+    final db = await _seeded();
+    final c = await pumpApp(tester, const HistoryScreen(), db: db, overrides: [
+      transactionRepositoryProvider.overrideWith((ref) => _NoRestoreRepo(ref.watch(dbProvider))),
+    ]);
+    await c.read(settingsRepositoryProvider).setBool(SettingKeys.hideBalance, false);
+    await tester.pumpAndSettle();
+    await tester.drag(_row('Ojek online'), const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(BrutalButton, 'Hapus'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Urungkan'));
+    await tester.pumpAndSettle();
+    expect(find.text(undoFailedMessage), findsOneWidget);
+    expect(await allTx(c), hasLength(3));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('filter dompet dari kartu Dompet, chip bisa dilepas', (tester) async {

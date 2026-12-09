@@ -6,14 +6,10 @@ import '../../services/backup_format.dart';
 import '../../services/backup_gateways.dart';
 import '../../services/backup_service.dart';
 
-/// Kunci settings waktu backup terakhir (epoch ms).
-/// TODO(T-15): pindahkan ke `SettingKeys` di lib/data (di luar wewenang task ini).
-const lastBackupSettingKey = 'lastBackupAt';
-
 /// Waktu backup terakhir yang berhasil dibagikan; null = belum pernah.
 final lastBackupProvider = StreamProvider.autoDispose<DateTime?>((ref) => ref
     .watch(settingsRepositoryProvider)
-    .watchInt(lastBackupSettingKey)
+    .watchInt(SettingKeys.lastBackupAt)
     .map((ms) => ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms)));
 
 /// Validasi password backup; null = valid.
@@ -80,7 +76,7 @@ class BackupController extends AutoDisposeNotifier<BackupState> {
       }
       await ref
           .read(settingsRepositoryProvider)
-          .setInt(lastBackupSettingKey, file.createdAt.millisecondsSinceEpoch);
+          .setInt(SettingKeys.lastBackupAt, file.createdAt.millisecondsSinceEpoch);
       state = const BackupState(status: BackupStatus(BackupStatusKind.success, successCreate));
     } catch (e) {
       _fail(e);
@@ -113,14 +109,14 @@ class BackupController extends AutoDisposeNotifier<BackupState> {
     state = const BackupState(busy: BackupBusy.restoring);
     try {
       // "Terakhir backup" milik HP ini, bukan isi file backup.
-      final last = await ref.read(settingsRepositoryProvider).getInt(lastBackupSettingKey);
+      final last = await ref.read(settingsRepositoryProvider).getInt(SettingKeys.lastBackupAt);
       await _service.restore(picked.path, password: password);
       // dbProvider sudah dibuat ulang → repository baru.
       final settings = ref.read(settingsRepositoryProvider);
       if (last != null) {
-        await settings.setInt(lastBackupSettingKey, last);
+        await settings.setInt(SettingKeys.lastBackupAt, last);
       } else {
-        await settings.remove(lastBackupSettingKey);
+        await settings.remove(SettingKeys.lastBackupAt);
       }
       state = const BackupState(status: BackupStatus(BackupStatusKind.success, successRestore));
       return null;

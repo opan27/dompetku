@@ -49,6 +49,29 @@ Future<void> pickAddDate(BuildContext context, WidgetRef ref, AddArgs args, Date
   if (picked != null) ref.read(addControllerProvider(args).notifier).setDate(picked);
 }
 
+/// Time picker 24 jam berteks Indonesia; hasilnya ke controller.
+Future<void> pickAddTime(BuildContext context, WidgetRef ref, AddArgs args, DateTime current) async {
+  final picked = await showTimePicker(
+    context: context,
+    initialTime: TimeOfDay.fromDateTime(current),
+    helpText: 'Pilih jam',
+    cancelText: 'Batal',
+    confirmText: 'Pilih',
+    hourLabelText: 'Jam',
+    minuteLabelText: 'Menit',
+    errorInvalidText: 'Jamnya nggak valid',
+    builder: (context, child) => Localizations.override(
+      context: context,
+      locale: const Locale('id'),
+      child: MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    ),
+  );
+  if (picked != null) ref.read(addControllerProvider(args).notifier).setTime(picked.hour, picked.minute);
+}
+
 /// Simpan → kembali + snackbar singkat; gagal → tampilkan pesan repository.
 Future<void> saveAdd(BuildContext context, WidgetRef ref, AddArgs args) async {
   final messenger = ScaffoldMessenger.of(context);
@@ -83,7 +106,9 @@ Future<void> deleteAdd(BuildContext context, WidgetRef ref, AddArgs args) async 
       action: SnackBarAction(
         label: 'Urungkan',
         textColor: AppColors.yellow,
-        onPressed: () => undoDelete(repo, deleted),
+        onPressed: () async {
+          if (!await undoDelete(repo, deleted)) showAddSnack(messenger, undoFailedMessage);
+        },
       ),
     );
   }

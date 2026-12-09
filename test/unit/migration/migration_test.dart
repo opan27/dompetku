@@ -2,6 +2,7 @@
 // helper di generated/ dibuat dengan:
 //   dart run drift_dev schema generate --data-classes --companions drift_schemas/ test/unit/migration/generated/
 import 'package:dompetku/data/database.dart';
+import 'package:dompetku/data/repositories/wallet_repository.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:drift_dev/api/migrations_native.dart';
@@ -244,7 +245,7 @@ void main() {
         throwsA(isA<SqliteException>()),
       );
       // Saldo masih benar: 50000 − 25000 − 10000 (Cash), +10000 (BCA).
-      final balances = await db.watchWalletBalances().first;
+      final balances = await WalletRepository(db).watchWallets().first;
       expect(balances.map((b) => b.balance), [15000, 10000]);
       await db.close();
     });

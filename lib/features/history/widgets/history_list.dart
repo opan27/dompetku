@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../app_router.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../data/database.dart' show Transaction;
 import '../../../data/providers.dart';
+import '../../add/add_controller.dart' show undoDelete, undoFailedMessage;
 import '../history_controller.dart';
 import 'history_day_section.dart';
 
@@ -71,19 +73,40 @@ class HistoryList extends ConsumerWidget {
     final c = ref.read(historyControllerProvider(walletArg).notifier);
     // Repository ditangkap dulu: Urungkan tetap jalan walau layar sudah ditutup.
     final repo = ref.read(transactionRepositoryProvider);
-    final deleted = await c.delete(id);
+    final Transaction? deleted;
+    try {
+      deleted = await c.delete(id);
+    } catch (_) {
+      // Controller sudah memunculkan barisnya lagi.
+      _snack(messenger, 'Waduh, gagal hapus. Coba lagi ya.');
+      return;
+    }
     if (deleted == null) return;
+    final tx = deleted;
+    _snack(
+      messenger,
+      'Transaksi dihapus.',
+      duration: AppDuration.undo,
+      action: SnackBarAction(
+        label: 'Urungkan',
+        textColor: AppColors.yellow,
+        onPressed: () async {
+          final ok = context.mounted ? await c.undo(tx) : await undoDelete(repo, tx);
+          if (!ok) _snack(messenger, undoFailedMessage);
+        },
+      ),
+    );
+  }
+
+  void _snack(ScaffoldMessengerState messenger, String text,
+      {Duration duration = AppDuration.snack, SnackBarAction? action}) {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text('Transaksi dihapus.', style: AppText.labelHeavy.copyWith(color: AppColors.surface)),
-        duration: AppDuration.undo,
+        content: Text(text, style: AppText.labelHeavy.copyWith(color: AppColors.surface)),
+        duration: duration,
         behavior: SnackBarBehavior.floating,
-        action: SnackBarAction(
-          label: 'Urungkan',
-          textColor: AppColors.yellow,
-          onPressed: () => context.mounted ? c.undo(deleted) : repo.restore(deleted),
-        ),
+        action: action,
       ));
   }
 }

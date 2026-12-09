@@ -116,10 +116,16 @@ class HistoryController extends AutoDisposeFamilyNotifier<HistoryState, int?> {
     }
   }
 
-  /// Kembalikan transaksi yang barusan dihapus.
-  Future<void> undo(Transaction tx) async {
-    await _repo.restore(tx);
+  /// Kembalikan transaksi yang barusan dihapus. false = gagal dipulihkan
+  /// (baris tetap tersembunyi karena memang sudah terhapus); tidak melempar.
+  Future<bool> undo(Transaction tx) async {
+    try {
+      await _repo.restore(tx);
+    } catch (_) {
+      return false;
+    }
     _unhide(tx.id);
+    return true;
   }
 
   void _unhide(int id) {

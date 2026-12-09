@@ -6,6 +6,7 @@ import 'package:dompetku/data/providers.dart';
 import 'package:dompetku/features/add/add_screen.dart';
 import 'package:dompetku/features/history/history_screen.dart';
 import 'package:dompetku/features/home/home_screen.dart';
+import 'package:dompetku/features/wallets/wallets_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -221,6 +222,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(HistoryScreen), findsOneWidget);
       expect(location(c), AppRoutes.history);
+    });
+
+    testWidgets('tombol cepat Transfer membuka Catat bertipe transfer', (tester) async {
+      final c = await pumpRouter(tester);
+      await tester.tap(find.bySemanticsLabel('Transfer').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(AddScreen), findsOneWidget);
+      final add = tester.widget<AddScreen>(find.byType(AddScreen));
+      expect(add.txId, isNull);
+      expect(add.initialType, TxType.transfer);
+      expect(location(c), AppRoutes.add);
+      expect(find.byType(WalletsScreen), findsNothing);
     });
 
     testWidgets('tombol cepat Catat membuka /add', (tester) async {

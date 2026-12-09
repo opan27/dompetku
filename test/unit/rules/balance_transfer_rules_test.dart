@@ -125,19 +125,6 @@ void main() {
           date: DateTime(2099, 12, 31));
       expect(await balanceOf(cashId), 110);
     });
-
-    test('provider lama walletBalancesProvider = saldo repository', () async {
-      await txs.add(
-          type: TxType.income, amount: 900, walletId: cashId, date: d);
-      await txs.add(
-          type: TxType.expense, amount: 100, walletId: cashId, date: d);
-      await txs.transfer(
-          fromWalletId: cashId, toWalletId: bcaId, amount: 300, date: d);
-      final legacy = await db.watchWalletBalances().first;
-      final fresh = await wallets.watchWallets().first;
-      expect({for (final w in legacy) w.id: w.balance},
-          {for (final w in fresh) w.id: w.balance});
-    });
   });
 
   // ─── PRD §5: Total saldo ───────────────────────────────────────────────

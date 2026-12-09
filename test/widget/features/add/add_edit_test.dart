@@ -1,6 +1,7 @@
 import 'package:dompetku/core/widgets/widgets.dart';
 import 'package:dompetku/data/database.dart';
 import 'package:dompetku/data/providers.dart';
+import 'package:dompetku/features/add/add_controller.dart' show undoFailedMessage;
 import 'package:dompetku/features/add/add_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,14 @@ import '../../helpers.dart';
 import 'add_harness.dart';
 
 /// Repository yang selalu menolak simpan (uji tampilan pesan error).
+/// Repository yang gagal memulihkan (mis. dompetnya keburu dihapus).
+class _NoRestoreRepo extends TransactionRepository {
+  _NoRestoreRepo(super.db);
+
+  @override
+  Future<void> restore(Transaction tx) async => throw StateError('dompet sudah tidak ada');
+}
+
 class _RejectingRepo extends TransactionRepository {
   _RejectingRepo(super.db);
 
@@ -98,6 +107,22 @@ void main() {
     expect(back.id, id);
     expect(back.amount, 18000);
     expect((await balances(c))[gopay], -18000);
+  });
+
+  testWidgets('Urungkan gagal → snackbar pesan gagal, tanpa error', (tester) async {
+    final (db, id) = await _seedExpense();
+    final c = await pumpViaHost(tester, db: db, txId: id, overrides: [
+      transactionRepositoryProvider.overrideWith((ref) => _NoRestoreRepo(ref.watch(dbProvider))),
+    ]);
+    await tester.tap(find.byTooltip('Hapus transaksi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ya, hapus'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Urungkan'));
+    await tester.pumpAndSettle();
+    expect(find.text(undoFailedMessage), findsOneWidget);
+    expect(await allTx(c), isEmpty);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('edit: transaksi yang sudah tidak ada menampilkan pesan', (tester) async {

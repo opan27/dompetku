@@ -334,47 +334,6 @@ class AppDatabase extends _$AppDatabase {
 
   // ─── Query ─────────────────────────────────────────────────────────────
 
-  /// Saldo tiap dompet = saldo awal + masuk − keluar − transfer keluar + transfer masuk.
-  Stream<List<WalletBalance>> watchWalletBalances() {
-    return customSelect(
-      '''
-      SELECT w.id, w.name, w.color,
-        w.initial_balance
-        + COALESCE((SELECT SUM(amount) FROM transactions t WHERE t.wallet_id = w.id AND t.type = 1), 0)
-        - COALESCE((SELECT SUM(amount) FROM transactions t WHERE t.wallet_id = w.id AND t.type IN (0, 2)), 0)
-        + COALESCE((SELECT SUM(amount) FROM transactions t WHERE t.to_wallet_id = w.id AND t.type = 2), 0)
-        AS balance
-      FROM wallets w WHERE w.archived = 0 ORDER BY w.id
-      ''',
-      readsFrom: {wallets, transactions},
-    ).watch().map((rows) => rows
-        .map((r) => WalletBalance(
-              r.read<int>('id'),
-              r.read<String>('name'),
-              r.read<String>('color'),
-              r.read<int>('balance'),
-            ))
-        .toList());
-  }
-
-  /// Transaksi terbaru beserta nama kategori dan dompet.
-  Stream<List<TxView>> watchRecent({int limit = 20}) {
-    final q = select(transactions).join([
-      leftOuterJoin(
-          categories, categories.id.equalsExp(transactions.categoryId)),
-      innerJoin(wallets, wallets.id.equalsExp(transactions.walletId)),
-    ])
-      ..orderBy([OrderingTerm.desc(transactions.date)])
-      ..limit(limit);
-    return q.watch().map((rows) => rows
-        .map((r) => TxView(
-              r.readTable(transactions),
-              r.readTableOrNull(categories),
-              r.readTable(wallets),
-            ))
-        .toList());
-  }
-
   /// Total pengeluaran per kategori di satu bulan ('yyyy-MM').
   Stream<List<CategoryTotal>> watchExpenseByCategory(DateTime month) {
     final start = DateTime(month.year, month.month);
@@ -432,14 +391,6 @@ class AppDatabase extends _$AppDatabase {
 }
 
 // ─── Model bantu ─────────────────────────────────────────────────────────
-class WalletBalance {
-  WalletBalance(this.id, this.name, this.color, this.balance);
-  final int id;
-  final String name;
-  final String color;
-  final int balance;
-}
-
 class TxView {
   TxView(this.tx, this.category, this.wallet, [this.toWallet]);
   final Transaction tx;

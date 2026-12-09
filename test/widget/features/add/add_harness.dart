@@ -29,6 +29,7 @@ Future<void> typeAmount(WidgetTester tester, List<String> keys) async {
   for (final k in keys) {
     final key = find.descendant(of: find.byType(Keypad), matching: find.text(k));
     await tester.ensureVisible(key); // layar kecil: keypad di bawah lipatan
+    await tester.pump(); // posisi baru baru dipakai setelah layout
     await tester.tap(key);
     await tester.pump();
   }

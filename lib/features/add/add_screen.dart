@@ -126,6 +126,8 @@ class _AddForm extends ConsumerWidget {
                 pad(DateNoteRow(
                   dateLabel: addDateLabel(s.date, today),
                   onPickDate: () => pickAddDate(context, ref, args, s.date),
+                  timeLabel: addTimeLabel(s.date),
+                  onPickTime: () => pickAddTime(context, ref, args, s.date),
                   initialNote: s.note,
                   onNoteChanged: c.setNote,
                 )),

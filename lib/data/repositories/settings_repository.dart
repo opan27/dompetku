@@ -13,6 +13,9 @@ abstract final class SettingKeys {
 
   /// Nama panggilan dari onboarding.
   static const nickname = 'nickname';
+
+  /// Waktu backup terakhir yang berhasil dibagikan (epoch ms).
+  static const lastBackupAt = 'lastBackupAt';
 }
 
 /// Preferensi key-value. Nilai disimpan sebagai teks; getter bertipe

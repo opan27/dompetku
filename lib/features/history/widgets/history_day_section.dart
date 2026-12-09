@@ -7,7 +7,8 @@ import '../../home/home_controller.dart' show HomeTxItem;
 import '../history_controller.dart';
 
 /// Satu hari: chip tanggal + total bersih, lalu kartu putih berisi [TxRow].
-/// Baris bisa digeser ke kiri untuk hapus ([onDelete]) dan ditap untuk edit.
+/// Baris bisa digeser ke kiri untuk hapus (lewat dialog konfirmasi, lalu
+/// [onDelete]) dan ditap untuk edit.
 class HistoryDaySection extends StatelessWidget {
   const HistoryDaySection({
     super.key,
@@ -48,23 +49,27 @@ class HistoryDaySection extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxl, vertical: AppSpace.xxs),
           clip: true,
           child: Column(children: [
-            for (var i = 0; i < day.items.length; i++) _row(day.items[i], i < day.items.length - 1),
+            for (var i = 0; i < day.items.length; i++) _row(context, day.items[i], i < day.items.length - 1),
           ]),
         ),
       ],
     );
   }
 
-  Widget _row(HomeTxItem it, bool divider) {
+  Widget _row(BuildContext context, HomeTxItem it, bool divider) {
     return Dismissible(
       key: ValueKey('history-tx-${it.id}'),
       direction: DismissDirection.endToStart,
       background: const _DeleteBackground(),
+      // Batal → baris kembali ke posisinya.
+      confirmDismiss: (_) => confirmHistoryDelete(context),
       onDismissed: (_) => onDelete(it.id),
-      // Geser tidak terjangkau pembaca layar → sediakan aksi "Hapus".
+      // Geser tidak terjangkau pembaca layar → aksi "Hapus" lewat dialog yang sama.
       child: Semantics(
         customSemanticsActions: {
-          const CustomSemanticsAction(label: 'Hapus'): () => onDelete(it.id),
+          const CustomSemanticsAction(label: 'Hapus'): () async {
+            if (await confirmHistoryDelete(context)) onDelete(it.id);
+          },
         },
         child: TxRow(
           title: it.title,
@@ -81,6 +86,15 @@ class HistoryDaySection extends StatelessWidget {
     );
   }
 }
+
+/// Dialog "Hapus transaksi ini?" (Batal / Hapus). true = jadi hapus.
+Future<bool> confirmHistoryDelete(BuildContext context) => showBrutalConfirm(
+      context,
+      title: 'Hapus transaksi ini?',
+      message: 'Saldo dompet ikut balik. Masih bisa diurungkan sebentar kok.',
+      confirmLabel: 'Hapus',
+      danger: true,
+    );
 
 class _DeleteBackground extends StatelessWidget {
   const _DeleteBackground();

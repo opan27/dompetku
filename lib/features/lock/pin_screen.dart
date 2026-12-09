@@ -34,7 +34,7 @@ class PinScreen extends ConsumerWidget {
       },
       child: Scaffold(
         body: SafeArea(
-          child: state.phase == PinPhase.loading
+          child: state.phase == PinPhase.loading && !state.failed
               ? const SizedBox.expand()
               : CustomScrollView(
                   slivers: [
@@ -69,9 +69,11 @@ class _PinBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final done = state.phase == PinPhase.created;
+    // Gagal baca status PIN di awal: belum tahu buat/buka → cuma Coba lagi.
+    final initFailed = state.phase == PinPhase.loading;
     final mood = done
         ? DompiMood.celebrate
-        : state.isLocked
+        : state.isLocked || state.failed
             ? DompiMood.panic
             : DompiMood.happy;
     return Column(
@@ -86,15 +88,29 @@ class _PinBody extends StatelessWidget {
         const SizedBox(height: AppSpace.section),
         PinPrompt(state: state),
         const SizedBox(height: AppSpace.section),
-        PinBoxes(
-          filled: state.entered.length,
-          length: PinService.pinLength,
-          done: done,
-          shakeTick: state.shakeTick,
-        ),
+        if (!initFailed)
+          PinBoxes(
+            filled: state.entered.length,
+            length: PinService.pinLength,
+            done: done,
+            shakeTick: state.shakeTick,
+          ),
         const Spacer(),
         const SizedBox(height: AppSpace.section),
-        if (done)
+        if (state.failed)
+          Padding(
+            padding: EdgeInsets.only(bottom: initFailed ? 0 : AppSpace.section),
+            child: BrutalButton(
+              label: 'Coba lagi',
+              variant: BrutalButtonVariant.yellow,
+              size: initFailed ? BrutalButtonSize.large : BrutalButtonSize.small,
+              expand: initFailed,
+              onPressed: controller.retry,
+            ),
+          ),
+        if (initFailed)
+          const SizedBox.shrink()
+        else if (done)
           PinDonePanel(
             offer: state.bioOffer,
             onAnswer: controller.answerBiometric,

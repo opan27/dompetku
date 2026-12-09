@@ -26,9 +26,13 @@ class LockHarness {
   late final SecurePinService pin = SecurePinService(store, iterations: 1, clock: clock.call, useIsolate: false);
   late ProviderContainer container;
 
+  /// Pengganti service PIN di provider (mis. pembungkus yang melempar error);
+  /// null = pakai [pin] apa adanya.
+  PinService? pinOverride;
+
   List<Override> get overrides => [
         secureStoreProvider.overrideWithValue(store),
-        pinServiceProvider.overrideWithValue(pin),
+        pinServiceProvider.overrideWithValue(pinOverride ?? pin),
         biometricServiceProvider.overrideWithValue(bio),
       ];
 
@@ -70,3 +74,46 @@ void sendLifecycle(WidgetTester tester, List<AppLifecycleState> states) {
 
 const toBackground = [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused];
 const toForeground = [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed];
+
+/// Pembungkus [PinService] yang bisa disetel melempar error per method.
+class FlakyPinService implements PinService {
+  FlakyPinService(this.inner);
+
+  final PinService inner;
+  bool failHasPin = false;
+  bool failSetPin = false;
+  bool failVerify = false;
+  int hasPinCalls = 0;
+  int verifyCalls = 0;
+
+  Never _boom() => throw StateError('secure storage rusak');
+
+  @override
+  Future<bool> hasPin() async {
+    hasPinCalls++;
+    if (failHasPin) _boom();
+    return inner.hasPin();
+  }
+
+  @override
+  Future<void> setPin(String pin) async {
+    if (failSetPin) _boom();
+    return inner.setPin(pin);
+  }
+
+  @override
+  Future<PinVerifyResult> verify(String pin) async {
+    verifyCalls++;
+    if (failVerify) _boom();
+    return inner.verify(pin);
+  }
+
+  @override
+  Future<PinLockState> lockState() => inner.lockState();
+
+  @override
+  Future<void> resetFailures() => inner.resetFailures();
+
+  @override
+  Future<void> clear() => inner.clear();
+}

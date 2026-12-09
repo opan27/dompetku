@@ -91,7 +91,7 @@ void main() {
     expect(service.createCalls, [null]);
     expect(share.shared, ['/cache/b.dompetku']);
     expect(find.text(BackupController.successCreate), findsOneWidget);
-    expect(await container.read(settingsRepositoryProvider).getInt(lastBackupSettingKey),
+    expect(await container.read(settingsRepositoryProvider).getInt(SettingKeys.lastBackupAt),
         DateTime(2026, 12, 8, 10, 5).millisecondsSinceEpoch);
     expect(find.text('Terakhir backup: 8 Des 2026, 10.05'), findsOneWidget);
   });
@@ -102,7 +102,7 @@ void main() {
     await tester.tap(find.text('Buat backup'));
     await tester.pumpAndSettle();
     expect(find.text(BackupController.dismissedCreate), findsOneWidget);
-    expect(await container.read(settingsRepositoryProvider).getInt(lastBackupSettingKey), isNull);
+    expect(await container.read(settingsRepositoryProvider).getInt(SettingKeys.lastBackupAt), isNull);
   });
 
   testWidgets('password: harus sama & minimal 6 karakter', (tester) async {

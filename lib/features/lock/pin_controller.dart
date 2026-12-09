@@ -59,6 +59,7 @@ class PinState {
     this.showBiometric = false,
     this.bioOffer = BioOffer.none,
     this.goTo,
+    this.failed = false,
   });
 
   final PinPhase phase;
@@ -89,6 +90,10 @@ class PinState {
   /// Route tujuan setelah berhasil masuk; layar yang menavigasi.
   final String? goTo;
 
+  /// Layanan PIN / secure storage melempar error; layar menampilkan tombol
+  /// "Coba lagi" yang mengulang langkah yang gagal ([PinController.retry]).
+  final bool failed;
+
   bool get isLocked => lockedUntil != null;
 
   /// Keypad menerima angka.
@@ -110,6 +115,7 @@ class PinState {
     bool? showBiometric,
     BioOffer? bioOffer,
     String? goTo,
+    bool? failed,
   }) =>
       PinState(
         phase: phase ?? this.phase,
@@ -123,6 +129,7 @@ class PinState {
         showBiometric: showBiometric ?? this.showBiometric,
         bioOffer: bioOffer ?? this.bioOffer,
         goTo: goTo ?? this.goTo,
+        failed: failed ?? this.failed,
       );
 }
 
@@ -134,6 +141,7 @@ abstract final class PinMessages {
   static const bioFailed = 'Sidik jari nggak kebaca. Pakai PIN aja, ya.';
   static const bioEnabled = 'Sidik jari aktif! Lain kali tinggal tempel jari.';
   static const bioNotEnabled = 'Sidik jari belum aktif. Bisa dinyalakan nanti di Akun.';
+  static const serviceError = 'Waduh, kunci aplikasi lagi bermasalah. Coba lagi, ya.';
 }
 
 /// Logika layar PIN: buat (2× konfirmasi), buka kunci, kunci 30 dtk,
@@ -142,6 +150,9 @@ class PinController extends AutoDisposeNotifier<PinState> {
   Timer? _ticker;
   String? _firstPin;
   bool _bioBusy = false;
+
+  /// Langkah yang gagal karena error layanan; dijalankan ulang oleh [retry].
+  Future<void> Function()? _retry;
 
   PinService get _pin => ref.read(pinServiceProvider);
   BiometricPreference get _bio => ref.read(biometricPreferenceProvider);
@@ -155,12 +166,19 @@ class PinController extends AutoDisposeNotifier<PinState> {
   }
 
   Future<void> _init() async {
-    if (!await _pin.hasPin()) {
-      state = state.copyWith(phase: PinPhase.create);
+    final PinLockState lock;
+    final bool bio;
+    try {
+      if (!await _pin.hasPin()) {
+        state = state.copyWith(phase: PinPhase.create);
+        return;
+      }
+      lock = await _pin.lockState();
+      bio = await _bio.shouldPromptOnUnlock();
+    } catch (_) {
+      _fail(_init);
       return;
     }
-    final lock = await _pin.lockState();
-    final bio = await _bio.shouldPromptOnUnlock();
     state = state.copyWith(phase: PinPhase.unlock, showBiometric: bio);
     if (lock.lockedUntil != null) _startLock(lock.lockedUntil!);
     // Sidik jari otomatis saat layar muncul; gagal/batal → tetap bisa PIN.
@@ -170,7 +188,10 @@ class PinController extends AutoDisposeNotifier<PinState> {
   void input(String digit) {
     if (!state.canType || state.entered.length >= PinService.pinLength) return;
     final entered = state.entered + digit;
-    state = state.copyWith(entered: entered, message: state.isError ? () => null : null, isError: false);
+    // Mengetik ulang = cara lain "coba lagi"; tombol Coba lagi disembunyikan.
+    if (state.failed) _retry = null;
+    state = state.copyWith(
+        entered: entered, message: state.isError ? () => null : null, isError: false, failed: false);
     if (entered.length == PinService.pinLength) _submit(entered);
   }
 
@@ -214,9 +235,19 @@ class PinController extends AutoDisposeNotifier<PinState> {
       return;
     }
     state = state.copyWith(checking: true);
-    await _pin.setPin(pin);
+    try {
+      await _pin.setPin(pin);
+    } catch (_) {
+      _fail(() => _confirm(pin));
+      return;
+    }
     _firstPin = null;
-    final available = await ref.read(biometricAvailableProvider.future);
+    var available = false;
+    try {
+      available = await ref.read(biometricAvailableProvider.future);
+    } catch (_) {
+      // Tidak bisa cek sidik jari → anggap tidak tersedia, PIN tetap tersimpan.
+    }
     state = state.copyWith(
       phase: PinPhase.created,
       checking: false,
@@ -226,7 +257,13 @@ class PinController extends AutoDisposeNotifier<PinState> {
 
   Future<void> _verify(String pin) async {
     state = state.copyWith(checking: true);
-    final result = await _pin.verify(pin);
+    final PinVerifyResult result;
+    try {
+      result = await _pin.verify(pin);
+    } catch (_) {
+      _fail(() => _verify(pin));
+      return;
+    }
     switch (result.status) {
       case PinVerifyStatus.ok:
         _finish();
@@ -244,6 +281,30 @@ class PinController extends AutoDisposeNotifier<PinState> {
       case PinVerifyStatus.noPin:
         state = state.copyWith(checking: false, entered: '', phase: PinPhase.create);
     }
+  }
+
+  // ─── Error layanan ────────────────────────────────────────────────────
+
+  /// Simpan langkah yang gagal, lepas `checking` supaya keypad tetap hidup.
+  void _fail(Future<void> Function() retry) {
+    _retry = retry;
+    state = state.copyWith(
+      checking: false,
+      entered: '',
+      failed: true,
+      message: () => PinMessages.serviceError,
+      isError: true,
+      shakeTick: state.shakeTick + 1,
+    );
+  }
+
+  /// Tombol "Coba lagi": ulangi langkah yang tadi gagal.
+  Future<void> retry() async {
+    final action = _retry;
+    if (action == null || state.checking) return;
+    _retry = null;
+    state = state.copyWith(failed: false, message: () => null, isError: false);
+    await action();
   }
 
   // ─── Kunci 30 detik ───────────────────────────────────────────────────
@@ -288,6 +349,9 @@ class PinController extends AutoDisposeNotifier<PinState> {
       } else if (!auto) {
         state = state.copyWith(message: () => PinMessages.bioFailed, isError: false);
       }
+    } catch (_) {
+      // Error penyimpanan saat sidik jari → tetap di layar PIN.
+      if (!auto) state = state.copyWith(message: () => PinMessages.bioFailed, isError: false);
     } finally {
       _bioBusy = false;
     }
@@ -303,8 +367,12 @@ class PinController extends AutoDisposeNotifier<PinState> {
       return;
     }
     state = state.copyWith(bioOffer: BioOffer.enabling);
-    final result = await _bio.setEnabled(true);
-    final ok = result == BiometricToggleResult.enabled;
+    var ok = false;
+    try {
+      ok = await _bio.setEnabled(true) == BiometricToggleResult.enabled;
+    } catch (_) {
+      // Gagal simpan → anggap belum aktif.
+    }
     state = state.copyWith(
       bioOffer: ok ? BioOffer.enabled : BioOffer.failed,
       message: () => ok ? PinMessages.bioEnabled : PinMessages.bioNotEnabled,

@@ -8,7 +8,9 @@ plugins {
 android {
     namespace = "com.example.dompetku"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    // NDK 27: diminta plugin (file_picker, flutter_secure_storage, local_auth_android,
+    // path_provider_android, share_plus, sqlite3_flutter_libs, dll); default Flutter masih 26.
+    ndkVersion = "27.0.12077973"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

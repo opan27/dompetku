@@ -196,6 +196,7 @@ abstract final class AppSize {
   // Catat transaksi (docs/design/03-catat.html).
   static const scanButton = 52.0; // tombol scan struk di kartu nominal
   static const fieldCompact = 44.0; // kolom catatan & tombol tanggal
+  static const dateNoteInlineScreen = 380.0; // lebar layar minimal tanggal+jam+catatan satu baris (Catat)
   static const walletPillRow = 48.0; // baris pill dompet (area sentuh 44 + bayangan)
   static const pillRowLabel = 40.0; // label "Dari"/"Ke" di depan pill dompet
   static const categoryRowPadTop = 2.0; // ruang tile terpilih yang naik (−2)

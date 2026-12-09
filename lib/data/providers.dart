@@ -295,23 +295,3 @@ final hideBalanceProvider = StreamProvider<bool>((ref) => ref
 /// Nama panggilan (null jika belum onboarding).
 final nicknameProvider = StreamProvider<String?>((ref) =>
     ref.watch(settingsRepositoryProvider).watchString(SettingKeys.nickname));
-
-// ─── Kompatibilitas layar lama (lib/features/) ───────────────────────────
-// Dipertahankan supaya home/add lama tetap jalan. Untuk layar baru pakai
-// walletsProvider, recentTransactionsProvider(5), categoriesByTypeProvider.
-
-/// Lama (dipakai lib/features/); layar baru pakai walletsProvider.
-final walletBalancesProvider =
-    StreamProvider((ref) => ref.watch(dbProvider).watchWalletBalances());
-
-/// Lama (dipakai lib/features/); layar baru pakai recentTransactionsProvider.
-final recentTxProvider =
-    StreamProvider((ref) => ref.watch(dbProvider).watchRecent(limit: 10));
-
-/// Lama (dipakai lib/features/); layar baru pakai categoriesByTypeProvider(TxType.expense).
-final expenseCategoriesProvider = FutureProvider((ref) {
-  final db = ref.watch(dbProvider);
-  return (db.select(db.categories)
-        ..where((c) => c.type.equalsValue(TxType.expense)))
-      .get();
-});

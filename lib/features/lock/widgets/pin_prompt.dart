@@ -11,7 +11,7 @@ class PinPrompt extends StatelessWidget {
   final PinState state;
 
   static String titleFor(PinState s) => switch (s.phase) {
-        PinPhase.loading => '',
+        PinPhase.loading => s.failed ? 'Kunci lagi ngadat' : '',
         PinPhase.create => 'Bikin PIN dulu, yuk',
         PinPhase.confirm => 'Ketik sekali lagi',
         PinPhase.created => 'PIN aman tersimpan!',
