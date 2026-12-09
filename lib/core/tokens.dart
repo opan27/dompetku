@@ -41,6 +41,7 @@ abstract final class AppStroke {
   static const hairline = 1.5; // badge mini (AUTO)
   static const dashed = 2.0; // pemisah putus-putus antar baris
   static const icon = 2.4; // garis ikon default
+  static const grip = 4.0; // titik pegangan geser (ikon grip)
   static const iconBold = 3.0; // ikon tebal (mis. + di tombol tengah nav)
   static const iconMedium = 2.6; // ikon tombol cepat Beranda
 }

@@ -33,11 +33,16 @@ enum BrutalIcons {
   wifi('M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01'),
   coffee('M4 8h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 9h2a2 2 0 0 1 0 4h-2'),
   bag('M5 7h14l-1 13H6zM9 7a3 3 0 0 1 6 0'),
+  gift('M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7c-2-4-6-3-5 0M12 7c2-4 6-3 5 0'),
+  health('M12 20s-7-4.5-9-9a4.5 4.5 0 0 1 9-3 4.5 4.5 0 0 1 9 3c-2 4.5-9 9-9 9z'),
+  book('M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM4 21V5M8 7h8'),
+  bill('M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'),
 
   // Aksi umum.
   trash('M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'),
   search('M11 4a7 7 0 1 0 0.01 0zM20 20l-3.5-3.5'),
   close('M6 6l12 12M18 6L6 18'),
+  grip('M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01'),
   chevronDown('M6 9l6 6 6-6');
 
   const BrutalIcons(this.path);
