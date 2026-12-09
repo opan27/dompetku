@@ -3,6 +3,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'data/database.dart' show TxType;
+
 import 'features/account/account_screen.dart';
 import 'features/add/add_screen.dart';
 import 'features/backup/backup_screen.dart';
@@ -75,7 +77,14 @@ GoRouter buildRouter({String initialLocation = AppRoutes.lock, AppLockController
           _tab(AppRoutes.account, const AccountScreen()),
         ],
       ),
-      GoRoute(path: AppRoutes.add, builder: (_, state) => AddScreen(txId: _txId(state))),
+      GoRoute(
+        path: AppRoutes.add,
+        builder: (_, state) => AddScreen(
+          txId: _txId(state),
+          initialType: _txType(state),
+          walletId: _int(state, 'wallet') ?? _int(state, 'from'),
+        ),
+      ),
       _page(AppRoutes.history, const HistoryScreen()),
       _page(AppRoutes.wallets, const WalletsScreen()),
       _page(AppRoutes.categories, const CategoriesScreen()),
@@ -103,7 +112,18 @@ GoRoute _page(String path, Widget screen) => GoRoute(path: path, builder: (_, __
 int? _txId(GoRouterState state) {
   final extra = state.extra;
   if (extra is int) return extra;
-  return int.tryParse(state.uri.queryParameters['id'] ?? '');
+  return _int(state, 'id');
+}
+
+int? _int(GoRouterState state, String key) => int.tryParse(state.uri.queryParameters[key] ?? '');
+
+/// Tipe isian awal Catat: `?type=expense|income|transfer`; lainnya diabaikan.
+TxType? _txType(GoRouterState state) {
+  final name = state.uri.queryParameters['type'];
+  for (final t in TxType.values) {
+    if (t.name == name) return t;
+  }
+  return null;
 }
 
 /// Router aplikasi. Override di test lewat `routerProvider.overrideWith`.

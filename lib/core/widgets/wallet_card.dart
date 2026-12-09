@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../tokens.dart';
 import '../utils/format.dart';
 import 'brutal_chip.dart';
+import 'count_up_rupiah.dart' show hiddenRupiah;
 import 'brutal_pressable.dart';
 
 /// Kartu dompet (layar Dompet): radius 22, garis 3, padding 16, lingkaran dekor
@@ -23,6 +24,7 @@ class WalletCard extends StatelessWidget {
     this.onTransfer,
     this.onHistory,
     this.semanticLabel,
+    this.balanceHidden = false,
   });
 
   /// Nama dompet, mis. "BCA".
@@ -48,6 +50,11 @@ class WalletCard extends StatelessWidget {
 
   /// Default: "Dompet BCA, Bank, saldo Rp 2.800.000".
   final String? semanticLabel;
+
+  /// `true` = saldo diganti [hiddenRupiah] (setelan sembunyikan saldo), juga bagi pembaca layar.
+  final bool balanceHidden;
+
+  String get _balanceText => balanceHidden ? hiddenRupiah : rupiah(balance);
 
   bool get _showActions => selected && (onTopUp != null || onTransfer != null || onHistory != null);
 
@@ -118,7 +125,8 @@ class WalletCard extends StatelessWidget {
       button: true,
       enabled: enabled,
       selected: selected,
-      label: semanticLabel ?? 'Dompet $name, $kindLabel, saldo ${rupiah(balance)}',
+      label: semanticLabel ??
+          'Dompet $name, $kindLabel, saldo ${balanceHidden ? 'disembunyikan' : rupiah(balance)}',
       onTap: onTap,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -156,7 +164,7 @@ class WalletCard extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(rupiah(balance), style: AppText.amountM),
+          child: Text(_balanceText, style: AppText.amountM),
         ),
       ],
     );

@@ -105,21 +105,47 @@ class AddState {
 const Object _keep = Object();
 
 /// Controller per layar; argumen = id transaksi (null = catat baru).
-final addControllerProvider =
-    AsyncNotifierProvider.autoDispose.family<AddController, AddState, int?>(AddController.new);
+/// Kunci [addControllerProvider]. [txId] diisi = edit transaksi. Untuk catat
+/// baru, [type] & [walletId] boleh diisi sebagai isian awal (mis. aksi
+/// Top up / Transfer dari kartu Dompet).
+@immutable
+class AddArgs {
+  const AddArgs({this.txId, this.type, this.walletId});
 
-class AddController extends AutoDisposeFamilyAsyncNotifier<AddState, int?> {
+  final int? txId;
+  final TxType? type;
+  final int? walletId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AddArgs && other.txId == txId && other.type == type && other.walletId == walletId;
+
+  @override
+  int get hashCode => Object.hash(txId, type, walletId);
+}
+
+final addControllerProvider =
+    AsyncNotifierProvider.autoDispose.family<AddController, AddState, AddArgs>(AddController.new);
+
+class AddController extends AutoDisposeFamilyAsyncNotifier<AddState, AddArgs> {
   TransactionRepository get _repo => ref.read(transactionRepositoryProvider);
 
   @override
-  Future<AddState> build(int? arg) async {
+  Future<AddState> build(AddArgs arg) async {
     final now = ref.read(clockProvider)();
-    if (arg == null) {
+    final txId = arg.txId;
+    if (txId == null) {
       // Dompet pertama langsung terpilih supaya nyatat cukup ketik nominal + Simpan.
+      // Dompet isian awal dipakai hanya kalau masih aktif (tidak diarsipkan).
       final wallets = await ref.read(walletsProvider.future);
-      return AddState(date: now, walletId: wallets.isEmpty ? null : wallets.first.id);
+      final wanted = wallets.any((w) => w.id == arg.walletId) ? arg.walletId : null;
+      return AddState(
+        date: now,
+        type: arg.type ?? TxType.expense,
+        walletId: wanted ?? (wallets.isEmpty ? null : wallets.first.id),
+      );
     }
-    final tx = await _repo.getById(arg);
+    final tx = await _repo.getById(txId);
     return tx == null ? AddState(date: now, notFound: true) : AddState.fromTx(tx);
   }
 

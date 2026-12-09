@@ -33,7 +33,7 @@ void closeAddScreen(BuildContext context) {
 }
 
 /// Date picker bahasa Indonesia; hasilnya ke controller.
-Future<void> pickAddDate(BuildContext context, WidgetRef ref, int? txId, DateTime current) async {
+Future<void> pickAddDate(BuildContext context, WidgetRef ref, AddArgs args, DateTime current) async {
   final today = ref.read(todayProvider);
   final last = current.isAfter(today) ? current : today;
   final picked = await showDatePicker(
@@ -46,23 +46,23 @@ Future<void> pickAddDate(BuildContext context, WidgetRef ref, int? txId, DateTim
     cancelText: 'Batal',
     confirmText: 'Pilih',
   );
-  if (picked != null) ref.read(addControllerProvider(txId).notifier).setDate(picked);
+  if (picked != null) ref.read(addControllerProvider(args).notifier).setDate(picked);
 }
 
 /// Simpan → kembali + snackbar singkat; gagal → tampilkan pesan repository.
-Future<void> saveAdd(BuildContext context, WidgetRef ref, int? txId) async {
+Future<void> saveAdd(BuildContext context, WidgetRef ref, AddArgs args) async {
   final messenger = ScaffoldMessenger.of(context);
-  final error = await ref.read(addControllerProvider(txId).notifier).save();
+  final error = await ref.read(addControllerProvider(args).notifier).save();
   if (error != null) {
     showAddSnack(messenger, error);
     return;
   }
-  showAddSnack(messenger, txId == null ? 'Tersimpan! Gas terus!' : 'Perubahan tersimpan!');
+  showAddSnack(messenger, args.txId == null ? 'Tersimpan! Gas terus!' : 'Perubahan tersimpan!');
   if (context.mounted) closeAddScreen(context);
 }
 
 /// Konfirmasi → hapus → kembali + snackbar "Urungkan" 5 detik.
-Future<void> deleteAdd(BuildContext context, WidgetRef ref, int txId) async {
+Future<void> deleteAdd(BuildContext context, WidgetRef ref, AddArgs args) async {
   final ok = await showBrutalConfirm(
     context,
     title: 'Hapus transaksi ini?',
@@ -74,7 +74,7 @@ Future<void> deleteAdd(BuildContext context, WidgetRef ref, int txId) async {
   final messenger = ScaffoldMessenger.of(context);
   // Repository ditangkap dulu: tombol Urungkan jalan setelah layar ditutup.
   final repo = ref.read(transactionRepositoryProvider);
-  final deleted = await ref.read(addControllerProvider(txId).notifier).delete();
+  final deleted = await ref.read(addControllerProvider(args).notifier).delete();
   if (deleted != null) {
     showAddSnack(
       messenger,

@@ -32,7 +32,11 @@ enum BrutalIcons {
   rent('M3 11 12 4l9 7v9H3z'),
   wifi('M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01'),
   coffee('M4 8h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 9h2a2 2 0 0 1 0 4h-2'),
-  bag('M5 7h14l-1 13H6zM9 7a3 3 0 0 1 6 0');
+  bag('M5 7h14l-1 13H6zM9 7a3 3 0 0 1 6 0'),
+
+  // Aksi umum.
+  trash('M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'),
+  chevronDown('M6 9l6 6 6-6');
 
   const BrutalIcons(this.path);
   final String path;

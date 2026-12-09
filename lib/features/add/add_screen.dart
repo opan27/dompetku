@@ -14,19 +14,23 @@ import 'widgets/wallet_pill_row.dart';
 
 /// Catat transaksi (PRD §6.4, docs/design/03-catat.html).
 /// [txId] null = catat baru; diisi = edit transaksi (`/add?id=12`).
+/// [initialType] & [walletId] = isian awal catat baru (`/add?type=income&wallet=3`).
 class AddScreen extends ConsumerWidget {
-  const AddScreen({super.key, this.txId});
+  const AddScreen({super.key, this.txId, this.initialType, this.walletId});
 
   final int? txId;
+  final TxType? initialType;
+  final int? walletId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(addControllerProvider(txId));
+    final args = AddArgs(txId: txId, type: initialType, walletId: walletId);
+    final async = ref.watch(addControllerProvider(args));
     final title = txId == null ? 'Catat transaksi' : 'Edit transaksi';
     return Scaffold(
       body: SafeArea(
         child: switch (async) {
-          AsyncData(:final value) when !value.notFound => _AddForm(txId: txId, state: value, title: title),
+          AsyncData(:final value) when !value.notFound => _AddForm(args: args, state: value, title: title),
           AsyncData() => _Message(title: title, text: 'Transaksinya sudah nggak ada. Mungkin udah dihapus.'),
           AsyncError() => _Message(title: title, text: 'Waduh, transaksinya gagal dibuka. Coba lagi ya.'),
           _ => const SizedBox.shrink(),
@@ -37,9 +41,9 @@ class AddScreen extends ConsumerWidget {
 }
 
 class _AddForm extends ConsumerWidget {
-  const _AddForm({required this.txId, required this.state, required this.title});
+  const _AddForm({required this.args, required this.state, required this.title});
 
-  final int? txId;
+  final AddArgs args;
   final AddState state;
   final String title;
 
@@ -51,7 +55,7 @@ class _AddForm extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = ref.read(addControllerProvider(txId).notifier);
+    final c = ref.read(addControllerProvider(args).notifier);
     final s = state;
     final wallets = ref.watch(walletChoicesProvider(s.walletKeep)).valueOrNull ?? const <WalletWithBalance>[];
     final today = ref.watch(todayProvider);
@@ -77,7 +81,7 @@ class _AddForm extends ConsumerWidget {
                           icon: const Icon(Icons.delete_outline),
                           label: 'Hapus transaksi',
                           color: AppColors.peach,
-                          onPressed: s.saving ? null : () => deleteAdd(context, ref, txId!),
+                          onPressed: s.saving ? null : () => deleteAdd(context, ref, args),
                         )
                       : null,
                 )),
@@ -121,7 +125,7 @@ class _AddForm extends ConsumerWidget {
                 const SizedBox(height: AppSpace.md),
                 pad(DateNoteRow(
                   dateLabel: addDateLabel(s.date, today),
-                  onPickDate: () => pickAddDate(context, ref, txId, s.date),
+                  onPickDate: () => pickAddDate(context, ref, args, s.date),
                   initialNote: s.note,
                   onNoteChanged: c.setNote,
                 )),
@@ -131,7 +135,7 @@ class _AddForm extends ConsumerWidget {
                 gap,
                 pad(BrutalButton(
                   label: s.saving ? 'Menyimpan…' : 'Simpan',
-                  onPressed: s.canSave ? () => saveAdd(context, ref, txId) : null,
+                  onPressed: s.canSave ? () => saveAdd(context, ref, args) : null,
                 )),
               ],
             ),

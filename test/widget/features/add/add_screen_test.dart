@@ -56,6 +56,20 @@ void main() {
     expect((await balances(c))[bca], 425000);
   });
 
+  testWidgets('isian awal dari kartu Dompet: tipe & dompet terpilih', (tester) async {
+    final c = await pumpApp(tester, const AddScreen(initialType: TxType.income, walletId: bca));
+    final s = c.read(addControllerProvider(const AddArgs(type: TxType.income, walletId: bca))).value!;
+    expect(s.type, TxType.income);
+    expect(s.walletId, bca);
+  });
+
+  testWidgets('isian awal dompet tak dikenal → dompet pertama', (tester) async {
+    final c = await pumpApp(tester, const AddScreen(initialType: TxType.transfer, walletId: 999));
+    final s = c.read(addControllerProvider(const AddArgs(type: TxType.transfer, walletId: 999))).value!;
+    expect(s.type, TxType.transfer);
+    expect(s.walletId, cash);
+  });
+
   testWidgets('kategori sesuai tipe; transfer tanpa kategori', (tester) async {
     await pumpApp(tester, const AddScreen());
     expect(find.text('Makan'), findsOneWidget);
@@ -77,10 +91,10 @@ void main() {
     final c = await pumpApp(tester, const AddScreen());
     await tester.tap(find.text('Makan'));
     await tester.pump();
-    expect(c.read(addControllerProvider(null)).value!.categoryId, makan);
+    expect(c.read(addControllerProvider(const AddArgs())).value!.categoryId, makan);
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
-    expect(c.read(addControllerProvider(null)).value!.categoryId, isNull);
+    expect(c.read(addControllerProvider(const AddArgs())).value!.categoryId, isNull);
   });
 
   testWidgets('transfer mengurangi dompet asal & menambah dompet tujuan', (tester) async {
@@ -117,10 +131,10 @@ void main() {
     expect(walletChip('add-to-wallets', 'Cash'), findsNothing);
 
     // Dipaksa lewat controller pun ditolak.
-    final ctrl = c.read(addControllerProvider(null).notifier);
+    final ctrl = c.read(addControllerProvider(const AddArgs()).notifier);
     ctrl.pickToWallet(cash);
     await tester.pump();
-    expect(c.read(addControllerProvider(null)).value!.toWalletId, isNull);
+    expect(c.read(addControllerProvider(const AddArgs())).value!.toWalletId, isNull);
     expect(saveEnabled(tester), isFalse);
 
     // Pilih asal = tujuan sekarang → ditukar, tetap beda.
@@ -128,7 +142,7 @@ void main() {
     await tester.pump();
     await tester.tap(walletChip('add-from-wallets', 'Dana'));
     await tester.pump();
-    final s = c.read(addControllerProvider(null)).value!;
+    final s = c.read(addControllerProvider(const AddArgs())).value!;
     expect(s.walletId, 4);
     expect(s.toWalletId, cash);
     expect(s.canSave, isTrue);
