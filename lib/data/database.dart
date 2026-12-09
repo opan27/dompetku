@@ -149,7 +149,15 @@ class Settings extends Table {
 class AppDatabase extends _$AppDatabase {
   /// [executor] opsional, untuk test (mis. `NativeDatabase.memory()`).
   AppDatabase([QueryExecutor? executor])
-      : super(executor ?? driftDatabase(name: 'dompetku'));
+      : super(executor ??
+            driftDatabase(
+              name: 'dompetku',
+              // Hanya dipakai build web (preview di browser); file ada di web/.
+              web: DriftWebOptions(
+                sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+                driftWorker: Uri.parse('drift_worker.js'),
+              ),
+            ));
 
   @override
   int get schemaVersion => 3;

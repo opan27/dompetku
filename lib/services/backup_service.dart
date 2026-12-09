@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:drift/drift.dart' show QueryExecutor, QueryExecutorUser, OpeningDetails;
-import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -11,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import '../data/database.dart';
 import '../data/providers.dart';
 import 'backup_cipher.dart';
+import 'backup_executor.dart';
 import 'backup_format.dart';
 
 export 'backup_format.dart' show BackupError, BackupException;
@@ -138,7 +138,7 @@ class FileBackupService implements BackupService {
         _now = clock ?? DateTime.now,
         _random = random ?? Random.secure(),
         _kdf = kdf ?? ((req) => compute(deriveBackupKey, req)),
-        _open = openExecutor ?? ((f) => NativeDatabase.createInBackground(f));
+        _open = openExecutor ?? openBackupExecutor;
 
   /// Satu kali per backup/pulihkan, jadi boleh lebih berat dari PIN.
   static const defaultKdfIterations = 300000;
