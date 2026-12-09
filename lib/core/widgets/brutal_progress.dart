@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../tokens.dart';
+import 'brutal_box.dart' show innerRadius;
 
 /// Status warna progress (sesuai status budget PRD §5).
 enum BrutalProgressTone {
@@ -47,31 +48,34 @@ class BrutalProgress extends StatelessWidget {
       value: '${(v * 100).round()}%',
       child: Container(
         height: height,
-        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: background,
           borderRadius: BorderRadius.circular(height / 2),
           border: Border.all(color: AppColors.ink, width: AppStroke.medium),
         ),
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(end: v),
-          duration: AppDuration.progress,
-          curve: Curves.easeOutCubic,
-          builder: (_, t, __) => FractionallySizedBox(
-            alignment: Alignment.centerLeft,
-            widthFactor: t,
-            heightFactor: 1,
-            child: t <= 0
-                ? const SizedBox.shrink()
-                : Container(
-                    decoration: BoxDecoration(
-                      color: striped ? null : fill,
-                      border: t >= 1
-                          ? null
-                          : const Border(right: BorderSide(color: AppColors.ink, width: AppStroke.medium)),
+        // Clip di dalam garis supaya isian tidak menimpa lengkung garis.
+        child: ClipRRect(
+          borderRadius: innerRadius(BorderRadius.circular(height / 2), AppStroke.medium),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: v),
+            duration: AppDuration.progress,
+            curve: Curves.easeOutCubic,
+            builder: (_, t, __) => FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: t,
+              heightFactor: 1,
+              child: t <= 0
+                  ? const SizedBox.shrink()
+                  : Container(
+                      decoration: BoxDecoration(
+                        color: striped ? null : fill,
+                        border: t >= 1
+                            ? null
+                            : const Border(right: BorderSide(color: AppColors.ink, width: AppStroke.medium)),
+                      ),
+                      child: striped ? CustomPaint(painter: _StripePainter(tone.stripes)) : null,
                     ),
-                    child: striped ? CustomPaint(painter: _StripePainter(tone.stripes)) : null,
-                  ),
+            ),
           ),
         ),
       ),

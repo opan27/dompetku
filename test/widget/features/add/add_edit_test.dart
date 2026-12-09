@@ -36,7 +36,12 @@ class _RejectingRepo extends TransactionRepository {
 }
 
 Future<(AppDatabase, int)> _seedExpense() => seededDb((r) => r.add(
-    type: TxType.expense, amount: 18000, walletId: gopay, categoryId: transport, note: 'Ojek', date: DateTime(2026, 12, 7, 18)));
+    type: TxType.expense,
+    amount: 18000,
+    walletId: gopay,
+    categoryId: transport,
+    note: 'Ojek',
+    date: DateTime(2026, 12, 7, 18)));
 
 void main() {
   testWidgets('edit: form terisi data lama, simpan memperbarui transaksi', (tester) async {
@@ -45,7 +50,7 @@ void main() {
     expect(find.text('Edit transaksi'), findsOneWidget);
     expect(find.text('Rp 18.000'), findsOneWidget);
     expect(find.text('Kemarin'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Ojek'), findsOneWidget);
+    expect(find.byTooltip('Catatan: Ojek'), findsOneWidget);
     expect(tester.widget<CategoryTile>(find.widgetWithText(CategoryTile, 'Transport')).selected, isTrue);
     expect(tester.widget<BrutalChip>(find.widgetWithText(BrutalChip, 'GoPay')).selected, isTrue);
 
@@ -155,8 +160,7 @@ void main() {
       await typeAmount(tester, ['9', '9', '000', '000', '000']);
       expect(find.text('Rp 99.000.000.000'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      // Tombol Simpan tetap terjangkau (scroll) di layar kecil.
-      await tester.ensureVisible(find.text('Simpan'));
+      // Tombol Simpan terlihat tanpa scroll.
       expect(tester.getRect(find.widgetWithText(BrutalButton, 'Simpan')).bottom, lessThanOrEqualTo(size.height));
 
       await pumpApp(tester, AddScreen(txId: id), db: db, size: size);

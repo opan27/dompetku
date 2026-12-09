@@ -103,4 +103,42 @@ void main() {
       handle.dispose();
     });
   });
+
+  group('clip di dalam garis', () {
+    BorderRadius clipOf(WidgetTester tester, Finder of) =>
+        tester.widget<ClipRRect>(find.descendant(of: of, matching: find.byType(ClipRRect)).first).borderRadius
+            as BorderRadius;
+
+    testWidgets('BrutalTabs: sel di-clip radius dalam, tepi luar tidak dipotong', (tester) async {
+      await tester.pumpWidget(wrap(BrutalTabs<int>(
+        items: const [BrutalTabItem(value: 0, label: 'Keluar'), BrutalTabItem(value: 1, label: 'Masuk')],
+        value: 0,
+        onChanged: (_) {},
+      )));
+      final tabs = find.byType(BrutalTabs<int>);
+      expect(clipOf(tester, tabs), BorderRadius.circular(AppRadius.button - AppStroke.medium));
+      final outer = tester.widget<Container>(find.descendant(of: tabs, matching: find.byType(Container)).first);
+      expect(outer.clipBehavior, Clip.none, reason: 'garis tepi tidak ikut terpotong');
+      // Sel aktif berada di dalam garis (tidak keluar sudut).
+      final box = tester.getRect(tabs);
+      final cell =
+          tester.getRect(find.ancestor(of: find.text('Keluar'), matching: find.byType(AnimatedContainer)).first);
+      expect(cell.left, box.left + AppStroke.medium);
+      expect(cell.top, box.top + AppStroke.medium);
+    });
+
+    testWidgets('BrutalBox clip & BrutalProgress pakai radius dalam', (tester) async {
+      await tester.pumpWidget(wrap(const Column(children: [
+        BrutalBox(clip: true, radius: 20, border: 3, child: SizedBox(width: 40, height: 40)),
+        BrutalProgress(value: 0.5),
+      ])));
+      expect(clipOf(tester, find.byType(BrutalBox)), BorderRadius.circular(17));
+      final p = tester.widget<BrutalProgress>(find.byType(BrutalProgress));
+      expect(clipOf(tester, find.byType(BrutalProgress)), BorderRadius.circular(p.height / 2 - AppStroke.medium));
+    });
+
+    test('innerRadius tidak negatif', () {
+      expect(innerRadius(BorderRadius.circular(2), 3), BorderRadius.zero);
+    });
+  });
 }

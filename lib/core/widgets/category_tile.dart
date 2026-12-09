@@ -16,6 +16,8 @@ class CategoryTile extends StatelessWidget {
     required this.onTap,
     this.selected = false,
     this.semanticLabel,
+    this.width = AppSize.categoryTileWidth,
+    this.height = AppSize.categoryTileHeight,
   });
 
   /// Nama kategori, mis. "Makan".
@@ -34,6 +36,11 @@ class CategoryTile extends StatelessWidget {
   /// Default: "Kategori [label]".
   final String? semanticLabel;
 
+  /// Ukuran tile; default 76×72. Catat memakai tile ringkas yang lebarnya
+  /// dihitung dari lebar layar.
+  final double width;
+  final double height;
+
   @override
   Widget build(BuildContext context) {
     return BrutalPressable(
@@ -41,8 +48,8 @@ class CategoryTile extends StatelessWidget {
       selected: selected,
       semanticLabel: semanticLabel ?? 'Kategori $label',
       color: selected ? AppColors.yellow : color,
-      width: AppSize.categoryTileWidth,
-      height: AppSize.categoryTileHeight,
+      width: width,
+      height: height,
       radius: AppRadius.categoryTile,
       border: AppStroke.medium,
       shadow: selected ? AppShadow.lPlus : AppShadow.s,

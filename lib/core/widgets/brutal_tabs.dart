@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../tokens.dart';
+import 'brutal_box.dart' show innerRadius;
 
 /// Satu opsi di [BrutalTabs].
 class BrutalTabItem<T> {
@@ -29,21 +30,25 @@ class BrutalTabs<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(AppRadius.button);
     return Container(
       // Tinggi sel 44 (area sentuh) + garis atas-bawah, sesuai desain.
       height: AppSize.tabs + 2 * AppStroke.medium,
-      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.button),
+        borderRadius: radius,
         border: Border.all(color: AppColors.ink, width: AppStroke.medium),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < items.length; i++)
-            Expanded(child: _cell(items[i], last: i == items.length - 1)),
-        ],
+      // Sel di-clip di dalam garis (bukan di tepi luar): sel aktif tidak keluar
+      // sudut dan garis tepi tetap utuh.
+      child: ClipRRect(
+        borderRadius: innerRadius(radius, AppStroke.medium),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < items.length; i++) Expanded(child: _cell(items[i], last: i == items.length - 1)),
+          ],
+        ),
       ),
     );
   }

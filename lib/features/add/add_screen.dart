@@ -7,6 +7,7 @@ import '../../data/database.dart';
 import '../../data/providers.dart';
 import 'add_controller.dart';
 import 'widgets/add_actions.dart';
+import 'widgets/add_compact_header.dart';
 import 'widgets/amount_card.dart';
 import 'widgets/category_row.dart';
 import 'widgets/date_note_row.dart';
@@ -62,89 +63,130 @@ class _AddForm extends ConsumerWidget {
 
     Widget pad(Widget child) =>
         Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.screenH), child: child);
-    const gap = SizedBox(height: AppSpace.section);
+    const gap = SizedBox(height: AppSpace.md);
+    const rowGap = SizedBox(height: AppSpace.xs);
 
-    return CustomScrollView(
-      slivers: [
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: Padding(
-            padding: const EdgeInsets.only(top: AppSpace.big, bottom: AppSpace.huge),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                pad(BrutalScreenHeader(
-                  title: title,
-                  onBack: () => closeAddScreen(context),
-                  trailing: s.isEdit
-                      ? BrutalIconButton(
-                          icon: const Icon(Icons.delete_outline),
-                          label: 'Hapus transaksi',
-                          color: AppColors.peach,
-                          onPressed: s.saving ? null : () => deleteAdd(context, ref, args),
-                        )
-                      : null,
-                )),
+    // Satu layar tanpa scroll: bagian atas berukuran tetap, keypad mengisi
+    // sisa tinggi, Simpan selalu di bawah (di dalam SafeArea dari Scaffold).
+    // Teks sistem yang besar dibatasi supaya tetap muat.
+    final delete = s.isEdit
+        ? BrutalIconButton(
+            icon: const Icon(Icons.delete_outline),
+            label: 'Hapus transaksi',
+            color: AppColors.peach,
+            onPressed: s.saving ? null : () => deleteAdd(context, ref, args),
+          )
+        : null;
+    final tabs = BrutalTabs<TxType>(items: _types, value: s.type, onChanged: c.setType);
+
+    // Satu layar tanpa scroll: bagian atas berukuran tetap, keypad mengisi
+    // sisa tinggi, Simpan selalu di bawah (di dalam SafeArea dari Scaffold).
+    // Teks sistem yang besar dibatasi supaya tetap muat.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: AppSize.addTextScaleMax,
+      child: LayoutBuilder(builder: (context, box) {
+        // Layar pendek (mis. 360×640 dengan status bar & tombol navigasi):
+        // tab naik ke baris header supaya keypad tetap muat.
+        final compact = box.maxHeight < AppSize.addCompactHeight;
+        return Padding(
+          padding: EdgeInsets.symmetric(vertical: compact ? AppSpace.xs : AppSpace.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (compact)
+                pad(AddCompactHeader(title: title, onBack: () => closeAddScreen(context), tabs: tabs, trailing: delete))
+              else ...[
+                pad(BrutalScreenHeader(title: title, onBack: () => closeAddScreen(context), trailing: delete)),
                 gap,
-                pad(BrutalTabs<TxType>(items: _types, value: s.type, onChanged: c.setType)),
-                gap,
-                pad(AmountCard(
-                  amount: s.amount,
-                  type: s.type,
-                  onScan: () => showAddSnack(ScaffoldMessenger.of(context), 'Scan struk segera hadir, sabar ya!'),
-                )),
-                gap,
-                if (s.isTransfer) ...[
-                  WalletPillRow(
-                    key: const Key('add-from-wallets'),
-                    label: 'Dari',
-                    wallets: wallets,
-                    selectedId: s.walletId,
-                    onPick: c.pickWallet,
-                  ),
-                  const SizedBox(height: AppSpace.md),
-                  WalletPillRow(
-                    key: const Key('add-to-wallets'),
-                    label: 'Ke',
-                    // Dompet asal tidak ditawarkan sebagai tujuan.
-                    wallets: [for (final w in wallets) if (w.id != s.walletId) w],
-                    selectedId: s.toWalletId,
-                    onPick: c.pickToWallet,
-                    emptyText: 'Belum ada dompet lain buat tujuan.',
-                  ),
-                ] else ...[
-                  CategoryRow(type: s.type, selectedId: s.categoryId, onPick: c.pickCategory),
-                  const SizedBox(height: AppSpace.md),
-                  WalletPillRow(
-                    key: const Key('add-wallets'),
-                    wallets: wallets,
-                    selectedId: s.walletId,
-                    onPick: c.pickWallet,
-                  ),
-                ],
-                const SizedBox(height: AppSpace.md),
-                pad(DateNoteRow(
-                  dateLabel: addDateLabel(s.date, today),
-                  onPickDate: () => pickAddDate(context, ref, args, s.date),
-                  timeLabel: addTimeLabel(s.date),
-                  onPickTime: () => pickAddTime(context, ref, args, s.date),
-                  initialNote: s.note,
-                  onNoteChanged: c.setNote,
-                )),
-                const Spacer(),
-                gap,
-                pad(Keypad(onDigits: c.addDigits, onBackspace: c.backspace)),
-                gap,
-                pad(BrutalButton(
-                  label: s.saving ? 'Menyimpan…' : 'Simpan',
-                  onPressed: s.canSave ? () => saveAdd(context, ref, args) : null,
-                )),
+                pad(tabs),
               ],
-            ),
+              gap,
+              pad(AmountCard(
+                amount: s.amount,
+                type: s.type,
+                onScan: () => showAddSnack(ScaffoldMessenger.of(context), 'Scan struk segera hadir, sabar ya!'),
+              )),
+              gap,
+              if (s.isTransfer) ...[
+                WalletPillRow(
+                  key: const Key('add-from-wallets'),
+                  label: 'Dari',
+                  wallets: wallets,
+                  selectedId: s.walletId,
+                  onPick: c.pickWallet,
+                ),
+                rowGap,
+                WalletPillRow(
+                  key: const Key('add-to-wallets'),
+                  label: 'Ke',
+                  // Dompet asal tidak ditawarkan sebagai tujuan.
+                  wallets: [
+                    for (final w in wallets)
+                      if (w.id != s.walletId) w
+                  ],
+                  selectedId: s.toWalletId,
+                  onPick: c.pickToWallet,
+                  emptyText: 'Belum ada dompet lain buat tujuan.',
+                ),
+              ] else ...[
+                CategoryRow(type: s.type, selectedId: s.categoryId, onPick: c.pickCategory),
+                rowGap,
+                WalletPillRow(
+                  key: const Key('add-wallets'),
+                  wallets: wallets,
+                  selectedId: s.walletId,
+                  onPick: c.pickWallet,
+                ),
+              ],
+              rowGap,
+              pad(DateNoteRow(
+                dateLabel: addDateLabel(s.date, today),
+                onPickDate: () => pickAddDate(context, ref, args, s.date),
+                timeLabel: addTimeLabel(s.date),
+                onPickTime: () => pickAddTime(context, ref, args, s.date),
+                note: s.note,
+                onEditNote: () => editAddNote(context, ref, args, s.note),
+              )),
+              gap,
+              Expanded(child: pad(AddKeypad(onDigits: c.addDigits, onBackspace: c.backspace))),
+              gap,
+              pad(BrutalButton(
+                label: s.saving ? 'Menyimpan…' : 'Simpan',
+                size: BrutalButtonSize.medium,
+                onPressed: s.canSave ? () => saveAdd(context, ref, args) : null,
+              )),
+            ],
           ),
-        ),
-      ],
+        );
+      }),
     );
+  }
+}
+
+/// Keypad nominal yang mengisi sisa tinggi: tinggi tombol fleksibel
+/// [AppSize.keyAmountMin]–[AppSize.keyAmountMax], menempel ke bawah.
+class AddKeypad extends StatelessWidget {
+  const AddKeypad({super.key, required this.onDigits, required this.onBackspace});
+
+  final ValueChanged<String> onDigits;
+  final VoidCallback onBackspace;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, box) {
+      // 4 baris + 3 jarak + ruang bayangan baris terakhir.
+      final avail = box.maxHeight - AppShadow.m;
+      final h = ((avail - 3 * AppSpace.md) / 4).clamp(AppSize.keyAmountMin, AppSize.keyAmountMax);
+      // Tombol < 44 tetap punya area sentuh 44: jaraknya yang dikurangi.
+      final gap = ((avail - 4 * keypadRowHeight(h)) / 3).clamp(0.0, AppSpace.md);
+      return Align(
+        alignment: Alignment.bottomCenter,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: AppShadow.m),
+          child: Keypad(onDigits: onDigits, onBackspace: onBackspace, keyHeight: h, gap: gap),
+        ),
+      );
+    });
   }
 }
 

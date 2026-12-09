@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../tokens.dart';
@@ -39,19 +41,44 @@ class BrutalBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final align = alignment;
+    final outer = borderRadius ?? BorderRadius.circular(radius);
+    final decoration = BoxDecoration(
+      color: color,
+      borderRadius: outer,
+      border: Border.all(color: AppColors.ink, width: border),
+      boxShadow: AppShadow.hard(shadow),
+    );
+    if (!clip) {
+      return Container(
+        width: width,
+        height: height,
+        alignment: alignment,
+        padding: padding,
+        decoration: decoration,
+        child: child,
+      );
+    }
+    // Clip di DALAM garis: isi tidak menimpa lengkung garis di sudut.
+    final inner =
+        Padding(padding: padding, child: align == null ? child : Align(alignment: align, child: child));
     return Container(
       width: width,
       height: height,
-      alignment: alignment,
-      padding: padding,
-      clipBehavior: clip ? Clip.antiAlias : Clip.none,
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: borderRadius ?? BorderRadius.circular(radius),
-        border: Border.all(color: AppColors.ink, width: border),
-        boxShadow: AppShadow.hard(shadow),
-      ),
-      child: child,
+      decoration: decoration,
+      child: ClipRRect(borderRadius: innerRadius(outer, border), child: inner),
     );
   }
+}
+
+/// Radius sisi dalam garis setebal [border] dari kotak ber-radius [outer].
+/// Dipakai untuk ClipRRect isi supaya sel/isian tidak keluar dari sudut.
+BorderRadius innerRadius(BorderRadius outer, double border) {
+  Radius shrink(Radius r) => Radius.elliptical(math.max(0, r.x - border), math.max(0, r.y - border));
+  return BorderRadius.only(
+    topLeft: shrink(outer.topLeft),
+    topRight: shrink(outer.topRight),
+    bottomLeft: shrink(outer.bottomLeft),
+    bottomRight: shrink(outer.bottomRight),
+  );
 }

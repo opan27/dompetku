@@ -7,6 +7,7 @@ import '../../../core/theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/providers.dart';
 import '../add_controller.dart';
+import 'note_sheet.dart';
 
 /// Snackbar singkat bergaya app (mengganti snackbar sebelumnya).
 void showAddSnack(ScaffoldMessengerState messenger, String text,
@@ -70,6 +71,12 @@ Future<void> pickAddTime(BuildContext context, WidgetRef ref, AddArgs args, Date
     ),
   );
   if (picked != null) ref.read(addControllerProvider(args).notifier).setTime(picked.hour, picked.minute);
+}
+
+/// Buka bottom sheet catatan; hasilnya ke controller (batal = tidak berubah).
+Future<void> editAddNote(BuildContext context, WidgetRef ref, AddArgs args, String current) async {
+  final note = await showNoteSheet(context, current);
+  if (note != null) ref.read(addControllerProvider(args).notifier).setNote(note);
 }
 
 /// Simpan → kembali + snackbar singkat; gagal → tampilkan pesan repository.

@@ -29,6 +29,10 @@ int applyAmountDigits(int amount, String digits, {int maxDigits = kMaxAmountDigi
 /// Hapus digit terakhir dari nominal.
 int removeAmountDigit(int amount) => amount ~/ 10;
 
+/// Tinggi tata letak satu baris keypad untuk tombol setinggi [keyHeight]
+/// (minimal area sentuh 44).
+double keypadRowHeight(double keyHeight) => keyHeight < AppSize.minTouch ? AppSize.minTouch : keyHeight;
+
 /// Keypad grid 3 kolom bergaya kartun. Tombol putih (⌫ peach), bayangan M,
 /// efek kepencet. Logika nominal ada di [applyAmountDigits]/[removeAmountDigit].
 class Keypad extends StatelessWidget {
@@ -39,6 +43,7 @@ class Keypad extends StatelessWidget {
     this.mode = KeypadMode.amount,
     this.onBiometric,
     this.keyHeight,
+    this.gap,
     this.enabled = true,
   });
 
@@ -53,6 +58,9 @@ class Keypad extends StatelessWidget {
   /// Default 48 (amount) / 58 (pin).
   final double? keyHeight;
 
+  /// Jarak antar tombol. Default 8 (amount) / 10 (pin).
+  final double? gap;
+
   /// `false` = angka & ⌫ nonaktif (mis. PIN dikunci). Tombol sidik jari
   /// tetap mengikuti [onBiometric].
   final bool enabled;
@@ -62,7 +70,10 @@ class Keypad extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final h = keyHeight ?? (_pin ? AppSize.keyPin : AppSize.keyAmount);
-    final gap = _pin ? AppSpace.lg : AppSpace.md;
+    final gap = this.gap ?? (_pin ? AppSpace.lg : AppSpace.md);
+    // Tinggi baris dikunci (≥ area sentuh 44) supaya tinggi tombol yang
+    // berubah (mis. keypad Catat menyesuaikan layar) tidak membuat overflow.
+    final rowH = keypadRowHeight(h);
     const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
     final keys = <Widget>[
       for (final d in digits) _digit(d, h),
@@ -84,7 +95,7 @@ class Keypad extends StatelessWidget {
           Row(children: [
             for (var c = 0; c < 3; c++) ...[
               if (c > 0) SizedBox(width: gap),
-              Expanded(child: keys[r * 3 + c]),
+              Expanded(child: SizedBox(height: rowH, child: keys[r * 3 + c])),
             ],
           ]),
         ],

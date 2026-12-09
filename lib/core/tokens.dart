@@ -196,7 +196,19 @@ abstract final class AppSize {
   // Catat transaksi (docs/design/03-catat.html).
   static const scanButton = 52.0; // tombol scan struk di kartu nominal
   static const fieldCompact = 44.0; // kolom catatan & tombol tanggal
-  static const dateNoteInlineScreen = 380.0; // lebar layar minimal tanggal+jam+catatan satu baris (Catat)
+  static const amountCard = 72.0; // tinggi kartu nominal (ringkas, muat satu layar)
+  static const keyAmountMin = 40.0; // tinggi tombol keypad Catat minimal (mengisi sisa tinggi)
+  static const keyAmountMax = 56.0; // ... dan maksimal
+  static const categoryTileCompactHeight = 56.0; // tile kategori ringkas di Catat
+  static const categoryTileMinWidth = 56.0; // lebar tile dihitung dari lebar layar, dibatasi ini
+  static const categoryTileMaxWidth = 84.0;
+  static const categoryVisibleTiles = 4.0; // tile penuh yang terlihat ...
+  static const categoryPeekFraction = 1 / 3; // ... + sebagian tile berikutnya mengintip
+  static const scrollFade = 24.0; // lebar gradasi pudar tanda list masih berlanjut
+  // Tinggi minimal layout Catat normal (header & tab terpisah, keypad 4×44);
+  // di bawah ini tab naik ke baris header.
+  static const addCompactHeight = 634.0;
+  static const addTextScaleMax = 1.15; // batas skala teks di Catat supaya muat satu layar
   static const walletPillRow = 48.0; // baris pill dompet (area sentuh 44 + bayangan)
   static const pillRowLabel = 40.0; // label "Dari"/"Ke" di depan pill dompet
   static const categoryRowPadTop = 2.0; // ruang tile terpilih yang naik (−2)

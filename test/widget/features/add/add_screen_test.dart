@@ -18,7 +18,11 @@ void main() {
     await typeAmount(tester, ['2', '5', '000']);
     expect(find.text('Rp 25.000'), findsOneWidget);
     await tester.tap(find.text('Makan'));
+    await tester.tap(find.byKey(const Key('add-note')));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Nasi padang');
+    await tester.tap(find.text('Simpan catatan'));
+    await tester.pumpAndSettle();
     await tapSave(tester);
 
     final list = await allTx(c);

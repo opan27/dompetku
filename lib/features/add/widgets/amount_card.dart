@@ -4,7 +4,7 @@ import '../../../core/theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/database.dart';
 
-/// Kartu nominal putih (bayangan 5,5): label "Nominal" + angka besar
+/// Kartu nominal putih ringkas (tinggi 72, bayangan 5,5): label "Nominal" + angka 34
 /// (hijau untuk pemasukan) + tombol scan struk sky 52×52.
 class AmountCard extends StatelessWidget {
   const AmountCard({super.key, required this.amount, required this.type, required this.onScan});
@@ -20,7 +20,8 @@ class AmountCard extends StatelessWidget {
     return BrutalBox(
       radius: AppRadius.card,
       shadow: AppShadow.lPlus,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.big, vertical: AppSpace.card),
+      height: AppSize.amountCard,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.big),
       child: Row(
         children: [
           Expanded(
@@ -29,19 +30,20 @@ class AmountCard extends StatelessWidget {
               liveRegion: true,
               label: 'Nominal $text',
               excludeSemantics: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Nominal', style: AppText.label.copyWith(color: AppColors.muted)),
-                  const SizedBox(height: AppSpace.xxs),
-                  // 11 digit tetap muat di layar sempit: dikecilkan, bukan dipotong.
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(text, key: const Key('add-amount'), style: AppText.amountXL.copyWith(color: color), maxLines: 1),
-                  ),
-                ],
+              // 11 digit / teks sistem besar tetap muat di kartu ringkas:
+              // dikecilkan, bukan dipotong.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Nominal', style: AppText.label.copyWith(color: AppColors.muted)),
+                    Text(text,
+                        key: const Key('add-amount'), style: AppText.amountL.copyWith(color: color), maxLines: 1),
+                  ],
+                ),
               ),
             ),
           ),
