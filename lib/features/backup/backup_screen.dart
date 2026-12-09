@@ -35,7 +35,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   Future<void> _create() async {
     String? password;
-    if (_usePassword) {
+    if (_usePassword && ref.read(backupServiceProvider).canEncrypt) {
       final error = validateBackupPassword(_password.text, _confirm.text);
       setState(() => _passwordError = error);
       if (error != null) return;
@@ -80,27 +80,24 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             const SizedBox(height: AppSpace.section),
             BackupIntro(lastBackup: lastBackup),
             const SizedBox(height: AppSpace.huge),
-            BackupPasswordSection(
-              enabled: _usePassword,
-              available: canEncrypt,
-              onToggle: (v) => setState(() {
-                _usePassword = v;
-                _passwordError = null;
-              }),
-              password: _password,
-              confirm: _confirm,
-              errorText: _passwordError,
-            ),
-            const SizedBox(height: AppSpace.section),
+            if (canEncrypt) ...[
+              BackupPasswordSection(
+                enabled: _usePassword,
+                onToggle: (v) => setState(() {
+                  _usePassword = v;
+                  _passwordError = null;
+                }),
+                password: _password,
+                confirm: _confirm,
+                errorText: _passwordError,
+              ),
+              const SizedBox(height: AppSpace.section),
+            ],
             BrutalButton(
               label: busy == BackupBusy.creating ? 'Lagi bikin backup…' : 'Buat backup',
               icon: const BrutalIcon(BrutalIcons.backup, color: AppColors.onGreen),
               onPressed: busy == null && canShare ? _create : null,
             ),
-            if (!canShare) ...[
-              const SizedBox(height: AppSpace.md),
-              const Text('Bagikan file backup belum aktif di versi ini.', style: AppText.caption),
-            ],
             const SizedBox(height: AppSpace.huge),
             Semantics(header: true, child: const Text('PULIHKAN', style: AppText.groupTitle)),
             const SizedBox(height: AppSpace.md),
@@ -119,10 +116,6 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
               size: BrutalButtonSize.medium,
               onPressed: busy == null && canPick ? _restore : null,
             ),
-            if (!canPick) ...[
-              const SizedBox(height: AppSpace.md),
-              const Text('Pilih file belum aktif di versi ini.', style: AppText.caption),
-            ],
             if (state.status != null) ...[
               const SizedBox(height: AppSpace.huge),
               BackupStatusCard(status: state.status!),

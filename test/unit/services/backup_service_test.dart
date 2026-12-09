@@ -286,6 +286,43 @@ void main() {
     });
   });
 
+  group('dengan password (AES-256-GCM nyata)', () {
+    setUp(() => service = build(cipher: const AesGcmBackupCipher()));
+
+    test('round-trip terenkripsi', () async {
+      expect(service.canEncrypt, isTrue);
+      final f = await service.createBackup(password: 'rahasia1');
+      expect(f.encrypted, isTrue);
+      final path = await keep(f);
+      final parsed = BackupFormat.parse(await File(path).readAsBytes());
+      expect(parsed.header.cipherAlgorithm, 'aes-256-gcm');
+      expect(parsed.header.nonce, hasLength(12));
+      expect(parsed.payload.length, parsed.header.payloadSize + 16);
+      expect(BackupFormat.isSqlite(parsed.payload), isFalse);
+      await setNickname('Baru');
+
+      await service.restore(path, password: 'rahasia1');
+      expect(await nickname(), 'Lama');
+    });
+
+    test('password salah → wrongPassword, data tidak berubah', () async {
+      final path = await keep(await service.createBackup(password: 'rahasia1'));
+      await setNickname('Baru');
+      await expectError(service.restore(path, password: 'rahasia2'), BackupError.wrongPassword);
+      expect(await nickname(), 'Baru');
+    });
+
+    test('ciphertext dirusak (checksum dihitung ulang) → ditolak', () async {
+      final path = await keep(await service.createBackup(password: 'rahasia1'));
+      final parsed = BackupFormat.parse(await File(path).readAsBytes());
+      final payload = Uint8List.fromList(parsed.payload);
+      payload[payload.length ~/ 2] ^= 0x01;
+      final forged = await writeBytes('rusak.dompetku', BackupFormat.assemble(parsed.prefix, payload));
+      await expectError(service.restore(forged, password: 'rahasia1'), BackupError.wrongPassword);
+      expect(await nickname(), 'Lama');
+    });
+  });
+
   test('semua BackupError punya pesan', () {
     for (final e in BackupError.values) {
       expect(BackupException(e).message, isNotEmpty);

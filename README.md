@@ -78,10 +78,38 @@ dimigrasi otomatis oleh plugin.
 | `Runner/Info.plist` | `NSFaceIDUsageDescription` = "Dompetku pakai Face ID buat buka aplikasi tanpa ngetik PIN." | Wajib untuk Face ID (tanpa ini app crash saat minta Face ID) | T-11 |
 
 ### Backup & pulihkan (T-15)
-Tidak ada perubahan manifest / Info.plist dan **tidak ada dependency baru** di T-15.
-File backup (`.dompetku`) dibuat di folder cache app; DB aktif ada di
+Dependency: `share_plus`, `file_picker`, `cryptography` (disetujui user). File backup
+(`.dompetku`) dibuat di folder cache app; DB aktif ada di
 `<ApplicationDocuments>/dompetku.sqlite` (lokasi bawaan `drift_flutter`).
-Share sheet, pemilih file, dan enkripsi password masih stub
-(`lib/services/backup_gateways.dart`, `lib/services/backup_cipher.dart`) sampai
-plugin disetujui user; tombol terkait tampil nonaktif. Saat plugin ditambahkan,
-catat perubahannya di tabel Android/iOS di atas.
+Implementasi: `lib/services/backup_gateways.dart` (`SharePlusGateway`,
+`FilePickerGatewayImpl`) dan `lib/services/backup_cipher.dart`
+(`AesGcmBackupCipher`: AES-256-GCM Dart murni dari `cryptography`, kunci PBKDF2-SHA256
+300.000 iterasi; **tanpa** `cryptography_flutter`).
+
+**Tidak ada perubahan manual** di `AndroidManifest.xml` / `Info.plist` app. Yang
+ikut otomatis lewat manifest merge plugin (Android):
+
+| Plugin | Masuk manifest hasil merge | Catatan |
+|---|---|---|
+| `share_plus` | `<provider ShareFileProvider>` (authority `${applicationId}.flutter.share_provider`, `exported=false`) + `<receiver SharePlusPendingIntent>` (`exported=false`) | Untuk memberi akses baca file ke aplikasi tujuan & tahu apakah share sheet ditutup. Tanpa izin baru. |
+| `file_picker` | `<queries>` intent `GET_CONTENT` `*/*` | Visibilitas paket (Android 11+). Tanpa izin baru; pakai Storage Access Framework, tidak butuh `READ_EXTERNAL_STORAGE`. |
+
+Tidak ada plugin yang menambah `android.permission.INTERNET` ke manifest rilis.
+Cara cek: `flutter build apk --release` lalu lihat
+`build/app/intermediates/merged_manifests/release/**/AndroidManifest.xml`
+(atau `merged_manifest/release/...` tergantung versi AGP) → tidak boleh ada `INTERNET`.
+
+iOS: share sheet (`UIActivityViewController`) dan pemilih dokumen
+(`UIDocumentPickerViewController`) tidak butuh purpose string. Catatan: pod
+`file_picker` secara bawaan ikut menautkan picker galeri/musik
+(`DKImagePickerController`, API Photos/MediaPlayer) walau app hanya memakai
+`FileType.any`. Kalau App Store Connect memperingatkan purpose string yang hilang
+(`NSPhotoLibraryUsageDescription` / `NSAppleMusicUsageDescription`), matikan picker
+itu di `ios/Podfile` (dibuat Flutter saat build iOS pertama di macOS), di atas
+`target 'Runner'`:
+```ruby
+Pod::PICKER_MEDIA = false
+Pod::PICKER_AUDIO = false
+```
+(lalu `pod install`). Untuk Swift Package Manager opsi ini belum ada; tambahkan
+purpose string di `Info.plist` bila diminta reviewer. Catat di tabel iOS di atas.

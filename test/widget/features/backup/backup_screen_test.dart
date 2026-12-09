@@ -4,6 +4,7 @@ import 'package:dompetku/data/providers.dart';
 import 'package:dompetku/features/backup/backup_controller.dart';
 import 'package:dompetku/features/backup/backup_screen.dart';
 import 'package:dompetku/features/backup/widgets/backup_sections.dart';
+import 'package:dompetku/services/backup_cipher.dart';
 import 'package:dompetku/services/backup_gateways.dart';
 import 'package:dompetku/services/backup_service.dart';
 import 'package:flutter/material.dart';
@@ -123,11 +124,14 @@ void main() {
     expect(service.createCalls, ['rahasia1']);
   });
 
-  testWidgets('enkripsi belum tersedia → sakelar nonaktif', (tester) async {
+  testWidgets('enkripsi tidak tersedia → sakelar password disembunyikan', (tester) async {
     service.canEncrypt = false;
     await pump(tester);
-    expect(find.text('Belum tersedia di versi ini'), findsOneWidget);
-    expect(tester.widget<BrutalToggle>(find.byType(BrutalToggle)).onChanged, isNull);
+    expect(find.byType(BrutalToggle), findsNothing);
+    expect(find.text('Kunci pakai password'), findsNothing);
+    await tester.tap(find.text('Buat backup'));
+    await tester.pumpAndSettle();
+    expect(service.createCalls, [null]);
   });
 
   testWidgets('pulihkan: konfirmasi dulu, Batal tidak mengubah apa pun', (tester) async {
@@ -188,14 +192,30 @@ void main() {
     expect(find.byType(BackupStatusCard), findsNothing);
   });
 
-  testWidgets('plugin belum tersedia → tombol nonaktif + keterangan', (tester) async {
+  testWidgets('gateway tidak tersedia → tombol nonaktif', (tester) async {
     share.isAvailable = false;
     picker.isAvailable = false;
     await pump(tester);
     expect(button(tester, 'Buat backup').onPressed, isNull);
     expect(button(tester, 'Pulihkan dari file').onPressed, isNull);
-    expect(find.text('Bagikan file backup belum aktif di versi ini.'), findsOneWidget);
-    expect(find.text('Pilih file belum aktif di versi ini.'), findsOneWidget);
+  });
+
+  testWidgets('provider bawaan: plugin nyata → tombol & sakelar aktif, tanpa teks "belum aktif"', (tester) async {
+    await pumpApp(tester, const BackupScreen(), size: const Size(390, 1400));
+    expect(button(tester, 'Buat backup').onPressed, isNotNull);
+    expect(button(tester, 'Pulihkan dari file').onPressed, isNotNull);
+    expect(tester.widget<BrutalToggle>(find.byType(BrutalToggle)).onChanged, isNotNull);
+    expect(find.textContaining('belum aktif'), findsNothing);
+    expect(find.textContaining('Belum tersedia'), findsNothing);
+  });
+
+  test('provider bawaan memakai implementasi nyata', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    expect(container.read(shareGatewayProvider), isA<SharePlusGateway>());
+    expect(container.read(filePickerGatewayProvider), isA<FilePickerGatewayImpl>());
+    expect(container.read(backupCipherProvider), isA<AesGcmBackupCipher>());
+    expect(container.read(backupServiceProvider).canEncrypt, isTrue);
   });
 
   testWidgets('target sentuh ≥ 44 px', (tester) async {

@@ -46,12 +46,12 @@ class BackupIntro extends StatelessWidget {
   }
 }
 
-/// Sakelar "Kunci pakai password" + 2 kolom password.
+/// Sakelar "Kunci pakai password" + 2 kolom password (hanya tampil kalau
+/// enkripsi tersedia).
 class BackupPasswordSection extends StatelessWidget {
   const BackupPasswordSection({
     super.key,
     required this.enabled,
-    required this.available,
     required this.onToggle,
     required this.password,
     required this.confirm,
@@ -59,9 +59,6 @@ class BackupPasswordSection extends StatelessWidget {
   });
 
   final bool enabled;
-
-  /// false = enkripsi belum tersedia di versi ini (sakelar nonaktif).
-  final bool available;
   final ValueChanged<bool> onToggle;
   final TextEditingController password;
   final TextEditingController confirm;
@@ -79,16 +76,16 @@ class BackupPasswordSection extends StatelessWidget {
               icon: BrutalIcons.lock,
               iconColor: AppColors.lilac,
               label: 'Kunci pakai password',
-              sub: available ? 'Opsional, biar file nggak bisa dibuka orang lain' : 'Belum tersedia di versi ini',
+              sub: 'Opsional, biar file nggak bisa dibuka orang lain',
               trailing: BrutalToggle(
-                value: enabled && available,
-                onChanged: available ? onToggle : null,
+                value: enabled,
+                onChanged: onToggle,
                 semanticLabel: 'Kunci backup pakai password',
               ),
             ),
           ],
         ),
-        if (enabled && available) ...[
+        if (enabled) ...[
           const SizedBox(height: AppSpace.section),
           BrutalTextField(
             label: 'Password backup',

@@ -1,4 +1,8 @@
+import 'dart:ui' show Offset, PlatformDispatcher, Rect;
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 
 /// Hasil membuka share sheet.
 enum ShareOutcome {
@@ -36,7 +40,62 @@ abstract interface class FilePickerGateway {
   Future<String?> pickFile();
 }
 
-/// Stub sampai plugin share sheet disetujui (lihat laporan T-15).
+/// Share sheet sistem lewat `share_plus` (Android: Intent chooser + FileProvider
+/// milik plugin; iOS: UIActivityViewController). Tanpa jaringan.
+class SharePlusGateway implements ShareGateway {
+  SharePlusGateway([SharePlus? sharePlus]) : _share = sharePlus ?? SharePlus.instance;
+
+  final SharePlus _share;
+
+  @override
+  bool get isAvailable => true;
+
+  @override
+  Future<ShareOutcome> shareFile(String path, {required String mimeType, String? subject, String? text}) async {
+    final result = await _share.share(ShareParams(
+      files: [XFile(path, mimeType: mimeType)],
+      subject: subject,
+      text: text,
+      // iPad wajib punya titik asal popover; tengah layar sudah cukup.
+      sharePositionOrigin: _screenCenter(),
+    ));
+    return switch (result.status) {
+      ShareResultStatus.success => ShareOutcome.shared,
+      ShareResultStatus.dismissed => ShareOutcome.dismissed,
+      ShareResultStatus.unavailable => ShareOutcome.unknown,
+    };
+  }
+
+  static Rect? _screenCenter() {
+    final views = PlatformDispatcher.instance.views;
+    if (views.isEmpty) return null;
+    final view = views.first;
+    final size = view.physicalSize / view.devicePixelRatio;
+    if (size.isEmpty) return null;
+    return Rect.fromCenter(center: size.center(Offset.zero), width: 1, height: 1);
+  }
+}
+
+/// Pemilih file sistem lewat `file_picker` (Android: SAF/GET_CONTENT;
+/// iOS: UIDocumentPicker). File disalin plugin ke cache app.
+class FilePickerGatewayImpl implements FilePickerGateway {
+  const FilePickerGatewayImpl();
+
+  @override
+  bool get isAvailable => true;
+
+  @override
+  Future<String?> pickFile() async {
+    // FileType.any: ekstensi .dompetku tidak dikenal sistem, jadi filter
+    // ekstensi justru menyembunyikan file-nya di sebagian HP. Validasi isi
+    // dilakukan BackupService.inspect.
+    final result = await FilePicker.pickFiles(type: FileType.any, withData: false);
+    if (result == null || result.files.isEmpty) return null;
+    return result.files.single.path;
+  }
+}
+
+/// Gateway kosong (plugin tidak tersedia): tombol tampil nonaktif.
 class UnavailableShareGateway implements ShareGateway {
   const UnavailableShareGateway();
 
@@ -46,10 +105,10 @@ class UnavailableShareGateway implements ShareGateway {
   @override
   Future<ShareOutcome> shareFile(String path,
           {required String mimeType, String? subject, String? text}) =>
-      throw UnsupportedError('Bagikan file butuh plugin share sheet (mis. share_plus) yang belum disetujui.');
+      throw UnsupportedError('Bagikan file tidak tersedia.');
 }
 
-/// Stub sampai plugin pemilih file disetujui (lihat laporan T-15).
+/// Gateway kosong (plugin tidak tersedia): tombol tampil nonaktif.
 class UnavailableFilePickerGateway implements FilePickerGateway {
   const UnavailableFilePickerGateway();
 
@@ -57,12 +116,11 @@ class UnavailableFilePickerGateway implements FilePickerGateway {
   bool get isAvailable => false;
 
   @override
-  Future<String?> pickFile() =>
-      throw UnsupportedError('Pilih file butuh plugin pemilih file (mis. file_picker) yang belum disetujui.');
+  Future<String?> pickFile() => throw UnsupportedError('Pilih file tidak tersedia.');
 }
 
 /// Override di test dengan gateway palsu.
-final shareGatewayProvider = Provider<ShareGateway>((ref) => const UnavailableShareGateway());
+final shareGatewayProvider = Provider<ShareGateway>((ref) => SharePlusGateway());
 
 /// Override di test dengan gateway palsu.
-final filePickerGatewayProvider = Provider<FilePickerGateway>((ref) => const UnavailableFilePickerGateway());
+final filePickerGatewayProvider = Provider<FilePickerGateway>((ref) => const FilePickerGatewayImpl());
