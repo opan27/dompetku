@@ -15,7 +15,8 @@ import 'widgets/saved_summary_card.dart';
 /// Tersimpan (PRD §6.5, docs/design/07-tersimpan.html): muncul setelah
 /// transaksi baru disimpan (`/saved?id=12`). Otomatis kembali ke Beranda
 /// setelah [AppDuration.savedAutoBack] kalau layar tidak disentuh; sentuhan
-/// apa pun membatalkan hitung mundur. Back sistem → Beranda.
+/// apa pun membatalkan hitung mundur; pembaca layar aktif = tanpa hitung
+/// mundur. Back sistem → Beranda.
 class SavedScreen extends ConsumerStatefulWidget {
   const SavedScreen({super.key, required this.txId});
 
@@ -30,12 +31,24 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
   late int _secondsLeft = AppDuration.savedAutoBack.inSeconds;
   bool _left = false;
 
+  bool _started = false;
+
   bool get _counting => _timer != null;
 
   @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Pembaca layar aktif: jangan auto-kembali (pengguna butuh waktu membaca
+    // dan tidak bisa membatalkan dengan sentuhan biasa).
+    if (MediaQuery.accessibleNavigationOf(context)) {
+      _started = true; // jangan mulai belakangan walau pembaca layar dimatikan
+      _timer?.cancel();
+      _timer = null;
+      return;
+    }
+    if (_started) return;
+    _started = true;
+    _timer = Timer.periodic(AppDuration.savedTick, (_) {
       if (!mounted) return;
       setState(() => _secondsLeft--);
       if (_secondsLeft <= 0) {
@@ -96,8 +109,12 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
                       children: [
                         Expanded(child: _SavedBody(txId: widget.txId)),
                         const SizedBox(height: AppSpace.xl),
-                        Visibility.maintain(
+                        // Ruang tetap dijaga, tapi teks yang tak tampil tidak dibacakan.
+                        Visibility(
                           visible: _counting,
+                          maintainSize: true,
+                          maintainAnimation: true,
+                          maintainState: true,
                           child: Text(
                             'Balik ke beranda dalam $_secondsLeft detik',
                             key: const Key('saved-countdown'),

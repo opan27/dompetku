@@ -108,6 +108,16 @@ void main() {
     expect(find.text('Jadi Rp 800.000'), findsOneWidget, reason: 'limit lama terisi');
     await tester.tap(inSheet(find.text('Hapus limit')));
     await tester.pumpAndSettle();
+    expect(find.text('Hapus limit Makan?'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BrutalSheet), findsOneWidget, reason: 'batal = limit tetap');
+    expect(find.byKey(const ValueKey('budget-$makanId')), findsOneWidget);
+
+    await tester.tap(inSheet(find.text('Hapus limit')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ya, hapus'));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('budget-$makanId')), findsNothing);
     expect(find.text('Limit Makan dihapus.'), findsOneWidget);
     final o = await c.read(budgetRepositoryProvider).watchOverview(thisMonth, today: () => testNow).first;
@@ -126,6 +136,27 @@ void main() {
     expect(find.byKey(const ValueKey('budget-$makanId')), findsOneWidget);
     expect(find.text('Rp 0 dari Rp 400.000'), findsOneWidget);
     expect(find.textContaining('Salin dari bulan lalu'), findsNothing);
+  });
+
+  testWidgets('salin dari bulan lalu: ketuk dua kali cepat = sekali salin, satu snackbar', (tester) async {
+    final c = await pumpBudget(tester, seed: (c) async {
+      await limit(c, makanId, 1000000, month: lastMonth);
+    });
+    final copy = find.text('Salin dari bulan lalu (1)');
+    await tester.ensureVisible(copy);
+    await tester.pumpAndSettle();
+    await tester.tap(copy);
+    await tester.pump();
+    final button = find.widgetWithText(BrutalButton, 'Salin dari bulan lalu (1)');
+    if (button.evaluate().isNotEmpty) {
+      expect(tester.widget<BrutalButton>(button).onPressed, isNull, reason: 'nonaktif selama proses');
+      await tester.tap(copy, warnIfMissed: false);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('1 budget bulan lalu disalin.'), findsOneWidget);
+    expect(find.text('Nggak ada budget bulan lalu yang bisa disalin.'), findsNothing);
+    final o = await c.read(budgetRepositoryProvider).watchOverview(thisMonth, today: () => testNow).first;
+    expect(o.items, hasLength(1));
   });
 
   testWidgets('tanpa tombol bersarang & target sentuh ≥ 44', (tester) async {

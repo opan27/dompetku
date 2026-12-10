@@ -6,6 +6,7 @@ import '../../../core/widgets/widgets.dart';
 import '../../../data/budget_providers.dart';
 import '../goals_controller.dart';
 import 'amount_field.dart';
+import 'deposit_history.dart';
 
 /// Buka form tambah ([goal] null) / ubah target; tampilkan snackbar hasilnya.
 Future<void> openGoalForm(BuildContext context, {GoalProgress? goal}) async {
@@ -14,7 +15,8 @@ Future<void> openGoalForm(BuildContext context, {GoalProgress? goal}) async {
 }
 
 /// Bottom sheet target: nama, nominal target, tenggat (opsional), Simpan;
-/// mode ubah juga punya "Hapus target" (dengan konfirmasi).
+/// mode ubah juga punya "Riwayat setoran" (hapus per setoran) dan "Hapus
+/// target" (keduanya dengan konfirmasi).
 class GoalFormSheet extends ConsumerStatefulWidget {
   const GoalFormSheet({super.key, this.goal});
 
@@ -133,7 +135,9 @@ class _GoalFormSheetState extends ConsumerState<GoalFormSheet> {
         const SizedBox(height: AppSpace.huge),
         BrutalButton(label: 'Simpan', onPressed: _busy ? null : _save),
         if (widget.goal != null) ...[
-          const SizedBox(height: AppSpace.xl),
+          const SizedBox(height: AppSpace.huge),
+          DepositHistory(goal: widget.goal!),
+          const SizedBox(height: AppSpace.huge),
           BrutalButton(
             label: 'Hapus target',
             variant: BrutalButtonVariant.danger,

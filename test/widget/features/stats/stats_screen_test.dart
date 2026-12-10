@@ -58,6 +58,48 @@ void main() {
     expect(sem.hasFlag(SemanticsFlag.isSelected), isTrue);
   });
 
+  testWidgets('tap batang hanya memindah sorotan: 6 batang tetap Jul–Des', (tester) async {
+    final c = await _pumpStats(tester, (c) async {
+      await seedSixMonths(c);
+      await addExpense(c, 1000000, DateTime(2026, 4, 10));
+    });
+    await tester.tap(_bar(2026, 9));
+    await tester.pumpAndSettle();
+    expect(c.read(statsMonthProvider), DateTime(2026, 9));
+    expect(c.read(statsWindowEndProvider), DateTime(2026, 12));
+    for (final m in [7, 8, 9, 10, 11, 12]) {
+      expect(_bar(2026, m), findsOneWidget, reason: 'batang $m tetap');
+    }
+    expect(_bar(2026, 4), findsNothing);
+    expect(tester.getSemantics(_bar(2026, 9)).hasFlag(SemanticsFlag.isSelected), isTrue);
+    expect(tester.getSemantics(_bar(2026, 12)).hasFlag(SemanticsFlag.isSelected), isFalse);
+    expect(find.text('Keluar September'), findsOneWidget);
+    expect(_total(tester), 'Rp 2.400.000');
+    // Tap batang paling kiri juga tidak menggeser jendela.
+    await tester.tap(_bar(2026, 7));
+    await tester.pumpAndSettle();
+    expect(_bar(2026, 12), findsOneWidget);
+    expect(_total(tester), 'Rp 2.600.000');
+  });
+
+  testWidgets('pilih bulan di luar jendela lewat chip → jendela bergeser', (tester) async {
+    final c = await _pumpStats(tester, (c) async {
+      await seedSixMonths(c);
+      await addExpense(c, 1000000, DateTime(2026, 4, 10));
+    });
+    final chip = find.descendant(of: find.byKey(const Key('stats-months')), matching: find.text('Apr'));
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    expect(c.read(statsWindowEndProvider), DateTime(2026, 4));
+    for (final m in [11, 12, 1, 2, 3, 4]) {
+      expect(_bar(m >= 11 ? 2025 : 2026, m), findsOneWidget, reason: 'batang $m');
+    }
+    expect(_bar(2026, 12), findsNothing);
+    expect(tester.getSemantics(_bar(2026, 4)).hasFlag(SemanticsFlag.isSelected), isTrue);
+    expect(_total(tester), 'Rp 1.000.000');
+  });
+
   testWidgets('pilih bulan lewat chip', (tester) async {
     await _pumpStats(tester, seedSixMonths);
     final chip = find.descendant(of: find.byKey(const Key('stats-months')), matching: find.text('Jul'));
@@ -144,6 +186,14 @@ void main() {
       expect(statsDelta(data(m, 100, 0), firstMonth: true)?.label, 'bulan pertama');
       expect(statsDelta(data(m, 100, 0), firstMonth: false), isNull);
       expect(statsDelta(data(m, 0, 0), firstMonth: true), isNull);
+    });
+
+    test('statsWindowEnd: geser hanya kalau di luar 6 batang', () {
+      final dec = DateTime(2026, 12);
+      expect(statsWindowEnd(DateTime(2026, 9), null), DateTime(2026, 9));
+      expect(statsWindowEnd(DateTime(2026, 7), dec), dec);
+      expect(statsWindowEnd(DateTime(2026, 6), dec), DateTime(2026, 6));
+      expect(statsWindowEnd(DateTime(2027, 1), dec), DateTime(2027, 1));
     });
 
     test('monthForYear', () {

@@ -82,6 +82,24 @@ void main() {
     expect(find.byType(SavedScreen), findsOneWidget);
   });
 
+  testWidgets('pembaca layar aktif: tanpa hitung mundur & tanpa auto-kembali', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true, disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final handle = tester.ensureSemantics();
+    final (db, id) = await seededDb((r) => r.add(type: TxType.expense, amount: 1000, walletId: cash, date: testNow));
+    final c = await pumpRouterApp(tester, db: db, motion: true);
+    _router(c).push(AppRoutes.saved(id));
+    await tester.pumpAndSettle();
+    expect(find.byType(SavedScreen), findsOneWidget);
+    expect(_countdownVisible(tester), isFalse, reason: 'teks hitung mundur disembunyikan');
+    expect(find.bySemanticsLabel(RegExp('Balik ke beranda dalam')), findsNothing);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(find.byType(SavedScreen), findsOneWidget, reason: 'tidak pindah sendiri');
+    handle.dispose();
+  });
+
   testWidgets('"Catat lagi" membuka Catat baru; kembali dari situ → Beranda', (tester) async {
     final c = await _saveExpenseViaRouter(tester);
     await tester.tap(find.text('Catat lagi'));
@@ -205,6 +223,18 @@ void main() {
     await tester.pump();
     // Bongkar layar supaya animasi loop (konfeti, Dompi) berhenti.
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('konfeti berhenti setelah beberapa kali jatuh (ticker mati)', (tester) async {
+    await tester.pumpWidget(const Directionality(textDirection: TextDirection.ltr, child: ConfettiRain()));
+    final end = confettiEnd(buildConfetti());
+    expect(end, greaterThan(Duration.zero));
+    expect(end, lessThanOrEqualTo(const Duration(seconds: 12)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.binding.hasScheduledFrame, isTrue, reason: 'masih jatuh');
+    await tester.pump(end);
+    await tester.pump();
+    expect(tester.binding.hasScheduledFrame, isFalse, reason: 'tidak repaint terus setelah selesai');
   });
 
   testWidgets('aksesibilitas: tanpa tombol bersarang, target sentuh ≥ 44', (tester) async {

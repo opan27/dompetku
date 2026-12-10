@@ -21,10 +21,9 @@ class DompiTalkRow extends StatelessWidget {
           child: Padding(
             // Balon sedikit naik, ekornya menunjuk ke Dompi (desain: 24).
             padding: const EdgeInsets.only(bottom: AppSpace.huge),
-            child: Semantics(
-              liveRegion: true,
-              child: SpeechBubble(key: const Key('budget-bubble'), text: talk.text, color: talk.color),
-            ),
+            // Tanpa liveRegion: balon ikut berubah tiap data masuk, jangan
+            // diumumkan berulang ke pembaca layar.
+            child: SpeechBubble(key: const Key('budget-bubble'), text: talk.text, color: talk.color),
           ),
         ),
       ],

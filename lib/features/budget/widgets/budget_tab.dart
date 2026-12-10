@@ -38,12 +38,10 @@ class BudgetTabView extends ConsumerWidget {
               DompiTalkRow(talk: budgetTalk(o)),
               if (o.canCopyFromPrevious) ...[
                 const SizedBox(height: AppSpace.xxl),
-                BrutalButton(
-                  label: 'Salin dari bulan lalu (${o.copyableFromPrevious})',
-                  variant: BrutalButtonVariant.yellow,
-                  size: BrutalButtonSize.small,
-                  onPressed: () async {
-                    final message = await ref.read(budgetControllerProvider).copyFromPrevious(o.month);
+                _CopyButton(
+                  overview: o,
+                  // Context tab (bukan tombol): tombol hilang begitu salinan masuk.
+                  onDone: (message) {
                     if (context.mounted) showBrutalSnack(context, message);
                   },
                 ),
@@ -64,6 +62,39 @@ class BudgetTabView extends ConsumerWidget {
           ),
         );
   }
+}
+
+/// "Salin dari bulan lalu (n)": nonaktif selama proses supaya ketuk dua kali
+/// cepat tetap hanya sekali salin & satu snackbar.
+class _CopyButton extends ConsumerStatefulWidget {
+  const _CopyButton({required this.overview, required this.onDone});
+
+  final BudgetOverview overview;
+  final ValueChanged<String> onDone;
+
+  @override
+  ConsumerState<_CopyButton> createState() => _CopyButtonState();
+}
+
+class _CopyButtonState extends ConsumerState<_CopyButton> {
+  bool _busy = false;
+
+  Future<void> _copy() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final done = widget.onDone;
+    final message = await ref.read(budgetControllerProvider).copyFromPrevious(widget.overview.month);
+    done(message);
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => BrutalButton(
+        label: 'Salin dari bulan lalu (${widget.overview.copyableFromPrevious})',
+        variant: BrutalButtonVariant.yellow,
+        size: BrutalButtonSize.small,
+        onPressed: _busy ? null : _copy,
+      );
 }
 
 /// Kartu putih "Desember · sisa 23 hari" berisi [BudgetRow].

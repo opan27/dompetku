@@ -85,6 +85,7 @@ abstract final class AppRadius {
   static const dashedButton = 18.0; // tombol garis putus "Tambah dompet"
   static const sheet = 24.0; // sudut atas bottom sheet
   static const streakBox = 6.0; // kotak streak (Tersimpan)
+  static const confettiSquare = 2.0; // sudut konfeti kotak (Tersimpan)
 
   // Statistik (docs/design/04-statistik.html)
   static const statsBarTop = 10.0; // sudut atas batang grafik
@@ -248,6 +249,8 @@ abstract final class AppSize {
   static const streakDays = 7; // jumlah kotak streak
   static const dompiSavedMin = 56.0; // Dompi disembunyikan kalau ruang tersisa lebih kecil dari ini
   static const savedTextScaleMax = 1.3; // batas skala teks supaya tombol tetap terlihat tanpa scroll
+  static const confettiWidths = [10.0, 12.0, 14.0]; // pilihan lebar potongan konfeti
+  static const confettiHeights = [10.0, 16.0, 20.0]; // pilihan tinggi potongan konfeti
 
   // Budget & Target (docs/design/09-budget-target.html)
   static const goalNameMaxLength = 40; // panjang nama target maksimal
@@ -289,6 +292,7 @@ abstract final class AppDuration {
   static const undo = Duration(seconds: 5); // snackbar "Urungkan" setelah hapus (PRD §5)
   static const debounce = Duration(milliseconds: 300); // jeda ketik sebelum cari (Riwayat)
   static const savedAutoBack = Duration(seconds: 4); // Tersimpan → Beranda kalau tidak disentuh (PRD §6.5)
+  static const savedTick = Duration(seconds: 1); // langkah hitung mundur Tersimpan
   static const confettiMin = Duration(milliseconds: 2600); // satu kali jatuh, tercepat
   static const confettiMax = Duration(milliseconds: 4200); // ... terlambat
   static const confettiDelayMax = Duration(milliseconds: 2500); // jeda acak sebelum mulai jatuh
@@ -310,6 +314,7 @@ abstract final class AppMotion {
   static const confettiFall = 900.0; // px, jarak jatuh minimal
   static const confettiStart = 40.0; // px, mulai di atas layar
   static const confettiSpinDeg = 540.0; // derajat putaran selama jatuh
+  static const confettiCycles = 2; // tiap potongan jatuh sekian kali lalu konfeti berhenti (hemat baterai)
 }
 
 /// Tipografi Lexend.

@@ -144,6 +144,30 @@ void main() {
       await _expectSheetButton(tester, size, 'Tabung');
     });
 
+    testWidgets('$name sheet ubah target + banyak setoran tidak ketutup', (tester) async {
+      await _pump(tester, size, '${AppRoutes.budget}?tab=target', (c) async {
+        await _seedBigGoals(c);
+        final w = await c
+            .read(walletRepositoryProvider)
+            .add(name: 'Bank Jago Syariah Utama', kind: WalletKind.bank, initialBalance: _huge);
+        final id = await addGoal(c, 'Liburan Bali bareng keluarga besar', _huge);
+        for (var i = 0; i < 14; i++) {
+          await c.read(goalRepositoryProvider).addDeposit(id, i.isEven ? 12345678901 : 500000,
+              date: DateTime(2026, 12, 1 + i), fromWalletId: i.isEven ? w : null);
+        }
+      });
+      await tapVisible(tester, buttonLabeled('Ubah target Liburan Bali bareng keluarga besar'));
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('deposit-history')), findsOneWidget);
+      // Tombol hapus setoran terakhir (paling lama) bisa digulir terlihat di atas gesture bar.
+      final last = find.byTooltip('Hapus setoran Rp 12.345.678.901 tanggal 1 Des 2026');
+      await tester.ensureVisible(last);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(last).bottom, lessThanOrEqualTo(size.height - _gesture));
+      expect(tester.takeException(), isNull);
+      await _expectSheetButton(tester, size, 'Hapus target');
+    });
+
     testWidgets('$name sheet ubah target tidak ketutup', (tester) async {
       await _pump(tester, size, '${AppRoutes.budget}?tab=target', _seedBigGoals);
       await tapVisible(tester, buttonLabeled('Ubah target Liburan Bali'));

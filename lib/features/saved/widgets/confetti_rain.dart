@@ -29,7 +29,13 @@ class ConfettiPiece {
   final bool round;
   final Duration duration;
   final Duration delay;
+
+  /// Saat potongan ini selesai jatuh [AppMotion.confettiCycles] kali.
+  Duration get end => delay + duration * AppMotion.confettiCycles;
 }
+
+/// Saat semua potongan selesai jatuh; setelah ini konfeti berhenti.
+Duration confettiEnd(List<ConfettiPiece> pieces) => pieces.fold(Duration.zero, (m, p) => p.end > m ? p.end : m);
 
 const _colors = [
   AppColors.red,
@@ -39,9 +45,6 @@ const _colors = [
   AppColors.surface,
   AppColors.chartBlue,
 ];
-const _widths = [10.0, 12.0, 14.0];
-const _heights = [10.0, 16.0, 20.0];
-const _squareRadius = 2.0;
 
 /// Potongan konfeti acak tapi tetap (seed) supaya tampilan konsisten.
 List<ConfettiPiece> buildConfetti({int count = AppMotion.confettiCount, int seed = 7}) {
@@ -50,8 +53,8 @@ List<ConfettiPiece> buildConfetti({int count = AppMotion.confettiCount, int seed
   return List.generate(count, (_) {
     return ConfettiPiece(
       left: r.nextDouble(),
-      width: _widths[r.nextInt(_widths.length)],
-      height: _heights[r.nextInt(_heights.length)],
+      width: AppSize.confettiWidths[r.nextInt(AppSize.confettiWidths.length)],
+      height: AppSize.confettiHeights[r.nextInt(AppSize.confettiHeights.length)],
       color: _colors[r.nextInt(_colors.length)],
       round: r.nextBool(),
       duration: AppDuration.confettiMin + span * r.nextDouble(),
@@ -60,8 +63,9 @@ List<ConfettiPiece> buildConfetti({int count = AppMotion.confettiCount, int seed
   });
 }
 
-/// Konfeti jatuh berulang (DESIGN.md §2): potongan bergaris 2 px, jatuh
-/// ≥ 900 px sambil berputar 540°. Hanya hiasan: tidak menangkap sentuhan dan
+/// Konfeti jatuh (DESIGN.md §2): potongan bergaris 2 px, jatuh ≥ 900 px
+/// sambil berputar 540°, [AppMotion.confettiCycles] kali per potongan lalu
+/// berhenti (ticker mati, tidak repaint terus). Hanya hiasan: tidak menangkap sentuhan dan
 /// tidak dibaca pembaca layar. Pemanggil yang memutuskan tampil/tidak
 /// (mis. disembunyikan saat "kurangi gerak").
 class ConfettiRain extends StatefulWidget {
@@ -73,13 +77,19 @@ class ConfettiRain extends StatefulWidget {
 
 class _ConfettiRainState extends State<ConfettiRain> with SingleTickerProviderStateMixin {
   final _pieces = buildConfetti();
+  late final _end = confettiEnd(_pieces);
   final _elapsed = ValueNotifier(Duration.zero);
   late final Ticker _ticker;
 
   @override
   void initState() {
     super.initState();
-    _ticker = createTicker((e) => _elapsed.value = e)..start();
+    _ticker = createTicker(_tick)..start();
+  }
+
+  void _tick(Duration e) {
+    _elapsed.value = e;
+    if (e >= _end) _ticker.stop();
   }
 
   @override
@@ -120,10 +130,11 @@ class ConfettiPainter extends CustomPainter {
     final fill = Paint();
     for (final p in pieces) {
       final local = t - p.delay.inMicroseconds;
-      if (local < 0) continue;
+      // Belum mulai, atau sudah selesai jatuh (di bawah layar).
+      if (local < 0 || local >= p.duration.inMicroseconds * AppMotion.confettiCycles) continue;
       final phase = (local % p.duration.inMicroseconds) / p.duration.inMicroseconds;
       final rect = Rect.fromCenter(center: Offset.zero, width: p.width, height: p.height);
-      final radius = p.round ? math.min(p.width, p.height) / 2 : _squareRadius;
+      final radius = p.round ? math.min(p.width, p.height) / 2 : AppRadius.confettiSquare;
       final shape = RRect.fromRectAndRadius(rect, Radius.circular(radius));
       canvas
         ..save()

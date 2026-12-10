@@ -28,6 +28,26 @@ final statsSelectionProvider = NotifierProvider<StatsSelectionNotifier, DateTime
 final statsMonthProvider =
     Provider<DateTime>((ref) => ref.watch(statsSelectionProvider) ?? startOfMonth(ref.watch(todayProvider)));
 
+/// Akhir jendela grafik 6 batang. Tap batang hanya memindah sorotan; jendela
+/// baru bergeser kalau bulan terpilih ada di luar 6 batang yang sedang tampil
+/// (mis. dipilih lewat chip bulan/tahun) — lalu berakhir di bulan itu.
+class StatsWindowNotifier extends Notifier<DateTime> {
+  DateTime? _end;
+
+  @override
+  DateTime build() => _end = statsWindowEnd(ref.watch(statsMonthProvider), _end);
+}
+
+final statsWindowEndProvider = NotifierProvider<StatsWindowNotifier, DateTime>(StatsWindowNotifier.new);
+
+/// Akhir jendela baru untuk bulan terpilih [selected] bila jendela sekarang
+/// berakhir di [end] (null = belum ada jendela).
+DateTime statsWindowEnd(DateTime selected, DateTime? end) {
+  if (end == null) return selected;
+  final start = DateTime(end.year, end.month - StatsRepository.barMonths + 1);
+  return selected.isBefore(start) || selected.isAfter(end) ? selected : end;
+}
+
 /// Bulan di [year] yang paling dekat dengan bulan [current] dalam [range].
 DateTime monthForYear(int year, DateTime current, StatsRange range) {
   final months = range.monthsOf(year);
@@ -62,8 +82,8 @@ StatsDelta? statsDelta(StatsData d, {required bool firstMonth}) {
   return (label: 'sama kayak $prev', trend: 0);
 }
 
-/// Grafik 6 bulan kosong (belum ada pengeluaran sama sekali di rentang ini).
-bool statsIsEmpty(StatsData d) => d.maxBar == 0;
+/// Grafik 6 bulan kosong (belum ada pengeluaran sama sekali di [bars]).
+bool statsIsEmpty(List<MonthTotal> bars) => bars.every((b) => b.expense <= 0);
 
 /// Kategori teratas yang ditampilkan (maks [max], sudah urut terbesar).
 List<CategoryStat> statsTopCategories(StatsData d, {int max = 5}) => d.categories.take(max).toList();

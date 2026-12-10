@@ -72,6 +72,14 @@ class _LimitSheetState extends ConsumerState<LimitSheet> {
   }
 
   Future<void> _delete() async {
+    final ok = await showBrutalConfirm(
+      context,
+      title: 'Hapus limit $_name?',
+      message: 'Budget $_name bulan ini jadi tanpa limit. Transaksinya tetap aman kok.',
+      confirmLabel: 'Ya, hapus',
+      danger: true,
+    );
+    if (!ok || !mounted) return;
     setState(() => _busy = true);
     await _controller.deleteLimit(categoryId: widget.category!.id, month: widget.month);
     if (mounted) Navigator.of(context).pop('Limit $_name dihapus.');

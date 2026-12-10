@@ -58,6 +58,31 @@ DompiTalk goalsTalk(GoalsOverview o) {
   );
 }
 
+/// Baris riwayat setoran: "dari BCA" kalau setoran itu memotong saldo.
+String? depositSourceLabel(GoalDepositView d) {
+  if (!d.cutsBalance) return null;
+  return 'dari ${d.fromWallet?.name ?? 'dompet lain'}';
+}
+
+/// Label aksesibilitas tombol hapus satu setoran.
+String depositDeleteLabel(GoalDepositView d) => 'Hapus setoran ${rupiah(d.amount)} tanggal ${goalDateLabel(d.date)}';
+
+/// Isi konfirmasi hapus setoran: sebut uang balik ke dompet asal kalau
+/// setoran itu memotong saldo.
+String depositDeleteMessage(GoalDepositView d, String goalName) {
+  final amount = rupiah(d.amount);
+  if (!d.cutsBalance) return 'Tabungan $goalName berkurang $amount. Saldo dompet nggak berubah.';
+  final from = d.fromWallet?.name ?? 'dompet asal';
+  return 'Tabungan $goalName berkurang $amount, dan uangnya balik ke saldo $from (Celengan ikut berkurang).';
+}
+
+/// Peringatan setoran potong saldo yang melebihi saldo dompet asal; null
+/// kalau aman (atau tidak potong saldo).
+String? depositOverdraftWarning({required int amount, required String walletName, required int balance}) {
+  if (amount <= 0 || amount <= balance) return null;
+  return 'Saldo $walletName cuma ${rupiah(balance)}, nanti jadi minus.';
+}
+
 // ─── Aksi ────────────────────────────────────────────────────────────────
 
 /// Isian form target. [id] null = target baru.
@@ -95,6 +120,20 @@ class GoalsController {
   }
 
   Future<void> delete(int id) => _repo.delete(id);
+
+  /// Hapus satu setoran (salah ketik dsb.). Kalau setoran itu memotong saldo,
+  /// transfer ke Celengan ikut dihapus → uang balik ke dompet asal.
+  /// Mengembalikan pesan snackbar.
+  Future<String> deleteDeposit(GoalDepositView d) async {
+    try {
+      final reverted = await _repo.deleteDeposit(d.id);
+      final amount = rupiah(d.amount);
+      if (!reverted) return 'Setoran $amount dihapus.';
+      return 'Setoran $amount dihapus, uangnya balik ke ${d.fromWallet?.name ?? 'dompet asal'}.';
+    } on DataException catch (e) {
+      return e.message;
+    }
+  }
 
   /// "+ Tabung". [fromWalletId] diisi = potong saldo dompet itu (transfer ke
   /// Celengan). Mengembalikan pesan error atau null kalau berhasil.

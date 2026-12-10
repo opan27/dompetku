@@ -39,9 +39,26 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
 
   void _clearError() => _error == null ? null : setState(() => _error = null);
 
+  /// Peringatan saldo minus untuk nominal sekarang; null kalau aman.
+  String? _overdraft(WalletWithBalance? from) => from == null
+      ? null
+      : depositOverdraftWarning(amount: amountOf(_amount), walletName: from.name, balance: from.balance);
+
   Future<void> _save(List<WalletWithBalance> wallets) async {
     final amount = amountOf(_amount);
     final from = _cut ? _selected(wallets) : null;
+    final warning = _overdraft(from);
+    if (warning != null) {
+      setState(() => _busy = true);
+      final ok = await showBrutalConfirm(
+        context,
+        title: 'Saldo ${from!.name} bakal minus',
+        message: '$warning Tetap mau tabung ${rupiah(amount)}?',
+        confirmLabel: 'Tetap tabung',
+      );
+      if (!mounted) return;
+      if (!ok) return setState(() => _busy = false);
+    }
     setState(() => _busy = true);
     final error = await ref
         .read(goalsControllerProvider)
@@ -112,6 +129,10 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
             ]),
             const SizedBox(height: AppSpace.sm),
             Text('Saldo ${selected!.name}: ${rupiah(selected.balance)}', style: AppText.caption),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _amount,
+              builder: (_, __, ___) => SheetError(_overdraft(selected), key: const Key('deposit-overdraft')),
+            ),
           ],
         ],
         SheetError(_error),
