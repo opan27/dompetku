@@ -43,6 +43,10 @@
 	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Dompetku pakai kamera buat motret struk belanja. Fotonya dibaca di HP aja, nggak dikirim ke mana-mana.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Dompetku butuh akses galeri buat milih foto struk. Fotonya dibaca di HP aja, nggak dikirim ke mana-mana.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Dompetku pakai Face ID buat buka aplikasi tanpa ngetik PIN.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
