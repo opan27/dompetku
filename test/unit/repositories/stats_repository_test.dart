@@ -262,6 +262,28 @@ void main() {
       sub.close();
     });
 
+    test('provider family per bulan autoDispose: stream ditutup saat tak ditonton lagi', () async {
+      final bulan = [for (var m = 1; m <= 3; m++) DateTime(2026, m)];
+      final subs = [
+        for (final m in bulan) ...[
+          container.listen(statsProvider(m), (_, __) {}),
+          container.listen(monthlyExpenseProvider(m), (_, __) {}),
+        ],
+      ];
+      await container.read(statsProvider(bulan.last).future);
+      for (final m in bulan) {
+        expect(container.exists(statsProvider(m)), isTrue);
+      }
+      for (final s in subs) {
+        s.close();
+      }
+      await pumpEventQueue();
+      for (final m in bulan) {
+        expect(container.exists(statsProvider(m)), isFalse);
+        expect(container.exists(monthlyExpenseProvider(m)), isFalse);
+      }
+    });
+
     test('currentStatsProvider, monthlyExpenseProvider, statsRangeProvider', () async {
       final subs = [
         container.listen(currentStatsProvider, (_, __) {}),

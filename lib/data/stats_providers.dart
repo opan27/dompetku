@@ -13,7 +13,8 @@ final statsRepositoryProvider = Provider((ref) => StatsRepository(ref.watch(dbPr
 /// kategori (urut terbesar), insight. Argumen: awal bulan, mis.
 /// `DateTime(2026, 3)` (tanggal/jam lain dinormalisasi ke awal bulan).
 /// Ikut [todayProvider] (insight hari paling boros di bulan berjalan).
-final statsProvider = StreamProvider.family<StatsData, DateTime>((ref, month) {
+/// autoDispose: stream bulan yang tak lagi ditonton langsung ditutup.
+final statsProvider = StreamProvider.autoDispose.family<StatsData, DateTime>((ref, month) {
   final today = ref.watch(todayProvider);
   return ref.watch(statsRepositoryProvider).watchStats(startOfMonth(month), today: () => today);
 });
@@ -25,7 +26,7 @@ final currentStatsProvider = StreamProvider<StatsData>((ref) {
 });
 
 /// 6 batang total keluar yang berakhir di bulan argumen (lama → baru).
-final monthlyExpenseProvider = StreamProvider.family<List<MonthTotal>, DateTime>(
+final monthlyExpenseProvider = StreamProvider.autoDispose.family<List<MonthTotal>, DateTime>(
     (ref, month) => ref.watch(statsRepositoryProvider).watchMonthlyExpense(startOfMonth(month)));
 
 /// Rentang bulan untuk pemilih tahun/bulan: dari transaksi paling awal s.d.

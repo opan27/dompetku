@@ -16,7 +16,7 @@ export 'providers.dart';
 /// Argumen: bulan apa saja di dalam bulan tsb, mis. `DateTime(2026, 3)`
 /// (dinormalisasi ke awal bulan lokal). Sisa per hari dihitung terhadap
 /// [todayProvider].
-final budgetOverviewProvider = StreamProvider.family<BudgetOverview, DateTime>((ref, month) {
+final budgetOverviewProvider = StreamProvider.autoDispose.family<BudgetOverview, DateTime>((ref, month) {
   final today = ref.watch(todayProvider);
   return ref.watch(budgetRepositoryProvider).watchOverview(monthKey(month), today: () => today);
 });
@@ -38,11 +38,11 @@ final goalsOverviewProvider = StreamProvider<GoalsOverview>((ref) {
 
 /// Satu target; null jika sudah dihapus.
 final goalProvider =
-    StreamProvider.family<GoalProgress?, int>((ref, id) => ref.watch(goalRepositoryProvider).watchGoal(id));
+    StreamProvider.autoDispose.family<GoalProgress?, int>((ref, id) => ref.watch(goalRepositoryProvider).watchGoal(id));
 
 /// Riwayat setoran satu target + transfer Celengan terkait.
-final goalDepositViewsProvider = StreamProvider.family<List<GoalDepositView>, int>(
-    (ref, goalId) => ref.watch(goalRepositoryProvider).watchDepositViews(goalId));
+final goalDepositViewsProvider = StreamProvider.autoDispose
+    .family<List<GoalDepositView>, int>((ref, goalId) => ref.watch(goalRepositoryProvider).watchDepositViews(goalId));
 
 /// Id dompet Celengan; null jika belum pernah dibuat.
 final celenganWalletIdProvider =

@@ -393,6 +393,24 @@ void main() {
       }
     });
 
+    test('provider family budget/target autoDispose saat tak ditonton lagi', () async {
+      final march = DateTime(2026, 3);
+      final subs = [
+        container.listen(budgetOverviewProvider(march), (_, __) {}),
+        container.listen(goalProvider(1), (_, __) {}),
+        container.listen(goalDepositViewsProvider(1), (_, __) {}),
+      ];
+      await container.read(budgetOverviewProvider(march).future);
+      expect(container.exists(budgetOverviewProvider(march)), isTrue);
+      for (final s in subs) {
+        s.close();
+      }
+      await pumpEventQueue();
+      expect(container.exists(budgetOverviewProvider(march)), isFalse);
+      expect(container.exists(goalProvider(1)), isFalse);
+      expect(container.exists(goalDepositViewsProvider(1)), isFalse);
+    });
+
     test('goalsOverviewProvider, setoran via provider, dompet asal tanpa Celengan', () async {
       final subs = [
         container.listen(goalsOverviewProvider, (_, __) {}),

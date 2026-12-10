@@ -5,6 +5,10 @@ import '../models.dart';
 import 'settings_repository.dart';
 import 'transaction_repository.dart';
 
+/// Warna dompet Celengan yang dibuat otomatis (= `AppColors.pink` di
+/// lib/core/tokens.dart; lib/data tidak boleh bergantung pada tema Flutter).
+const celenganWalletColor = '#FFD1E1';
+
 /// Target tabungan + riwayat setoran (`goal_deposits`).
 ///
 /// Kolom `goals.saved` adalah total setoran yang dijaga sinkron setiap kali
@@ -27,7 +31,6 @@ class GoalRepository {
 
   /// Nama dompet tujuan setoran yang memotong saldo.
   static const celenganName = 'Celengan';
-  static const _celenganColor = '#FFD1E1';
 
   /// Semua target, urut tenggat terdekat (tanpa tenggat di akhir).
   Stream<List<GoalProgress>> watchGoals() {
@@ -134,7 +137,7 @@ class GoalRepository {
           final id = await _db.into(_db.wallets).insert(WalletsCompanion.insert(
                 name: celenganName,
                 kind: WalletKind.cash,
-                color: const Value(_celenganColor),
+                color: const Value(celenganWalletColor),
               ));
           w = await (_db.select(_db.wallets)..where((x) => x.id.equals(id))).getSingle();
         }
