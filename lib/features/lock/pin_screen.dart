@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/widgets.dart';
 import '../../services/pin_service.dart';
+import 'app_lock_controller.dart';
 import 'pin_controller.dart';
 import 'widgets/pin_boxes.dart';
 import 'widgets/pin_done_panel.dart';
@@ -23,14 +24,18 @@ class PinScreen extends ConsumerWidget {
     });
     final state = ref.watch(pinControllerProvider);
     final controller = ref.read(pinControllerProvider.notifier);
-    final confirming = state.phase == PinPhase.confirm;
+    // Back: konfirmasi → ulang PIN; Buat PIN pertama kali → nama panggilan.
+    void back() {
+      final target = controller.back();
+      if (target != null) context.go(target);
+    }
 
     return PopScope(
       // Kunci tidak bisa dilewati dengan tombol back. Saat konfirmasi,
       // back = ulang dari ketik pertama.
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) controller.restartCreate();
+        if (!didPop) back();
       },
       child: Scaffold(
         body: SafeArea(
@@ -42,7 +47,12 @@ class PinScreen extends ConsumerWidget {
                       hasScrollBody: false,
                       child: Padding(
                         padding: AppSpace.screen,
-                        child: _PinBody(state: state, controller: controller, confirming: confirming),
+                        child: _PinBody(
+                          state: state,
+                          controller: controller,
+                          onBack: back,
+                          canGoToNickname: ref.watch(appLockProvider).needsSetup,
+                        ),
                       ),
                     ),
                   ],
@@ -54,15 +64,30 @@ class PinScreen extends ConsumerWidget {
 }
 
 class _PinBody extends StatelessWidget {
-  const _PinBody({required this.state, required this.controller, required this.confirming});
+  const _PinBody({
+    required this.state,
+    required this.controller,
+    required this.onBack,
+    required this.canGoToNickname,
+  });
 
   final PinState state;
   final PinController controller;
-  final bool confirming;
+  final VoidCallback onBack;
 
+  /// Alur pertama kali: back di Buat PIN → langkah nama panggilan.
+  final bool canGoToNickname;
+
+  // Langkah 1 = nama panggilan (Intro), 2–3 = buat & konfirmasi PIN.
   String? get _step => switch (state.phase) {
-        PinPhase.create => 'LANGKAH 1/2',
-        PinPhase.confirm => 'LANGKAH 2/2',
+        PinPhase.create => 'LANGKAH 2/3',
+        PinPhase.confirm => 'LANGKAH 3/3',
+        _ => null,
+      };
+
+  String? get _backLabel => switch (state.phase) {
+        PinPhase.confirm => 'Ulangi PIN dari awal',
+        PinPhase.create when canGoToNickname => 'Kembali ke nama panggilan',
         _ => null,
       };
 
@@ -78,7 +103,7 @@ class _PinBody extends StatelessWidget {
             : DompiMood.happy;
     return Column(
       children: [
-        PinHeader(step: _step, onBack: confirming ? controller.restartCreate : null),
+        PinHeader(step: _step, backLabel: _backLabel, onBack: _backLabel == null ? null : onBack),
         const SizedBox(height: AppSpace.section),
         DompiMascot(
           mood: mood,

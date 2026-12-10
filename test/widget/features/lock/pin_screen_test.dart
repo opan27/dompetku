@@ -16,11 +16,11 @@ void main() {
       final h = LockHarness(bioAvailable: false);
       await h.pump(tester);
       expect(find.text('Bikin PIN dulu, yuk'), findsOneWidget);
-      expect(find.text('LANGKAH 1/2'), findsOneWidget);
+      expect(find.text('LANGKAH 2/3'), findsOneWidget);
 
       await enterPin(tester, '135790');
       expect(find.text('Ketik sekali lagi'), findsOneWidget);
-      expect(find.text('LANGKAH 2/2'), findsOneWidget);
+      expect(find.text('LANGKAH 3/3'), findsOneWidget);
       expect(await h.pin.hasPin(), isFalse, reason: 'belum disimpan sebelum konfirmasi');
 
       await enterPin(tester, '135790');

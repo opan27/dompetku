@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app_router.dart';
 import '../../data/providers.dart';
 import '../../services/biometric_preference.dart';
 import '../../services/biometric_service.dart';
@@ -157,6 +158,7 @@ class PinController extends AutoDisposeNotifier<PinState> {
   PinService get _pin => ref.read(pinServiceProvider);
   BiometricPreference get _bio => ref.read(biometricPreferenceProvider);
   DateTime _now() => ref.read(clockProvider)();
+  AppLockController get _lock => ref.read(appLockProvider);
 
   @override
   PinState build() {
@@ -170,9 +172,12 @@ class PinController extends AutoDisposeNotifier<PinState> {
     final bool bio;
     try {
       if (!await _pin.hasPin()) {
+        // Instalasi baru: router mengalihkan ke Intro kalau belum dilewati.
+        _lock.setHasPin(false);
         state = state.copyWith(phase: PinPhase.create);
         return;
       }
+      _lock.setHasPin(true);
       lock = await _pin.lockState();
       bio = await _bio.shouldPromptOnUnlock();
     } catch (_) {
@@ -190,14 +195,25 @@ class PinController extends AutoDisposeNotifier<PinState> {
     final entered = state.entered + digit;
     // Mengetik ulang = cara lain "coba lagi"; tombol Coba lagi disembunyikan.
     if (state.failed) _retry = null;
-    state = state.copyWith(
-        entered: entered, message: state.isError ? () => null : null, isError: false, failed: false);
+    state = state.copyWith(entered: entered, message: state.isError ? () => null : null, isError: false, failed: false);
     if (entered.length == PinService.pinLength) _submit(entered);
   }
 
   void backspace() {
     if (!state.canType || state.entered.isEmpty) return;
     state = state.copyWith(entered: state.entered.substring(0, state.entered.length - 1));
+  }
+
+  /// Tombol back (layar / sistem). Konfirmasi → ulang dari ketik pertama;
+  /// ketik pertama saat alur pertama kali → route langkah nama panggilan.
+  /// Mengembalikan route tujuan (layar yang menavigasi) atau null.
+  String? back() {
+    if (state.phase == PinPhase.confirm) {
+      restartCreate();
+      return null;
+    }
+    if (state.phase == PinPhase.create && !state.checking && _lock.needsSetup) return AppRoutes.introName;
+    return null;
   }
 
   /// Back di tahap konfirmasi → ulang dari ketik pertama.
@@ -242,6 +258,7 @@ class PinController extends AutoDisposeNotifier<PinState> {
       return;
     }
     _firstPin = null;
+    _lock.setHasPin(true);
     var available = false;
     try {
       available = await ref.read(biometricAvailableProvider.future);
@@ -279,6 +296,7 @@ class PinController extends AutoDisposeNotifier<PinState> {
         state = state.copyWith(checking: false, entered: '', message: () => null, shakeTick: state.shakeTick + 1);
         _startLock(result.lockedUntil ?? _now().add(PinService.lockDuration));
       case PinVerifyStatus.noPin:
+        _lock.setHasPin(false);
         state = state.copyWith(checking: false, entered: '', phase: PinPhase.create);
     }
   }
@@ -323,8 +341,8 @@ class PinController extends AutoDisposeNotifier<PinState> {
     if (left <= Duration.zero) {
       _ticker?.cancel();
       _ticker = null;
-      state = state.copyWith(
-          lockedUntil: () => null, secondsLeft: 0, message: () => PinMessages.lockOver, isError: false);
+      state =
+          state.copyWith(lockedUntil: () => null, secondsLeft: 0, message: () => PinMessages.lockOver, isError: false);
       return;
     }
     // Bulatkan ke atas: 29,2 dtk tampil "30".
@@ -387,7 +405,7 @@ class PinController extends AutoDisposeNotifier<PinState> {
 
   void _finish() {
     if (state.goTo != null) return;
-    final target = ref.read(appLockProvider).unlock();
+    final target = _lock.unlock();
     state = state.copyWith(checking: false, entered: '', goTo: target);
   }
 }

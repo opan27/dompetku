@@ -11,8 +11,14 @@ import '../../data/providers.dart';
 /// - Router memakai controller ini sebagai `refreshListenable` + redirect:
 ///   selama terkunci, semua route diarahkan ke /lock (tombol back tidak bisa
 ///   melewati kunci karena tumpukan route diganti).
+/// - Instalasi baru (belum ada PIN) → Intro + nama panggilan dulu, baru
+///   Buat PIN (PRD §6.1). Status PIN diketahui dari [PinController] lewat
+///   [setHasPin]; status "intro sudah dilewati" hanya di memori, jadi kalau app
+///   ditutup sebelum PIN dibuat, Intro muncul lagi.
 class AppLockController extends ChangeNotifier {
-  AppLockController(this._now, {bool locked = true}) : _locked = locked;
+  AppLockController(this._now, {bool locked = true, bool introDone = false})
+      : _locked = locked,
+        _introDone = introDone;
 
   /// Lama di background sebelum app dikunci lagi.
   static const autoLockAfter = Duration(seconds: 60);
@@ -22,7 +28,28 @@ class AppLockController extends ChangeNotifier {
   DateTime? _backgroundAt;
   String? _returnTo;
 
+  /// null = belum dicek; false = instalasi baru (belum ada PIN).
+  bool? _hasPin;
+  bool _introDone;
+
   bool get isLocked => _locked;
+
+  /// Belum ada PIN → alur pertama kali (Intro → nama → Buat PIN).
+  bool get needsSetup => _hasPin == false;
+
+  /// Intro & nama panggilan sudah dilewati di sesi ini → /lock boleh tampil
+  /// (mode Buat PIN) tanpa dialihkan ke Intro.
+  bool get introDone => _introDone;
+
+  /// Dipanggil saat status PIN diketahui / berubah (PIN baru dibuat).
+  void setHasPin(bool value) {
+    if (_hasPin == value) return;
+    _hasPin = value;
+    notifyListeners();
+  }
+
+  /// Langkah nama panggilan selesai / dilewati → lanjut Buat PIN.
+  void finishIntro() => _introDone = true;
 
   /// Kunci sekarang (mis. auto-lock, atau nanti tombol "Kunci aplikasi").
   void lock() {

@@ -4,12 +4,15 @@ import '../../../core/theme.dart';
 import '../../../core/widgets/widgets.dart';
 
 /// Baris atas layar PIN (tinggi tetap 44 supaya tata letak tidak lompat):
-/// tombol kembali (hanya saat konfirmasi) + badge langkah.
+/// tombol kembali (saat konfirmasi / Buat PIN pertama kali) + badge langkah.
 class PinHeader extends StatelessWidget {
-  const PinHeader({super.key, this.onBack, this.step});
+  const PinHeader({super.key, this.onBack, this.backLabel = 'Kembali', this.step});
 
   /// null = tanpa tombol kembali.
   final VoidCallback? onBack;
+
+  /// Tooltip & label pembaca layar tombol kembali.
+  final String? backLabel;
 
   /// Teks badge, mis. "LANGKAH 1/2"; null = tanpa badge.
   final String? step;
@@ -23,7 +26,7 @@ class PinHeader extends StatelessWidget {
           if (onBack != null)
             BrutalIconButton(
               icon: const BrutalIcon(BrutalIcons.back),
-              label: 'Ulangi PIN dari awal',
+              label: backLabel ?? 'Kembali',
               onPressed: onBack,
             ),
           const Spacer(),

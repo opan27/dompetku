@@ -4,6 +4,7 @@
 import 'package:dompetku/app_router.dart';
 import 'package:dompetku/data/database.dart';
 import 'package:dompetku/data/providers.dart';
+import 'package:dompetku/features/lock/app_lock_controller.dart';
 import 'package:dompetku/features/lock/pin_screen.dart';
 import 'package:dompetku/services/biometric_service.dart';
 import 'package:dompetku/services/pin_service.dart';
@@ -16,8 +17,13 @@ import '../../../unit/services/fakes.dart';
 import '../../helpers.dart';
 
 class LockHarness {
-  LockHarness({bool bioAvailable = false, bool bioAuth = true})
+  /// [skipIntro] `true` (bawaan) = Intro & nama panggilan dianggap sudah
+  /// dilewati, jadi instalasi baru langsung ke Buat PIN di /lock (test PIN).
+  /// `false` = alur pertama kali asli (Intro dulu).
+  LockHarness({bool bioAvailable = false, bool bioAuth = true, this.skipIntro = true})
       : bio = FakeBiometricService(available: bioAvailable, authResult: bioAuth);
+
+  final bool skipIntro;
 
   final clock = TestClock();
   final store = InMemorySecureStore();
@@ -34,6 +40,12 @@ class LockHarness {
         secureStoreProvider.overrideWithValue(store),
         pinServiceProvider.overrideWithValue(pinOverride ?? pin),
         biometricServiceProvider.overrideWithValue(bio),
+        if (skipIntro)
+          appLockProvider.overrideWith((ref) {
+            final c = AppLockController(() => ref.read(clockProvider)(), introDone: true);
+            ref.onDispose(c.dispose);
+            return c;
+          }),
       ];
 
   /// Simpan preferensi sidik jari langsung ke tabel settings.

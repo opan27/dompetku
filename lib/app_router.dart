@@ -13,6 +13,8 @@ import 'features/categories/categories_screen.dart';
 import 'features/dev/gallery_screen.dart';
 import 'features/history/history_screen.dart';
 import 'features/home/home_screen.dart';
+import 'features/intro/intro_screen.dart';
+import 'features/intro/nickname_screen.dart';
 import 'features/lock/app_lock_controller.dart';
 import 'features/lock/pin_screen.dart';
 import 'features/saved/saved_screen.dart';
@@ -24,6 +26,8 @@ import 'features/wallets/wallets_screen.dart';
 ///
 /// ```
 /// /lock                 PIN (di luar shell)
+/// /intro                Intro, hanya selama belum ada PIN (instalasi baru)
+/// /intro/nama           Nama panggilan (back → Intro), lalu /lock (Buat PIN)
 /// ── shell (nav bawah) ──
 /// /home                 Beranda        (tab 0)
 /// /stats                Statistik      (tab 1)
@@ -40,6 +44,9 @@ import 'features/wallets/wallets_screen.dart';
 /// ```
 abstract final class AppRoutes {
   static const lock = '/lock';
+  static const intro = '/intro';
+  static const introNameSegment = 'nama';
+  static const introName = '$intro/$introNameSegment';
   static const home = '/home';
   static const stats = '/stats';
   static const budget = '/budget';
@@ -58,6 +65,9 @@ abstract final class AppRoutes {
   /// Path layar Tersimpan untuk transaksi [txId], mis. `/saved?id=12`.
   static String saved(int txId) => '$savedPath?id=$txId';
 
+  /// Route alur pertama kali (Intro & nama panggilan).
+  static bool isIntro(String location) => location == intro || location.startsWith('$intro/');
+
   /// Urutan tab di nav bawah (indeks = indeks [BrutalBottomNav]).
   static const tabs = [home, stats, budget, account];
 }
@@ -66,6 +76,8 @@ abstract final class AppRoutes {
 ///
 /// [lock] = penjaga kunci aplikasi: selama terkunci, route apa pun dialihkan
 /// ke /lock (tab yang sedang dibuka diingat untuk tujuan setelah buka kunci).
+/// Belum ada PIN → dialihkan ke /intro dulu; /intro hanya bisa dibuka selama
+/// belum ada PIN.
 /// null = tanpa penjaga (test route biasa).
 GoRouter buildRouter({String initialLocation = AppRoutes.lock, AppLockController? lock}) {
   return GoRouter(
@@ -74,6 +86,13 @@ GoRouter buildRouter({String initialLocation = AppRoutes.lock, AppLockController
     redirect: lock == null ? null : (_, state) => _lockRedirect(lock, state),
     routes: [
       GoRoute(path: AppRoutes.lock, builder: (_, __) => const PinScreen()),
+      GoRoute(
+        path: AppRoutes.intro,
+        builder: (_, __) => const IntroScreen(),
+        routes: [
+          GoRoute(path: AppRoutes.introNameSegment, builder: (_, __) => const NicknameScreen()),
+        ],
+      ),
       StatefulShellRoute.indexedStack(
         builder: (_, __, shell) => AppShell(shell: shell),
         branches: [
@@ -108,8 +127,18 @@ GoRouter buildRouter({String initialLocation = AppRoutes.lock, AppLockController
 }
 
 String? _lockRedirect(AppLockController lock, GoRouterState state) {
-  if (!lock.isLocked || state.matchedLocation == AppRoutes.lock) return null;
-  lock.rememberLocation(state.matchedLocation);
+  final location = state.matchedLocation;
+  // Intro hanya untuk instalasi baru; PIN sudah ada / belum dicek → kunci.
+  if (AppRoutes.isIntro(location)) {
+    if (lock.needsSetup) return null;
+    return lock.isLocked ? AppRoutes.lock : AppRoutes.home;
+  }
+  if (!lock.isLocked) return null;
+  // Belum ada PIN & intro belum dilewati → Intro (stack diganti, jadi back
+  // di Intro keluar aplikasi, bukan kembali ke layar kunci).
+  if (lock.needsSetup && !lock.introDone) return AppRoutes.intro;
+  if (location == AppRoutes.lock) return null;
+  lock.rememberLocation(location);
   return AppRoutes.lock;
 }
 
