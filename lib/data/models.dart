@@ -2,6 +2,7 @@
 // Semua nominal int rupiah.
 import 'business_rules.dart' as rules;
 import 'business_rules.dart' show BudgetStatus;
+import 'budget_period.dart';
 import 'database.dart';
 
 // ─── Exception ───────────────────────────────────────────────────────────
@@ -284,16 +285,25 @@ class BudgetUsage {
     required this.category,
     required this.spent,
     required this.today,
+    this.period,
   });
 
   final Budget budget;
   final Category category;
 
-  /// Total pengeluaran kategori ini di bulan budget.
+  /// Total pengeluaran kategori ini di periode budget.
   final int spent;
 
   /// Tanggal acuan untuk [dailyAllowance].
   final DateTime today;
+
+  /// Periode budget (bulan kunci = `budget.month`). null = bulan kalender
+  /// `budget.month` (API lama berbasis bulan).
+  final BudgetPeriod? period;
+
+  /// Sisa hari periode termasuk hari ini (0 untuk periode lampau).
+  int get remainingDays =>
+      period?.remainingDays(today) ?? rules.remainingDaysInMonth(rules.parseMonthKey(budget.month), today);
 
   int get limit => budget.limitAmount;
   int get remaining => limit - spent;
@@ -303,13 +313,18 @@ class BudgetUsage {
   /// Rasio 0..1 (dipotong) untuk progress bar.
   double get progress => limit <= 0 ? (spent > 0 ? 1 : 0) : (spent / limit).clamp(0, 1).toDouble();
 
-  /// Sisa per hari (PRD §5).
-  int get dailyAllowance => rules.dailyAllowance(
-        limit: limit,
-        spent: spent,
-        month: rules.parseMonthKey(budget.month),
-        today: today,
-      );
+  /// Sisa per hari (PRD §5): (limit − terpakai) ÷ [remainingDays], floor,
+  /// min 0.
+  int get dailyAllowance {
+    final p = period;
+    if (p != null) return periodDailyAllowance(limit: limit, spent: spent, period: p, today: today);
+    return rules.dailyAllowance(
+      limit: limit,
+      spent: spent,
+      month: rules.parseMonthKey(budget.month),
+      today: today,
+    );
+  }
 
   /// Kelebihan pemakaian di atas limit (0 jika belum jebol), mis. balon
   /// "Budget nongkrong udah jebol Rp 50rb".
@@ -329,10 +344,15 @@ class BudgetOverview {
     required this.items,
     required this.unbudgeted,
     required this.copyableFromPrevious,
+    this.period,
   });
 
-  /// Kunci bulan `yyyy-MM`.
+  /// Kunci bulan `yyyy-MM` (= bulan kunci [period] jika ada).
   final String month;
+
+  /// Periode budget yang ditampilkan; null = bulan kalender [month] (API
+  /// lama). Label: `period!.labelFor(today, markEstimate: true)`.
+  final BudgetPeriod? period;
 
   /// Tanggal acuan (hari ini, lokal).
   final DateTime today;
@@ -374,11 +394,15 @@ class BudgetOverview {
     return w;
   }
 
-  /// Bulan ini = bulan berjalan (sisa per hari hanya bermakna di sini).
-  bool get isCurrentMonth => month == rules.monthKey(today);
+  /// Periode/bulan ini sedang berjalan (sisa per hari hanya bermakna di
+  /// sini).
+  bool get isCurrentMonth => period?.contains(today) ?? month == rules.monthKey(today);
 
-  /// Sisa hari di bulan ini termasuk hari ini (0 untuk bulan lampau).
-  int get remainingDays => rules.remainingDaysInMonth(monthStart, today);
+  /// Sama dengan [isCurrentMonth] (nama untuk mode periode).
+  bool get isCurrentPeriod => isCurrentMonth;
+
+  /// Sisa hari periode termasuk hari ini (0 untuk periode lampau).
+  int get remainingDays => period?.remainingDays(today) ?? rules.remainingDaysInMonth(monthStart, today);
 }
 
 // ─── Target ──────────────────────────────────────────────────────────────

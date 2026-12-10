@@ -9,29 +9,37 @@ export 'repositories/stats_repository.dart';
 
 final statsRepositoryProvider = Provider((ref) => StatsRepository(ref.watch(dbProvider)));
 
-/// Data lengkap Statistik untuk satu bulan: total keluar, delta %, 6 batang,
-/// kategori (urut terbesar), insight. Argumen: awal bulan, mis.
-/// `DateTime(2026, 3)` (tanggal/jam lain dinormalisasi ke awal bulan).
-/// Ikut [todayProvider] (insight hari paling boros di bulan berjalan).
-/// autoDispose: stream bulan yang tak lagi ditonton langsung ditutup.
-final statsProvider = StreamProvider.autoDispose.family<StatsData, DateTime>((ref, month) {
-  final today = ref.watch(todayProvider);
-  return ref.watch(statsRepositoryProvider).watchStats(startOfMonth(month), today: () => today);
+/// Data lengkap Statistik untuk satu **periode budget**: total keluar,
+/// delta % vs periode sebelumnya, 6 batang periode, kategori (urut
+/// terbesar), insight. Argumen: bulan kunci periode, mis. `DateTime(2026, 3)`
+/// (tanggal diabaikan); bulan ±1 = periode sebelumnya/berikutnya. Label
+/// periode: `data.period.labelFor(today)`.
+/// autoDispose: stream periode yang tak lagi ditonton langsung ditutup.
+final statsProvider = StreamProvider.autoDispose.family<StatsData, DateTime>((ref, month) async* {
+  final repo = ref.watch(statsRepositoryProvider);
+  final resolver = await ref.watch(budgetPeriodResolverProvider.future);
+  yield* repo.watchPeriodStats(resolver.periodForMonth(month), resolver: resolver, today: () => resolver.today);
 });
 
-/// Statistik bulan berjalan (ikut [todayProvider]).
-final currentStatsProvider = StreamProvider<StatsData>((ref) {
-  final today = ref.watch(todayProvider);
-  return ref.watch(statsRepositoryProvider).watchStats(startOfMonth(today), today: () => today);
+/// Statistik periode berjalan.
+final currentStatsProvider = StreamProvider<StatsData>((ref) async* {
+  final repo = ref.watch(statsRepositoryProvider);
+  final resolver = await ref.watch(budgetPeriodResolverProvider.future);
+  yield* repo.watchPeriodStats(resolver.current, resolver: resolver, today: () => resolver.today);
 });
 
-/// 6 batang total keluar yang berakhir di bulan argumen (lama → baru).
-final monthlyExpenseProvider = StreamProvider.autoDispose.family<List<MonthTotal>, DateTime>(
-    (ref, month) => ref.watch(statsRepositoryProvider).watchMonthlyExpense(startOfMonth(month)));
+/// 6 batang total keluar per periode yang berakhir di periode berbulan kunci
+/// argumen (lama → baru). `MonthTotal.month` = bulan kunci, `.period` = rentang.
+final monthlyExpenseProvider = StreamProvider.autoDispose.family<List<MonthTotal>, DateTime>((ref, month) async* {
+  final repo = ref.watch(statsRepositoryProvider);
+  final resolver = await ref.watch(budgetPeriodResolverProvider.future);
+  yield* repo.watchPeriodExpense(resolver.periodForMonth(month), resolver: resolver);
+});
 
-/// Rentang bulan untuk pemilih tahun/bulan: dari transaksi paling awal s.d.
-/// paling akhir, selalu memuat bulan berjalan (jadi tidak pernah kosong).
-final statsRangeProvider = StreamProvider<StatsRange>((ref) {
-  final today = ref.watch(todayProvider);
-  return ref.watch(statsRepositoryProvider).watchRange().map((r) => r.including(today));
+/// Rentang bulan kunci periode untuk pemilih tahun/bulan: dari periode
+/// transaksi paling awal s.d. paling akhir, selalu memuat periode berjalan.
+final statsRangeProvider = StreamProvider<StatsRange>((ref) async* {
+  final repo = ref.watch(statsRepositoryProvider);
+  final resolver = await ref.watch(budgetPeriodResolverProvider.future);
+  yield* repo.watchRange(resolver: resolver).map((r) => r.including(resolver.current.month));
 });

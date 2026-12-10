@@ -6,9 +6,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'budget_period.dart';
 import 'business_rules.dart';
 import 'database.dart';
 import 'models.dart';
+import 'repositories/budget_period_repository.dart';
 import 'repositories/budget_repository.dart';
 import 'repositories/category_repository.dart';
 import 'repositories/debt_repository.dart';
@@ -19,8 +21,10 @@ import 'repositories/settings_repository.dart';
 import 'repositories/transaction_repository.dart';
 import 'repositories/wallet_repository.dart';
 
+export 'budget_period.dart';
 export 'business_rules.dart';
 export 'models.dart';
+export 'repositories/budget_period_repository.dart';
 export 'repositories/budget_repository.dart';
 export 'repositories/category_repository.dart';
 export 'repositories/debt_repository.dart';
@@ -113,6 +117,47 @@ final notifRepositoryProvider = Provider((ref) => NotifRepository(
     transactions: ref.watch(transactionRepositoryProvider)));
 final recurringBillRepositoryProvider =
     Provider((ref) => RecurringBillRepository(ref.watch(dbProvider)));
+final budgetPeriodRepositoryProvider = Provider((ref) => BudgetPeriodRepository(
+    ref.watch(dbProvider),
+    settings: ref.watch(settingsRepositoryProvider)));
+
+// ─── Periode budget (PRD §5) ─────────────────────────────────────────────
+
+/// Pengaturan periode budget (mode + tanggal tetap), default gaji.
+/// Simpan lewat `settingsRepositoryProvider`: `setBudgetPeriodSettings`,
+/// `setBudgetPeriodMode`, `setBudgetPeriodDay`.
+final budgetPeriodSettingsProvider = StreamProvider<BudgetPeriodSettings>(
+    (ref) => ref.watch(settingsRepositoryProvider).watchBudgetPeriodSettings());
+
+/// Resolver periode (pengaturan + tanggal gaji + hari ini). Emit ulang hanya
+/// jika pengaturan, tanggal gaji, atau [todayProvider] berubah.
+final budgetPeriodResolverProvider =
+    StreamProvider<BudgetPeriodResolver>((ref) {
+  final today = ref.watch(todayProvider);
+  return ref.watch(budgetPeriodRepositoryProvider).watchResolver(today);
+});
+
+/// Periode berjalan. Label Beranda/Budget: `period.label` atau
+/// `period.labelFor(today, markEstimate: true)` (tanda "±" akhir perkiraan).
+final currentPeriodProvider = FutureProvider<BudgetPeriod>(
+    (ref) async => (await ref.watch(budgetPeriodResolverProvider.future)).current);
+
+/// Periode berbulan kunci = bulan argumen (tanggal diabaikan), mis.
+/// `DateTime(2026, 12)` → periode kunci `2026-12`. Navigasi: bulan ±1 =
+/// periode sebelumnya/berikutnya.
+final budgetPeriodForMonthProvider =
+    FutureProvider.family<BudgetPeriod, DateTime>((ref, month) async =>
+        (await ref.watch(budgetPeriodResolverProvider.future))
+            .periodForMonth(month));
+
+/// Pratinjau periode berjalan jika [BudgetPeriodSettings] argumen dipakai
+/// (layar pengaturan di Akun, sebelum disimpan).
+final budgetPeriodPreviewProvider =
+    FutureProvider.family<BudgetPeriod, BudgetPeriodSettings>(
+        (ref, settings) async =>
+            (await ref.watch(budgetPeriodResolverProvider.future))
+                .withSettings(settings)
+                .current);
 
 // ─── Dompet ──────────────────────────────────────────────────────────────
 
@@ -199,12 +244,24 @@ final monthSummaryProvider = StreamProvider.family<MonthSummary, DateTime>(
         .watch(transactionRepositoryProvider)
         .watchMonthSummary(DateTime(month.year, month.month)));
 
-/// Ringkasan bulan berjalan (chip ▲ masuk / ▼ keluar di Beranda).
-final currentMonthSummaryProvider = StreamProvider<MonthSummary>((ref) {
-  final today = ref.watch(todayProvider);
-  return ref
-      .watch(transactionRepositoryProvider)
-      .watchMonthSummary(DateTime(today.year, today.month));
+/// Pemasukan/pengeluaran **periode budget berjalan** (chip ▲ masuk /
+/// ▼ keluar di Beranda). Ikut [currentPeriodProvider].
+final currentPeriodSummaryProvider = StreamProvider<MonthSummary>((ref) async* {
+  final repo = ref.watch(transactionRepositoryProvider);
+  final period = await ref.watch(currentPeriodProvider.future);
+  yield* repo.watchPeriodSummary(period);
+});
+
+/// Nama lama [currentPeriodSummaryProvider] (sejak T-37 per periode, bukan
+/// bulan kalender).
+final currentMonthSummaryProvider = currentPeriodSummaryProvider;
+
+/// Pemasukan/pengeluaran periode berbulan kunci = bulan argumen.
+final periodSummaryProvider =
+    StreamProvider.autoDispose.family<MonthSummary, DateTime>((ref, month) async* {
+  final repo = ref.watch(transactionRepositoryProvider);
+  final period = await ref.watch(budgetPeriodForMonthProvider(month).future);
+  yield* repo.watchPeriodSummary(period);
 });
 
 /// Total pengeluaran per kategori di satu bulan.
@@ -236,34 +293,49 @@ final categoryProvider = StreamProvider.family<Category?, int>(
 
 // ─── Budget ──────────────────────────────────────────────────────────────
 
-/// Budget satu bulan (`yyyy-MM`) + terpakai, status, sisa per hari.
-/// Sisa per hari dihitung terhadap [todayProvider].
+/// Budget periode berbulan kunci [month] (`yyyy-MM`) + terpakai di rentang
+/// periode, status, sisa per hari (terhadap [todayProvider]).
 final budgetsProvider =
-    StreamProvider.family<List<BudgetUsage>, String>((ref, month) {
+    StreamProvider.family<List<BudgetUsage>, String>((ref, month) async* {
   final today = ref.watch(todayProvider);
-  return ref
-      .watch(budgetRepositoryProvider)
-      .watchBudgets(month, today: () => today);
+  final repo = ref.watch(budgetRepositoryProvider);
+  final resolver = await ref.watch(budgetPeriodResolverProvider.future);
+  yield* repo.watchPeriodBudgets(resolver.periodForMonthKey(month),
+      today: () => today);
 });
 
-/// Budget bulan berjalan (ikut [todayProvider]).
-final currentBudgetsProvider = StreamProvider<List<BudgetUsage>>((ref) {
+/// Budget periode yang memuat tanggal [day] (mis. layar Tersimpan setelah
+/// mencatat transaksi bertanggal 28 Nov → periode gaji Desember).
+final budgetsForDateProvider = StreamProvider.autoDispose
+    .family<List<BudgetUsage>, DateTime>((ref, day) async* {
   final today = ref.watch(todayProvider);
-  return ref
-      .watch(budgetRepositoryProvider)
-      .watchBudgets(monthKey(today), today: () => today);
+  final repo = ref.watch(budgetRepositoryProvider);
+  final resolver = await ref.watch(budgetPeriodResolverProvider.future);
+  yield* repo.watchPeriodBudgets(resolver.periodContaining(day),
+      today: () => today);
 });
 
-/// Budget bulan berjalan dengan status terburuk (kartu peringatan Beranda);
-/// null jika semua aman.
-final worstBudgetProvider = StreamProvider<BudgetUsage?>((ref) {
+/// Budget periode berjalan (ikut [currentPeriodProvider]).
+final currentBudgetsProvider =
+    StreamProvider<List<BudgetUsage>>((ref) async* {
   final today = ref.watch(todayProvider);
-  return ref
-      .watch(budgetRepositoryProvider)
-      .watchWorstBudget(monthKey(today), today: () => today);
+  final repo = ref.watch(budgetRepositoryProvider);
+  final period = await ref.watch(currentPeriodProvider.future);
+  yield* repo.watchPeriodBudgets(period, today: () => today);
 });
 
-/// Kunci bulan berjalan `yyyy-MM` (ikut [todayProvider]).
+/// Budget periode berjalan dengan status terburuk (kartu peringatan
+/// Beranda); null jika semua aman.
+final worstBudgetProvider = StreamProvider<BudgetUsage?>((ref) async* {
+  final today = ref.watch(todayProvider);
+  final repo = ref.watch(budgetRepositoryProvider);
+  final period = await ref.watch(currentPeriodProvider.future);
+  yield* repo.watchPeriodWorstBudget(period, today: () => today);
+});
+
+/// Kunci bulan **kalender** berjalan `yyyy-MM` (ikut [todayProvider]).
+/// Untuk bulan kunci periode budget pakai `currentPeriodProvider`
+/// (`period.monthKey`).
 final currentMonthKeyProvider =
     Provider<String>((ref) => monthKey(ref.watch(todayProvider)));
 

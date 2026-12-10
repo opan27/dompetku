@@ -1,4 +1,4 @@
-// Statistik (PRD §6.6): total keluar per bulan, per kategori, delta %, dan
+// Statistik (PRD §6.6): total keluar per periode budget (atau bulan), per kategori, delta %, dan
 // insight (hari paling boros, kategori yang naik paling tajam).
 //
 // Semua nominal int rupiah. Transfer TIDAK dihitung pengeluaran.
@@ -8,18 +8,24 @@
 import 'package:drift/drift.dart';
 
 import '../../core/utils/format.dart';
+import '../budget_period.dart';
 import '../business_rules.dart';
 import '../database.dart';
 
 // ─── Model ───────────────────────────────────────────────────────────────
 
-/// Total pengeluaran satu bulan (satu batang grafik).
+/// Total pengeluaran satu bulan/periode (satu batang grafik).
 class MonthTotal {
-  const MonthTotal(this.month, this.expense);
+  const MonthTotal(this.month, this.expense, {this.period});
 
-  /// Awal bulan lokal, mis. `DateTime(2026, 3)`.
+  /// Awal bulan lokal, mis. `DateTime(2026, 3)`. Untuk batang periode =
+  /// awal bulan kunci periode (label batang tetap nama bulan).
   final DateTime month;
   final int expense;
+
+  /// Periode batang ini; null untuk batang bulan kalender (API lama).
+  /// Tidak ikut perbandingan `==` (turunan dari [month]).
+  final BudgetPeriod? period;
 
   @override
   bool operator ==(Object other) => other is MonthTotal && other.month == month && other.expense == expense;
@@ -110,18 +116,25 @@ class StatsData {
     required this.bars,
     required this.categories,
     required this.insight,
-  });
+    BudgetPeriod? period,
+  }) : _period = period;
 
-  /// Bulan terpilih (awal bulan lokal).
+  /// Bulan terpilih (awal bulan lokal) = bulan kunci [period].
   final DateTime month;
 
-  /// Total keluar bulan terpilih.
+  final BudgetPeriod? _period;
+
+  /// Periode terpilih (label: `period.labelFor(today)`). Jika dibuat tanpa
+  /// periode = bulan kalender [month].
+  BudgetPeriod get period => _period ?? BudgetPeriodResolver.calendar(month).periodForMonth(month);
+
+  /// Total keluar periode terpilih.
   final int expense;
 
-  /// Total keluar bulan sebelumnya.
+  /// Total keluar periode sebelumnya.
   final int previousExpense;
 
-  /// 6 batang, urut lama → baru; batang terakhir = [month].
+  /// 6 batang (periode), urut lama → baru; batang terakhir = [month].
   final List<MonthTotal> bars;
 
   /// Semua kategori yang ada pengeluarannya, urut terbesar.
@@ -220,24 +233,46 @@ SpendiestDay? pickSpendiestDay(
   required DateTime today,
 }) {
   final m = startOfMonth(month);
-  final days = daysInMonth(m);
-  final t = today.toLocal();
-  final lastWithData = dailyTotals.entries.where((e) => e.value > 0).fold(0, (a, e) => e.key > a ? e.key : a);
-  if (lastWithData == 0) return null;
+  return pickSpendiestDayInPeriod(
+    BudgetPeriodResolver.calendar(today).periodForMonth(m),
+    {for (final e in dailyTotals.entries) DateTime(m.year, m.month, e.key): e.value},
+    today: today,
+  );
+}
 
-  var lastDay = days;
-  if (t.year == m.year && t.month == m.month) {
-    lastDay = t.day > lastWithData ? t.day : lastWithData;
-  } else if (m.isAfter(t)) {
+/// [pickSpendiestDay] untuk periode budget [period]; [dailyTotals]: hari
+/// lokal → total keluar. Hari yang dihitung: awal s.d. akhir periode; untuk
+/// periode berjalan s.d. [today] (atau transaksi terakhir jika lebih akhir);
+/// periode yang belum mulai s.d. transaksi terakhir.
+SpendiestDay? pickSpendiestDayInPeriod(
+  BudgetPeriod period,
+  Map<DateTime, int> dailyTotals, {
+  required DateTime today,
+}) {
+  final daily = <DateTime, int>{};
+  for (final e in dailyTotals.entries) {
+    final d = dayOf(e.key);
+    if (period.contains(d)) daily[d] = (daily[d] ?? 0) + e.value;
+  }
+  DateTime? lastWithData;
+  for (final e in daily.entries) {
+    if (e.value > 0 && (lastWithData == null || e.key.isAfter(lastWithData))) lastWithData = e.key;
+  }
+  if (lastWithData == null) return null;
+
+  final t = dayOf(today);
+  var lastDay = period.end;
+  if (period.contains(t)) {
+    lastDay = t.isAfter(lastWithData) ? t : lastWithData;
+  } else if (period.start.isAfter(t)) {
     lastDay = lastWithData;
   }
 
   final totals = List<int>.filled(8, 0);
   final counts = List<int>.filled(8, 0);
-  for (var d = 1; d <= lastDay; d++) {
-    final wd = DateTime(m.year, m.month, d).weekday;
-    counts[wd]++;
-    totals[wd] += dailyTotals[d] ?? 0;
+  for (var d = period.start; !d.isAfter(lastDay); d = DateTime(d.year, d.month, d.day + 1)) {
+    counts[d.weekday]++;
+    totals[d.weekday] += daily[d] ?? 0;
   }
 
   SpendiestDay? best;
@@ -333,17 +368,37 @@ class StatsRepository {
   /// Pemicu stream: berubah setiap tabel transaksi/kategori berubah.
   Stream<void> _changes() => _db.customSelect('SELECT 1', readsFrom: {_db.transactions, _db.categories}).watch();
 
-  /// Data lengkap layar Statistik untuk [month], realtime.
+  /// Data lengkap layar Statistik untuk bulan kalender [month], realtime.
   /// [today] dipanggil ulang setiap kali data berubah.
   Stream<StatsData> watchStats(DateTime month, {required DateTime Function() today}) =>
       _changes().asyncMap((_) => getStats(month, today: today()));
 
-  /// Versi sekali ambil dari [watchStats].
-  Future<StatsData> getStats(DateTime month, {required DateTime today}) async {
-    final m = startOfMonth(month);
-    final bars = await getMonthlyExpense(m);
-    final cats = await _categoryCompare(m);
-    final daily = await getDailyExpense(m);
+  /// Versi sekali ambil dari [watchStats] (= periode mode tanggal tetap 1).
+  Future<StatsData> getStats(DateTime month, {required DateTime today}) {
+    final r = BudgetPeriodResolver.calendar(today);
+    return getPeriodStats(r.periodForMonth(month), resolver: r, today: today);
+  }
+
+  /// Data lengkap layar Statistik untuk periode [period], realtime.
+  /// Batang & pembanding memakai periode-periode sebelumnya dari [resolver].
+  Stream<StatsData> watchPeriodStats(
+    BudgetPeriod period, {
+    required BudgetPeriodResolver resolver,
+    required DateTime Function() today,
+  }) =>
+      _changes().asyncMap((_) => getPeriodStats(period, resolver: resolver, today: today()));
+
+  /// Versi sekali ambil dari [watchPeriodStats].
+  Future<StatsData> getPeriodStats(
+    BudgetPeriod period, {
+    required BudgetPeriodResolver resolver,
+    required DateTime today,
+  }) async {
+    final m = period.month;
+    final periods = [...resolver.periodsEndingAt(period, barMonths)..removeLast(), period];
+    final bars = await _periodBars(periods);
+    final cats = await _categoryCompare(periods[periods.length - 2].start, period.start, period.endExclusive);
+    final daily = await getDailyExpenseInPeriod(period);
 
     final expense = bars.last.expense;
     final stats = cats.where((c) => c.current > 0).toList()
@@ -358,6 +413,7 @@ class StatsRepository {
 
     return StatsData(
       month: m,
+      period: period,
       expense: expense,
       previousExpense: bars[bars.length - 2].expense,
       bars: bars,
@@ -371,7 +427,7 @@ class StatsRepository {
           ),
       ],
       insight: StatsInsight(
-        spendiestDay: pickSpendiestDay(m, daily, today: today),
+        spendiestDay: pickSpendiestDayInPeriod(period, daily, today: today),
         sharpestRise: pickSharpestRise([
           for (final c in cats)
             if (c.category != null) CategoryRise(category: c.category!, current: c.current, previous: c.previous),
@@ -397,6 +453,42 @@ class StatsRepository {
     ];
   }
 
+  /// Total keluar per periode untuk [count] periode yang berakhir di [last]
+  /// (urut lama → baru; periode kosong = 0), realtime.
+  Stream<List<MonthTotal>> watchPeriodExpense(
+    BudgetPeriod last, {
+    required BudgetPeriodResolver resolver,
+    int count = barMonths,
+  }) =>
+      _changes().asyncMap((_) => getPeriodExpense(last, resolver: resolver, count: count));
+
+  /// Versi sekali ambil dari [watchPeriodExpense].
+  Future<List<MonthTotal>> getPeriodExpense(
+    BudgetPeriod last, {
+    required BudgetPeriodResolver resolver,
+    int count = barMonths,
+  }) =>
+      _periodBars(resolver.periodsEndingAt(last, count));
+
+  /// Satu batang per periode (periode bersambung, urut lama → baru).
+  Future<List<MonthTotal>> _periodBars(List<BudgetPeriod> periods) async {
+    final sums = await _bucketSums([for (final p in periods) p.start, periods.last.endExclusive]);
+    return [
+      for (var i = 0; i < periods.length; i++) MonthTotal(periods[i].month, sums[i] ?? 0, period: periods[i]),
+    ];
+  }
+
+  /// Total keluar per hari (hari lokal → total) di [period]; hari tanpa
+  /// pengeluaran tidak ada di map.
+  Future<Map<DateTime, int>> getDailyExpenseInPeriod(BudgetPeriod period) async {
+    final s = period.start;
+    final bounds = [
+      for (var i = 0; i <= period.lengthDays; i++) DateTime(s.year, s.month, s.day + i),
+    ];
+    final sums = await _bucketSums(bounds);
+    return {for (final e in sums.entries) bounds[e.key]: e.value};
+  }
+
   /// Total keluar per tanggal (1..n → total) di [month]; tanggal tanpa
   /// pengeluaran tidak ada di map.
   Future<Map<int, int>> getDailyExpense(DateTime month) async {
@@ -409,8 +501,9 @@ class StatsRepository {
   }
 
   /// Rentang bulan transaksi paling awal s.d. paling akhir (semua tipe),
-  /// realtime.
-  Stream<StatsRange> watchRange() {
+  /// realtime. Dengan [resolver]: bulan kunci periode yang memuat transaksi
+  /// paling awal & paling akhir (untuk navigasi per periode).
+  Stream<StatsRange> watchRange({BudgetPeriodResolver? resolver}) {
     final t = _db.transactions;
     final first = t.date.min();
     final last = t.date.max();
@@ -419,6 +512,9 @@ class StatsRepository {
       final f = r.read(first);
       final l = r.read(last);
       if (f == null || l == null) return const StatsRange();
+      if (resolver != null) {
+        return StatsRange(first: resolver.periodContaining(f).month, last: resolver.periodContaining(l).month);
+      }
       return StatsRange(first: startOfMonth(f), last: startOfMonth(l));
     });
   }
@@ -451,11 +547,11 @@ class StatsRepository {
     };
   }
 
-  /// Total keluar per kategori bulan [m] (current) dan bulan sebelumnya
-  /// (previous), satu query. category null = tanpa kategori.
-  Future<List<_CatCompare>> _categoryCompare(DateTime m) async {
-    final prevStart = DateTime(m.year, m.month - 1);
-    final end = DateTime(m.year, m.month + 1);
+  /// Total keluar per kategori di [curStart, end) (current) dan
+  /// [prevStart, curStart) (previous), satu query. category null = tanpa
+  /// kategori.
+  Future<List<_CatCompare>> _categoryCompare(DateTime prevStart, DateTime curStart, DateTime end) async {
+    final m = curStart;
     final rows = await _db.customSelect(
       'SELECT category_id AS cid, '
       'SUM(CASE WHEN "date" >= ? THEN amount ELSE 0 END) AS cur, '

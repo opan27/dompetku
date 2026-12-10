@@ -12,8 +12,11 @@ void main() {
   late DateTime now;
   late ProviderContainer container;
 
-  setUp(() {
+  setUp(() async {
     db = newTestDb();
+    // Test ini menguji pergantian bulan kalender: pakai periode tanggal
+    // tetap 1 (= bulan kalender). Mode gaji dites di budget_period_providers_test.
+    await SettingsRepository(db).setBudgetPeriodSettings(BudgetPeriodSettings.calendar);
     now = DateTime(2026, 3, 31, 23, 0);
     container = ProviderContainer(overrides: [
       dbProvider.overrideWithValue(db),

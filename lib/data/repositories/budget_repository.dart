@@ -1,10 +1,16 @@
 import 'package:drift/drift.dart';
 
+import '../budget_period.dart';
 import '../business_rules.dart';
 import '../database.dart';
 import '../models.dart';
 
-/// Budget per kategori per bulan (`yyyy-MM`) beserta total terpakai.
+/// Budget per kategori per bulan kunci (`yyyy-MM`) beserta total terpakai.
+///
+/// API `...Period...` memakai periode budget (PRD §5): limit dibaca dari
+/// bulan kunci periode, terpakai dihitung di rentang periode, sisa per hari
+/// terhadap sisa hari periode. API lama berbasis bulan kalender tetap ada
+/// (setara mode tanggal tetap 1).
 class BudgetRepository {
   BudgetRepository(this._db);
   final AppDatabase _db;
@@ -17,6 +23,25 @@ class BudgetRepository {
     DateTime Function() today = DateTime.now,
   }) {
     final range = monthRange(parseMonthKey(month));
+    return _watchBudgets(month, range.start, range.end, null, today);
+  }
+
+  /// Budget periode [period] (limit bulan kuncinya) + terpakai di rentang
+  /// periode. Urut sama dengan [watchBudgets].
+  Stream<List<BudgetUsage>> watchPeriodBudgets(
+    BudgetPeriod period, {
+    DateTime Function() today = DateTime.now,
+  }) =>
+      _watchBudgets(period.monthKey, period.start, period.endExclusive, period, today);
+
+  Stream<List<BudgetUsage>> _watchBudgets(
+    String month,
+    DateTime start,
+    DateTime end,
+    BudgetPeriod? period,
+    DateTime Function() today,
+  ) {
+    final range = (start: start, end: end);
     final b = _db.budgets;
     final c = _db.categories;
     final t = _db.transactions;
@@ -43,6 +68,7 @@ class BudgetRepository {
                 category: r.readTable(c),
                 spent: r.read(spent) ?? 0,
                 today: now,
+                period: period,
               ))
           .toList()
         ..sort((x, y) {
@@ -59,8 +85,17 @@ class BudgetRepository {
     String month, {
     DateTime Function() today = DateTime.now,
   }) =>
-      watchBudgets(month, today: today)
-          .map((list) => list.isEmpty || list.first.status == BudgetStatus.aman ? null : list.first);
+      watchBudgets(month, today: today).map(_worst);
+
+  /// [watchWorstBudget] untuk periode [period].
+  Stream<BudgetUsage?> watchPeriodWorstBudget(
+    BudgetPeriod period, {
+    DateTime Function() today = DateTime.now,
+  }) =>
+      watchPeriodBudgets(period, today: today).map(_worst);
+
+  static BudgetUsage? _worst(List<BudgetUsage> list) =>
+      list.isEmpty || list.first.status == BudgetStatus.aman ? null : list.first;
 
   /// Ringkasan layar Budget bulan [month] (`yyyy-MM`): kategori pengeluaran
   /// yang punya budget + yang belum, total, dan jumlah budget bulan lalu
@@ -70,8 +105,28 @@ class BudgetRepository {
     String month, {
     DateTime Function() today = DateTime.now,
   }) {
+    final range = monthRange(parseMonthKey(month));
+    return _watchOverview(month, range.start, range.end, null, today);
+  }
+
+  /// Ringkasan layar Budget untuk periode [period]: limit dari bulan
+  /// kuncinya, terpakai di rentang periode, "bisa disalin" dari periode
+  /// sebelumnya (= bulan kunci sebelumnya).
+  Stream<BudgetOverview> watchPeriodOverview(
+    BudgetPeriod period, {
+    DateTime Function() today = DateTime.now,
+  }) =>
+      _watchOverview(period.monthKey, period.start, period.endExclusive, period, today);
+
+  Stream<BudgetOverview> _watchOverview(
+    String month,
+    DateTime start,
+    DateTime end,
+    BudgetPeriod? period,
+    DateTime Function() today,
+  ) {
     final m = parseMonthKey(month);
-    final range = monthRange(m);
+    final range = (start: start, end: end);
     final prev = monthKey(DateTime(m.year, m.month - 1));
     final expense = TxType.expense.index;
     return _db
@@ -121,6 +176,7 @@ class BudgetRepository {
                 category: category,
                 spent: spent,
                 today: now,
+                period: period,
               ));
             }
           }
@@ -130,6 +186,7 @@ class BudgetRepository {
             items: items,
             unbudgeted: unbudgeted,
             copyableFromPrevious: copyable,
+            period: period,
           );
         });
   }
@@ -197,6 +254,10 @@ class BudgetRepository {
             ));
         return toCopy.length;
       });
+
+  /// "Salin dari bulan lalu" untuk periode [period]: salin limit periode
+  /// sebelumnya (bulan kunci sebelumnya) ke bulan kunci [period].
+  Future<int> copyFromPreviousPeriod(BudgetPeriod period) => copyFromPreviousMonth(period.monthKey);
 
   /// Validasi kunci bulan `yyyy-MM`; pesan ramah jika salah format.
   DateTime _checkMonth(String month) {

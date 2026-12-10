@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../budget_period.dart';
 import '../business_rules.dart';
 import '../database.dart';
 import '../models.dart';
@@ -111,8 +112,18 @@ class TransactionRepository {
 
   /// Pemasukan & pengeluaran satu bulan (transfer tidak dihitung).
   Stream<MonthSummary> watchMonthSummary(DateTime month) {
-    final t = _db.transactions;
     final range = monthRange(month);
+    return watchRangeSummary(range.start, range.end);
+  }
+
+  /// Pemasukan/pengeluaran periode budget [period] (transfer tidak dihitung).
+  Stream<MonthSummary> watchPeriodSummary(BudgetPeriod period) =>
+      watchRangeSummary(period.start, period.endExclusive);
+
+  /// Pemasukan/pengeluaran di rentang [start, end) (transfer tidak dihitung).
+  Stream<MonthSummary> watchRangeSummary(DateTime start, DateTime end) {
+    final t = _db.transactions;
+    final range = (start: start, end: end);
     final total = t.amount.sum();
     final q = _db.selectOnly(t)
       ..addColumns([t.type, total])

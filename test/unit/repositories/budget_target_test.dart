@@ -361,7 +361,10 @@ void main() {
 
   group('Provider Budget & Target', () {
     late ProviderContainer container;
-    setUp(() {
+    setUp(() async {
+      // Periode = bulan kalender (tanggal tetap 1); mode gaji dites di
+      // budget_period_providers_test.
+      await SettingsRepository(db).setBudgetPeriodSettings(BudgetPeriodSettings.calendar);
       container = ProviderContainer(overrides: [
         dbProvider.overrideWithValue(db),
         clockProvider.overrideWithValue(() => DateTime(2026, 3, 22, 9)),

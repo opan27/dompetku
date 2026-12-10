@@ -9,22 +9,28 @@ export 'providers.dart';
 
 // ─── Budget ──────────────────────────────────────────────────────────────
 
-/// Ringkasan Budget satu bulan: kategori ber-budget (terpakai, limit, %,
+/// Ringkasan Budget satu periode: kategori ber-budget (terpakai, limit, %,
 /// status, sisa per hari), kategori pengeluaran tanpa budget, total, jebol,
-/// dan info "salin dari bulan lalu".
+/// dan info "salin dari bulan lalu" (= periode sebelumnya).
 ///
-/// Argumen: bulan apa saja di dalam bulan tsb, mis. `DateTime(2026, 3)`
-/// (dinormalisasi ke awal bulan lokal). Sisa per hari dihitung terhadap
-/// [todayProvider].
-final budgetOverviewProvider = StreamProvider.autoDispose.family<BudgetOverview, DateTime>((ref, month) {
+/// Argumen: bulan kunci periode, mis. `DateTime(2026, 3)` (tanggal
+/// diabaikan) → periode kunci `2026-03` sesuai pengaturan periode. Sisa per
+/// hari dihitung terhadap [todayProvider]; `overview.period` berisi label.
+final budgetOverviewProvider = StreamProvider.autoDispose.family<BudgetOverview, DateTime>((ref, month) async* {
   final today = ref.watch(todayProvider);
-  return ref.watch(budgetRepositoryProvider).watchOverview(monthKey(month), today: () => today);
+  final repo = ref.watch(budgetRepositoryProvider);
+  final period = await ref.watch(budgetPeriodForMonthProvider(month).future);
+  yield* repo.watchPeriodOverview(period, today: () => today);
 });
 
-/// [budgetOverviewProvider] untuk bulan berjalan (ikut [todayProvider]).
-final currentBudgetOverviewProvider = StreamProvider<BudgetOverview>((ref) {
+/// [budgetOverviewProvider] untuk periode berjalan (ikut
+/// [currentPeriodProvider]). Label: `o.period!.labelFor(o.today,
+/// markEstimate: true)`, sisa hari: `o.remainingDays`.
+final currentBudgetOverviewProvider = StreamProvider<BudgetOverview>((ref) async* {
   final today = ref.watch(todayProvider);
-  return ref.watch(budgetRepositoryProvider).watchOverview(monthKey(today), today: () => today);
+  final repo = ref.watch(budgetRepositoryProvider);
+  final period = await ref.watch(currentPeriodProvider.future);
+  yield* repo.watchPeriodOverview(period, today: () => today);
 });
 
 // ─── Target ──────────────────────────────────────────────────────────────
