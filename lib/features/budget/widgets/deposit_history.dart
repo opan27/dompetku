@@ -32,10 +32,12 @@ class _DepositHistoryState extends ConsumerState<DepositHistory> {
     );
     if (!ok || !mounted) return;
     setState(() => _busy = true);
-    final message = await ref.read(goalsControllerProvider).deleteDeposit(d);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    showBrutalSnack(context, message);
+    try {
+      final message = await ref.read(goalsControllerProvider).deleteDeposit(d);
+      if (mounted) showBrutalSnack(context, message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override

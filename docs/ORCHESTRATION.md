@@ -57,7 +57,7 @@ Agent utama bertindak sebagai **orkestrator**: membaca file ini, membagi task ke
 | T-24 | Layar Tersimpan (konfeti, streak, auto-kembali 4 dtk) | flutter-ui | T-13 | T-21 |
 | T-25 | Intro + langkah nama panggilan (hanya saat pertama kali) | flutter-ui | T-10 | T-21 |
 | T-26 | Ganti Dompi SVG → Rive (state machine mood) — opsional, boleh ditunda ke M4 | flutter-ui | T-06 | semua |
-| [ ] | **QA M2** | qa-reviewer | T-20–T-25 | — |
+| [x] | **QA M2** — LULUS 2026-12-10 (T-26 Rive ditunda; Q2-1..Q2-10 & Q2-13 diperbaiki; backlog M3: Q2-12 snackbar hapus setoran tertutup sheet, Q2-11 batas teks 1.3) | qa-reviewer | T-20–T-25 | — |
 
 ## M3 — Pintar
 

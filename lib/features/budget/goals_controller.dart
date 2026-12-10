@@ -132,6 +132,9 @@ class GoalsController {
       return 'Setoran $amount dihapus, uangnya balik ke ${d.fromWallet?.name ?? 'dompet asal'}.';
     } on DataException catch (e) {
       return e.message;
+    } catch (_) {
+      // Error tak terduga (mis. SQLite): tetap kembalikan pesan supaya tombol tidak macet.
+      return 'Waduh, setorannya gagal dihapus. Coba lagi ya.';
     }
   }
 
