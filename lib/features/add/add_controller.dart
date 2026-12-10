@@ -104,6 +104,9 @@ class AddState {
 
 const Object _keep = Object();
 
+/// Hasil [AddController.save]: `id` transaksi kalau berhasil, `error` kalau gagal.
+typedef AddSaveResult = ({int? id, String? error});
+
 /// Controller per layar; argumen = id transaksi (null = catat baru).
 /// Kunci [addControllerProvider]. [txId] diisi = edit transaksi. Untuk catat
 /// baru, [type] & [walletId] boleh diisi sebagai isian awal (mis. aksi
@@ -209,16 +212,19 @@ class AddController extends AutoDisposeFamilyAsyncNotifier<AddState, AddArgs> {
     if (s != null) state = AsyncData(s.copyWith(note: note));
   }
 
-  /// Simpan lewat repository. Mengembalikan null kalau berhasil, atau pesan
-  /// error (Bahasa Indonesia, apa adanya dari repository) kalau gagal.
-  Future<String?> save() async {
+  /// Simpan lewat repository. Berhasil → `id` transaksi (baru atau yang
+  /// diedit); gagal → `error` (Bahasa Indonesia, apa adanya dari repository).
+  /// Keduanya null kalau form belum bisa disimpan.
+  Future<AddSaveResult> save() async {
     final s = state.valueOrNull;
-    if (s == null || !s.canSave) return null;
+    if (s == null || !s.canSave) return (id: null, error: null);
     state = AsyncData(s.copyWith(saving: true));
     try {
       final note = s.note.trim();
       final o = s.original;
+      final int id;
       if (o != null) {
+        id = o.id;
         await _repo.update(o.copyWith(
           type: s.type,
           amount: s.amount,
@@ -229,17 +235,17 @@ class AddController extends AutoDisposeFamilyAsyncNotifier<AddState, AddArgs> {
           date: s.date,
         ));
       } else if (s.isTransfer) {
-        await _repo.transfer(
+        id = await _repo.transfer(
             fromWalletId: s.walletId!, toWalletId: s.toWalletId!, amount: s.amount, note: note, date: s.date);
       } else {
-        await _repo.add(
+        id = await _repo.add(
             type: s.type, amount: s.amount, walletId: s.walletId!, categoryId: s.categoryId, note: note, date: s.date);
       }
-      return null;
+      return (id: id, error: null);
     } on DataException catch (e) {
-      return e.message;
+      return (id: null, error: e.message);
     } catch (_) {
-      return addUnknownError;
+      return (id: null, error: addUnknownError);
     } finally {
       final now = state.valueOrNull;
       if (now != null) state = AsyncData(now.copyWith(saving: false));

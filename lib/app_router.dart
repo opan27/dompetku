@@ -15,6 +15,7 @@ import 'features/history/history_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/lock/app_lock_controller.dart';
 import 'features/lock/pin_screen.dart';
+import 'features/saved/saved_screen.dart';
 import 'features/shell/app_shell.dart';
 import 'features/stats/stats_screen.dart';
 import 'features/wallets/wallets_screen.dart';
@@ -30,6 +31,7 @@ import 'features/wallets/wallets_screen.dart';
 /// /account              Akun           (tab 3)
 /// ── di luar shell (layar penuh, push di atas shell) ──
 /// /add                  Catat baru;  /add?id=12 = edit transaksi 12
+/// /saved?id=12          Tersimpan (setelah catat baru transaksi 12)
 /// /history              Riwayat
 /// /wallets              Dompet
 /// /categories           Kelola kategori
@@ -43,6 +45,7 @@ abstract final class AppRoutes {
   static const budget = '/budget';
   static const account = '/account';
   static const add = '/add';
+  static const savedPath = '/saved';
   static const history = '/history';
   static const wallets = '/wallets';
   static const categories = '/categories';
@@ -51,6 +54,9 @@ abstract final class AppRoutes {
 
   /// Path edit transaksi, mis. `context.push(AppRoutes.edit(12))`.
   static String edit(int txId) => '$add?id=$txId';
+
+  /// Path layar Tersimpan untuk transaksi [txId], mis. `/saved?id=12`.
+  static String saved(int txId) => '$savedPath?id=$txId';
 
   /// Urutan tab di nav bawah (indeks = indeks [BrutalBottomNav]).
   static const tabs = [home, stats, budget, account];
@@ -84,6 +90,12 @@ GoRouter buildRouter({String initialLocation = AppRoutes.lock, AppLockController
           initialType: _txType(state),
           walletId: _int(state, 'wallet') ?? _int(state, 'from'),
         ),
+      ),
+      // Tanpa id yang valid → Beranda.
+      GoRoute(
+        path: AppRoutes.savedPath,
+        redirect: (_, state) => _int(state, 'id') == null ? AppRoutes.home : null,
+        builder: (_, state) => SavedScreen(txId: _int(state, 'id')!),
       ),
       GoRoute(path: AppRoutes.history, builder: (_, state) => HistoryScreen(walletId: _int(state, 'wallet'))),
       _page(AppRoutes.wallets, const WalletsScreen()),

@@ -84,6 +84,12 @@ abstract final class AppRadius {
   static const quickAction = 18.0; // tombol cepat Beranda
   static const dashedButton = 18.0; // tombol garis putus "Tambah dompet"
   static const sheet = 24.0; // sudut atas bottom sheet
+  static const streakBox = 6.0; // kotak streak (Tersimpan)
+
+  // Statistik (docs/design/04-statistik.html)
+  static const statsBarTop = 10.0; // sudut atas batang grafik
+  static const statsBarBottom = 4.0; // sudut bawah batang grafik
+  static const statsTip = 8.0; // label nilai di atas batang terpilih
 }
 
 /// Jarak & padding.
@@ -110,6 +116,12 @@ abstract final class AppSpace {
   static const badgeMini = EdgeInsets.symmetric(horizontal: 6, vertical: 1); // badge AUTO
   static const bubble = EdgeInsets.symmetric(horizontal: 14, vertical: 10);
   static const field = EdgeInsets.symmetric(horizontal: 16);
+
+  // Statistik (docs/design/04-statistik.html)
+  static const statsSummary = EdgeInsets.symmetric(horizontal: 18, vertical: 16); // kartu total keluar
+  static const statsYearChip = EdgeInsets.symmetric(horizontal: 14, vertical: 8); // chip tahun di header
+  static const statsTip = EdgeInsets.symmetric(horizontal: 6, vertical: 2); // label nilai batang
+  static const statsBubbleLift = 18.0; // balon Dompi naik dari dasar baris
 }
 
 /// Ukuran komponen.
@@ -221,6 +233,29 @@ abstract final class AppSize {
   static const colorSwatch = 44.0; // bulatan pilihan warna
   static const swatchMark = 12.0; // titik hitam di warna terpilih
   static const chipMaxWidth = 170.0; // chip total di header Dompet
+
+  // Tersimpan (docs/design/07-tersimpan.html).
+  static const buttonPair = 58.0; // dua tombol berdampingan "Catat lagi" / "Ke beranda"
+  static const savedIcon = 44.0; // kotak ikon kategori di kartu ringkasan
+  static const progressMedium = 16.0; // progress budget di kartu Tersimpan
+  static const streakBox = 24.0; // tinggi kotak streak
+  static const streakDays = 7; // jumlah kotak streak
+  static const dompiSavedMin = 56.0; // Dompi disembunyikan kalau ruang tersisa lebih kecil dari ini
+  static const savedTextScaleMax = 1.3; // batas skala teks supaya tombol tetap terlihat tanpa scroll
+
+  // Budget & Target (docs/design/09-budget-target.html)
+  static const goalNameMaxLength = 40; // panjang nama target maksimal
+  static const goalDeadlineYears = 30; // tenggat paling jauh (tahun dari sekarang)
+  static const goalDefaultDeadlineDays = 90; // tanggal awal pemilih tenggat target baru
+
+  // Statistik (docs/design/04-statistik.html)
+  static const statsChart = 160.0; // tinggi area batang (label nilai + batang + nama bulan)
+  static const statsBarGap = 10.0; // jarak antar batang (jadi area sentuh, slot tetap >= 44)
+  static const statsBarMin = 6.0; // batang bernilai 0 tetap kelihatan
+  static const statsTipReserve = 28.0; // ruang label nilai di atas batang tertinggi (dikali skala teks)
+  static const statsProgress = 16.0; // progress "Paling banyak buat"
+  static const statsTopCategories = 5; // maks kategori teratas
+  static const statsMonthRow = 48.0; // baris chip bulan (area sentuh 44 + bayangan)
 }
 
 /// Durasi animasi.
@@ -238,6 +273,10 @@ abstract final class AppDuration {
   static const snack = Duration(seconds: 2); // snackbar info singkat (mis. "Tersimpan!")
   static const undo = Duration(seconds: 5); // snackbar "Urungkan" setelah hapus (PRD §5)
   static const debounce = Duration(milliseconds: 300); // jeda ketik sebelum cari (Riwayat)
+  static const savedAutoBack = Duration(seconds: 4); // Tersimpan → Beranda kalau tidak disentuh (PRD §6.5)
+  static const confettiMin = Duration(milliseconds: 2600); // satu kali jatuh, tercepat
+  static const confettiMax = Duration(milliseconds: 4200); // ... terlambat
+  static const confettiDelayMax = Duration(milliseconds: 2500); // jeda acak sebelum mulai jatuh
 }
 
 /// Parameter gerak (animasi) di luar durasi.
@@ -252,6 +291,10 @@ abstract final class AppMotion {
   static const disabledOpacity = 0.5; // elemen nonaktif tampil pudar
   static const shakeOffset = 10.0; // px, simpangan goyang kotak PIN
   static const shakeCycles = 3.0; // jumlah ayunan kiri-kanan
+  static const confettiCount = 18; // potongan konfeti (Tersimpan)
+  static const confettiFall = 900.0; // px, jarak jatuh minimal
+  static const confettiStart = 40.0; // px, mulai di atas layar
+  static const confettiSpinDeg = 540.0; // derajat putaran selama jatuh
 }
 
 /// Tipografi Lexend.
@@ -329,6 +372,16 @@ abstract final class AppText {
       fontFamily: family, fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ink); // kalimat saran
   static const link = TextStyle(
       fontFamily: family, fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.green); // "Lihat semua"
+
+  // Budget & Target (docs/design/09-budget-target.html)
+  static const goalPercent = TextStyle(
+      fontFamily: family, fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -0.5, color: AppColors.ink);
+
+  // Statistik (docs/design/04-statistik.html)
+  static const statsAmount = TextStyle(
+      fontFamily: family, fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: -1, color: AppColors.ink);
+  static const statsHint = TextStyle(
+      fontFamily: family, fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.muted); // "Tap batang ..."
 }
 
 /// Palet warna pilihan user (dompet, kategori). Urutan = urutan tampil.
@@ -340,5 +393,36 @@ abstract final class AppPalette {
     AppColors.peach,
     AppColors.pink,
     AppColors.butter,
+  ];
+
+  // Budget & Target (docs/design/09-budget-target.html)
+  /// Warna kartu target bergiliran (desain: mint lalu lilac).
+  static const goalCards = <Color>[
+    AppColors.mint,
+    AppColors.lilac,
+    AppColors.sky,
+    AppColors.peach,
+    AppColors.butter,
+    AppColors.pink,
+  ];
+
+  // Statistik (docs/design/04-statistik.html)
+  /// Warna batang 6 bulan (lama → baru); batang terpilih pakai [AppColors.green].
+  static const statsBars = <Color>[
+    AppColors.sky,
+    AppColors.lilac,
+    AppColors.pink,
+    AppColors.butter,
+    AppColors.peach,
+    AppColors.mint,
+  ];
+
+  /// Warna isi progress kategori teratas per peringkat.
+  static const statsRank = <Color>[
+    AppColors.orange,
+    AppColors.chartPurple,
+    AppColors.chartBlue,
+    AppColors.greenLight,
+    AppColors.red,
   ];
 }

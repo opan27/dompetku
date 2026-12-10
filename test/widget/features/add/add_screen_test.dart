@@ -2,6 +2,7 @@ import 'package:dompetku/core/widgets/widgets.dart';
 import 'package:dompetku/data/database.dart';
 import 'package:dompetku/features/add/add_controller.dart';
 import 'package:dompetku/features/add/add_screen.dart';
+import 'package:dompetku/features/saved/saved_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -35,9 +36,10 @@ void main() {
     expect(tx.note, 'Nasi padang');
     expect(tx.date, testNow);
     expect((await balances(c))[cash], -25000);
-    // Kembali ke halaman sebelumnya + snackbar singkat.
+    // Catat diganti layar Tersimpan (tanpa snackbar lama).
     expect(find.byType(AddScreen), findsNothing);
-    expect(find.text('Tersimpan! Gas terus!'), findsOneWidget);
+    expect(find.byType(SavedScreen), findsOneWidget);
+    expect(find.text('Tersimpan! Gas terus!'), findsNothing);
   });
 
   testWidgets('tambah pemasukan: kategori pemasukan & dompet lain, nominal hijau', (tester) async {

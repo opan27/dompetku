@@ -18,9 +18,12 @@ enum BrutalButtonVariant {
   final Color foreground;
 }
 
-/// Ukuran tombol: utama 60, sedang 56, sekunder 44.
+/// Ukuran tombol: utama 60, berpasangan 58, sedang 56, sekunder 44.
 enum BrutalButtonSize {
   large(AppSize.buttonPrimary, AppStroke.thick, AppShadow.lPlus, AppText.button),
+
+  /// Dua tombol berdampingan (Tersimpan): 58, teks 16/900.
+  pair(AppSize.buttonPair, AppStroke.thick, AppShadow.l, AppText.cardTitle),
   medium(AppSize.buttonMedium, AppStroke.thick, AppShadow.l, AppText.button),
   small(AppSize.buttonSecondary, AppStroke.medium, AppShadow.m, AppText.buttonSmall);
 
@@ -43,6 +46,7 @@ class BrutalButton extends StatelessWidget {
     this.expand = true,
     this.color,
     this.semanticLabel,
+    this.singleLine = false,
   });
 
   final String label;
@@ -62,10 +66,17 @@ class BrutalButton extends StatelessWidget {
   final Color? color;
   final String? semanticLabel;
 
+  /// `true` = label tetap satu baris; kalau tidak muat (tombol sempit, teks
+  /// sistem besar) label dikecilkan, bukan turun baris.
+  final bool singleLine;
+
   @override
   Widget build(BuildContext context) {
     final fg = variant.foreground;
-    final text = Text(label, style: size.textStyle.copyWith(color: fg), textAlign: TextAlign.center);
+    final style = size.textStyle.copyWith(color: fg);
+    final text = singleLine
+        ? FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: style, maxLines: 1, softWrap: false))
+        : Text(label, style: style, textAlign: TextAlign.center);
     return BrutalPressable(
       onPressed: onPressed,
       color: color ?? variant.background,

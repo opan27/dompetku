@@ -6,6 +6,7 @@ import '../../../app_router.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/providers.dart';
+import '../../saved/saved_controller.dart';
 import '../add_controller.dart';
 import 'note_sheet.dart';
 
@@ -79,16 +80,22 @@ Future<void> editAddNote(BuildContext context, WidgetRef ref, AddArgs args, Stri
   if (note != null) ref.read(addControllerProvider(args).notifier).setNote(note);
 }
 
-/// Simpan → kembali + snackbar singkat; gagal → tampilkan pesan repository.
+/// Simpan transaksi baru → layar Tersimpan (menggantikan Catat); edit →
+/// kembali + snackbar singkat; gagal → tampilkan pesan repository.
 Future<void> saveAdd(BuildContext context, WidgetRef ref, AddArgs args) async {
   final messenger = ScaffoldMessenger.of(context);
-  final error = await ref.read(addControllerProvider(args).notifier).save();
+  final (:id, :error) = await ref.read(addControllerProvider(args).notifier).save();
   if (error != null) {
     showAddSnack(messenger, error);
     return;
   }
-  showAddSnack(messenger, args.txId == null ? 'Tersimpan! Gas terus!' : 'Perubahan tersimpan!');
-  if (context.mounted) closeAddScreen(context);
+  if (id == null || !context.mounted) return;
+  if (args.txId == null) {
+    openSavedScreen(context, id);
+    return;
+  }
+  showAddSnack(messenger, 'Perubahan tersimpan!');
+  closeAddScreen(context);
 }
 
 /// Konfirmasi → hapus → kembali + snackbar "Urungkan" 5 detik.
