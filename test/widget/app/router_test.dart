@@ -2,10 +2,13 @@ import 'package:dompetku/app_router.dart';
 import 'package:dompetku/core/widgets/widgets.dart';
 import 'package:dompetku/features/account/account_screen.dart';
 import 'package:dompetku/features/add/add_screen.dart';
+import 'package:dompetku/features/auto_capture/auto_capture_screen.dart';
 import 'package:dompetku/features/backup/backup_screen.dart';
+import 'package:dompetku/features/bills/bills_screen.dart';
 import 'package:dompetku/features/budget/budget_screen.dart';
 import 'package:dompetku/features/categories/categories_screen.dart';
 import 'package:dompetku/features/debts/debts_screen.dart';
+import 'package:dompetku/features/export/export_screen.dart';
 import 'package:dompetku/features/dev/gallery_screen.dart';
 import 'package:dompetku/features/history/history_screen.dart';
 import 'package:dompetku/features/home/home_screen.dart';
@@ -35,6 +38,9 @@ void main() {
     AppRoutes.debts: DebtsScreen,
     AppRoutes.categories: CategoriesScreen,
     AppRoutes.backup: BackupScreen,
+    AppRoutes.bills: BillsScreen,
+    AppRoutes.autoCapture: AutoCaptureScreen,
+    AppRoutes.export: ExportScreen,
     AppRoutes.gallery: GalleryScreen,
   };
   const shellRoutes = {AppRoutes.home, AppRoutes.stats, AppRoutes.budget, AppRoutes.account};

@@ -7,6 +7,8 @@ import 'app_router.dart';
 import 'core/theme.dart';
 import 'data/providers.dart';
 import 'features/lock/app_lock_controller.dart';
+import 'services/notif/notif_ingest.dart';
+import 'services/reminders/reminder_sync.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,7 +19,9 @@ Future<void> main() async {
 /// Root app. Juga memantau siklus hidup app:
 /// - saat kembali dibuka (resumed), tanggal "hari ini" dibaca ulang karena
 ///   Timer tengah malam bisa terlewat selama app di background;
-/// - auto-lock: di background ≥ 60 dtk → kunci lagi ([AppLockController]).
+/// - auto-lock: di background ≥ 60 dtk → kunci lagi ([AppLockController]);
+/// - sinkron pengingat tagihan & pipa notifikasi → draft berjalan selama app
+///   hidup; saat resumed, antrean notifikasi dikuras.
 class DompetkuApp extends ConsumerStatefulWidget {
   const DompetkuApp({super.key});
 
@@ -30,6 +34,9 @@ class _DompetkuAppState extends ConsumerState<DompetkuApp> with WidgetsBindingOb
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Penggerak latar: pengingat jatuh tempo (T-31) & catat otomatis (T-33).
+    ref.listenManual(reminderSyncRunnerProvider, (_, __) {});
+    ref.listenManual(notifIngestRunnerProvider, (_, __) {});
   }
 
   @override
@@ -43,6 +50,7 @@ class _DompetkuAppState extends ConsumerState<DompetkuApp> with WidgetsBindingOb
     ref.read(appLockProvider).handleLifecycle(state);
     if (state == AppLifecycleState.resumed) {
       ref.read(todayProvider.notifier).refresh();
+      ref.read(notifIngestProvider).drain();
     }
   }
 
