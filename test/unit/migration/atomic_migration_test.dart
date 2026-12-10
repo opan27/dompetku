@@ -104,13 +104,13 @@ void main() {
       schema.rawDatabase
           .execute('DELETE FROM transactions WHERE wallet_id = 99');
       final db = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(db, 3);
+      await verifier.migrateAndValidate(db, 4);
       expect((await db.select(db.transactions).get()).map((t) => t.amount),
           [25000]);
       final fk = await db.customSelect('PRAGMA foreign_keys').getSingle();
       expect(fk.read<int>('foreign_keys'), 1);
       await db.close();
-      expect(userVersion(schema), 3);
+      expect(userVersion(schema), 4);
     });
   });
 
@@ -136,7 +136,7 @@ void main() {
 
         // Buka ulang tanpa hook: tidak ada "duplicate column", skema valid.
         final db = AppDatabase(schema.newConnection());
-        await verifier.migrateAndValidate(db, 3);
+        await verifier.migrateAndValidate(db, 4);
         final cats = await db.select(db.categories).get();
         expect(cats.single.sortOrder, 5);
         expect((await db.select(db.transactions).get()).map((t) => t.amount),
@@ -163,7 +163,7 @@ void main() {
       expect(tables(schema), isNot(contains('goal_deposits')));
 
       final db = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(db, 3);
+      await verifier.migrateAndValidate(db, 4);
       expect((await db.select(db.wallets).getSingle()).name, 'Cash');
       await db.close();
     });
@@ -175,7 +175,7 @@ void main() {
         'urutan kategori user tidak direset', () async {
       final schema = await seededV2();
       final first = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(first, 3);
+      await verifier.migrateAndValidate(first, 4);
       await first.customStatement('UPDATE categories SET sort_order = 42');
       await first.close();
 
@@ -183,7 +183,7 @@ void main() {
       schema.rawDatabase.execute('PRAGMA user_version = 2');
 
       final again = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(again, 3);
+      await verifier.migrateAndValidate(again, 4);
       expect((await again.select(again.categories).getSingle()).sortOrder, 42);
       expect(
           (await again.select(again.transactions).get()).map((t) => t.amount),
@@ -196,9 +196,9 @@ void main() {
       final schema = await verifier.schemaAt(2);
       schema.rawDatabase.execute('PRAGMA user_version = 1');
       final db = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(db, 3);
+      await verifier.migrateAndValidate(db, 4);
       await db.close();
-      expect(userVersion(schema), 3);
+      expect(userVersion(schema), 4);
     });
 
     test('user_version di-commit bersama skema (di dalam transaksi)', () async {
@@ -211,10 +211,10 @@ void main() {
             versionAtCheck = userVersion(schema);
           }
         };
-      await verifier.migrateAndValidate(db, 3);
+      await verifier.migrateAndValidate(db, 4);
       await db.close();
       expect(versionAtCheck, 2);
-      expect(userVersion(schema), 3);
+      expect(userVersion(schema), 4);
     });
   });
 }

@@ -26,6 +26,7 @@ export 'repositories/goal_repository.dart';
 export 'repositories/settings_repository.dart';
 export 'repositories/transaction_repository.dart';
 export 'repositories/wallet_repository.dart';
+export 'wallet_templates.dart';
 
 // ─── Inti ────────────────────────────────────────────────────────────────
 
@@ -141,9 +142,15 @@ final walletChoicesProvider =
           .toList());
 });
 
-/// Total saldo dompet aktif.
+/// Total saldo dompet aktif **non-paylater** (kartu "Saldo", PRD §5).
 final totalBalanceProvider = StreamProvider<int>(
     (ref) => ref.watch(walletRepositoryProvider).watchTotalBalance());
+
+/// Saldo + utang paylater + uang bebas + sisa limit (Beranda §6.3).
+/// Tampilkan baris "Utang paylater"/"Uang bebas" jika `paylaterDebt > 0`,
+/// "Sisa limit" jika `remainingLimit != null`.
+final balanceSummaryProvider = StreamProvider<BalanceSummary>(
+    (ref) => ref.watch(walletRepositoryProvider).watchBalanceSummary());
 
 // ─── Transaksi ───────────────────────────────────────────────────────────
 

@@ -9,7 +9,11 @@ enum TxType { expense, income, transfer }
 
 enum TxSource { manual, auto, ocr } // auto = dari notifikasi, ocr = scan struk
 
-enum WalletKind { cash, bank, ewallet }
+// Nilai baru selalu ditambah DI AKHIR (intEnum menyimpan index).
+enum WalletKind { cash, bank, ewallet, paylater }
+
+/// Status draft hasil parse notifikasi (v4).
+enum NotifDraftStatus { pending, saved, dismissed }
 
 enum DebtDirection { theyOweMe, iOwe }
 
@@ -21,6 +25,18 @@ class Wallets extends Table {
   IntColumn get initialBalance => integer().withDefault(const Constant(0))();
   TextColumn get color => text().withDefault(const Constant('#C9F2D0'))();
   BoolColumn get archived => boolean().withDefault(const Constant(false))();
+
+  /// Limit kredit paylater (v4), opsional; null untuk jenis lain.
+  IntColumn get creditLimit => integer()
+      .nullable()
+      // ignore: recursive_getters
+      .check(creditLimit.isBiggerThanValue(0))();
+
+  /// Tanggal jatuh tempo tagihan paylater 1–28 (v4); null untuk jenis lain.
+  IntColumn get dueDay => integer()
+      .nullable()
+      // ignore: recursive_getters
+      .check(dueDay.isBetweenValues(1, 28))();
 }
 
 class Categories extends Table {
@@ -133,6 +149,60 @@ class Settings extends Table {
   Set<Column> get primaryKey => {key};
 }
 
+/// Aplikasi yang notifikasinya dibaca + pemetaan ke dompet (v4).
+class NotifSources extends Table {
+  TextColumn get packageName => text()();
+  TextColumn get appLabel => text()();
+  IntColumn get walletId => integer()
+      .nullable()
+      .references(Wallets, #id, onDelete: KeyAction.setNull)();
+  BoolColumn get enabled => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column> get primaryKey => {packageName};
+}
+
+/// Hasil parse notifikasi, menunggu konfirmasi user (v4).
+@TableIndex(name: 'idx_notif_drafts_status', columns: {#status})
+class NotifDrafts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get packageName => text()();
+  TextColumn get title => text()();
+  TextColumn get body => text()();
+  DateTimeColumn get postedAt => dateTime()();
+  // Hanya expense (0) atau income (1).
+  IntColumn get type => intEnum<TxType>()
+      // ignore: recursive_getters
+      .check(type.isBetweenValues(0, 1))();
+  IntColumn get amount => integer()
+      // ignore: recursive_getters
+      .check(amount.isBiggerThanValue(0))();
+  TextColumn get counterparty => text().nullable()();
+  IntColumn get walletId => integer()
+      .nullable()
+      .references(Wallets, #id, onDelete: KeyAction.setNull)();
+  IntColumn get categoryId => integer()
+      .nullable()
+      .references(Categories, #id, onDelete: KeyAction.setNull)();
+  IntColumn get status =>
+      intEnum<NotifDraftStatus>().withDefault(const Constant(0))();
+  IntColumn get txId => integer()
+      .nullable()
+      .references(Transactions, #id, onDelete: KeyAction.setNull)();
+  TextColumn get dedupeKey => text().unique()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// Rekaman teks mentah notifikasi (mode "Rekam notifikasi", v4).
+@TableIndex(name: 'idx_notif_records_posted_at', columns: {#postedAt})
+class NotifRecords extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get packageName => text()();
+  TextColumn get title => text()();
+  TextColumn get body => text()();
+  DateTimeColumn get postedAt => dateTime()();
+}
+
 // ─── Database ────────────────────────────────────────────────────────────
 @DriftDatabase(tables: [
   Wallets,
@@ -145,6 +215,9 @@ class Settings extends Table {
   DebtPayments,
   RecurringBills,
   Settings,
+  NotifSources,
+  NotifDrafts,
+  NotifRecords,
 ])
 class AppDatabase extends _$AppDatabase {
   /// [executor] opsional, untuk test (mis. `NativeDatabase.memory()`).
@@ -160,7 +233,7 @@ class AppDatabase extends _$AppDatabase {
             ));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -179,6 +252,7 @@ class AppDatabase extends _$AppDatabase {
             await transaction(() async {
               if (from < 2) await _migrateToV2(m);
               if (from < 3) await _migrateToV3(m);
+              if (from < 4) await _migrateToV4(m);
               await _migrationHook('foreign_key_check');
               final broken =
                   await customSelect('PRAGMA foreign_key_check').get();
@@ -248,6 +322,31 @@ class AppDatabase extends _$AppDatabase {
     // alterTable menyalin data & membuat ulang index transaksi.
     await m.alterTable(TableMigration(transactions));
     await _migrationHook('v3:rebuild');
+  }
+
+  /// v3 → v4: dompet paylater (`credit_limit`, `due_day`; nilai enum baru
+  /// `paylater` = index 3 tidak butuh perubahan data) dan tabel catat
+  /// otomatis dari notifikasi. Idempoten: kolom hanya ditambah jika belum
+  /// ada, tabel `IF NOT EXISTS`, index hanya jika belum ada.
+  Future<void> _migrateToV4(Migrator m) async {
+    // ADD COLUMN nullable + CHECK didukung SQLite; baris lama bernilai NULL
+    // sehingga lolos CHECK.
+    if (!await _hasColumn('wallets', 'credit_limit')) {
+      await m.addColumn(wallets, wallets.creditLimit);
+    }
+    await _migrationHook('v4:addColumn');
+    if (!await _hasColumn('wallets', 'due_day')) {
+      await m.addColumn(wallets, wallets.dueDay);
+    }
+    await m.createTable(notifSources);
+    await m.createTable(notifDrafts);
+    await m.createTable(notifRecords);
+    await _migrationHook('v4:tables');
+    for (final index in [idxNotifDraftsStatus, idxNotifRecordsPostedAt]) {
+      if (!await _exists('index', index.entityName)) {
+        await m.createIndex(index);
+      }
+    }
   }
 
   Future<bool> _exists(String type, String name) async {
@@ -367,6 +466,9 @@ class AppDatabase extends _$AppDatabase {
   Future<void> resetAllData() => transaction(() async {
         // Anak dulu supaya FK tidak dilanggar.
         for (final TableInfo t in [
+          notifDrafts,
+          notifRecords,
+          notifSources,
           goalDeposits,
           debtPayments,
           recurringBills,

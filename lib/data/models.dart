@@ -45,6 +45,93 @@ class WalletWithBalance {
 
   int get id => wallet.id;
   String get name => wallet.name;
+
+  /// Dompet jenis paylater (saldo minus = utang, bukan "saldo minus").
+  bool get isPaylater => wallet.kind == WalletKind.paylater;
+
+  /// Utang paylater = −saldo jika paylater & saldo minus, selain itu 0.
+  int get debt => isPaylater && balance < 0 ? -balance : 0;
+
+  /// Sisa limit = creditLimit − utang (minimum 0); null jika bukan paylater
+  /// atau limit tidak diisi.
+  int? get remainingLimit {
+    final limit = wallet.creditLimit;
+    if (!isPaylater || limit == null) return null;
+    final left = limit - debt;
+    return left < 0 ? 0 : left;
+  }
+
+  /// Saldo minus yang perlu diperingatkan (Dompi panik). Paylater yang
+  /// minus TIDAK dihitung (PRD §5 Paylater).
+  bool get isOverdrawn => !isPaylater && balance < 0;
+}
+
+/// Ringkasan saldo Beranda (PRD §5 Aturan bisnis & §6.3). Hanya dompet
+/// yang tidak diarsipkan.
+class BalanceSummary {
+  const BalanceSummary({
+    required this.saldo,
+    required this.paylaterDebt,
+    required this.remainingLimit,
+    required this.hasPaylater,
+  });
+
+  /// Hitung dari daftar dompet aktif (dompet arsip diabaikan).
+  factory BalanceSummary.fromWallets(Iterable<WalletWithBalance> wallets) {
+    var saldo = 0;
+    var debt = 0;
+    int? remaining;
+    var hasPaylater = false;
+    for (final w in wallets) {
+      if (w.wallet.archived) continue;
+      if (!w.isPaylater) {
+        saldo += w.balance;
+        continue;
+      }
+      hasPaylater = true;
+      debt += w.debt;
+      final r = w.remainingLimit;
+      if (r != null) remaining = (remaining ?? 0) + r;
+    }
+    return BalanceSummary(
+      saldo: saldo,
+      paylaterDebt: debt,
+      remainingLimit: remaining,
+      hasPaylater: hasPaylater,
+    );
+  }
+
+  /// Σ saldo dompet non-paylater (kartu "Saldo").
+  final int saldo;
+
+  /// Σ utang dompet paylater (≥ 0).
+  final int paylaterDebt;
+
+  /// Σ sisa limit dompet paylater yang limitnya diisi; null jika tidak ada.
+  final int? remainingLimit;
+
+  /// Ada dompet paylater aktif (walau belum berutang).
+  final bool hasPaylater;
+
+  /// Uang bebas = saldo − utang paylater (bisa minus).
+  int get freeMoney => saldo - paylaterDebt;
+
+  @override
+  bool operator ==(Object other) =>
+      other is BalanceSummary &&
+      other.saldo == saldo &&
+      other.paylaterDebt == paylaterDebt &&
+      other.remainingLimit == remainingLimit &&
+      other.hasPaylater == hasPaylater;
+
+  @override
+  int get hashCode =>
+      Object.hash(saldo, paylaterDebt, remainingLimit, hasPaylater);
+
+  @override
+  String toString() => 'BalanceSummary(saldo: $saldo, paylaterDebt: '
+      '$paylaterDebt, remainingLimit: $remainingLimit, hasPaylater: '
+      '$hasPaylater)';
 }
 
 // ─── Transaksi ───────────────────────────────────────────────────────────

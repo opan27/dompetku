@@ -55,9 +55,24 @@ class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('CHECK ("archived" IN (0, 1))'),
       defaultValue: const Constant(false));
+  static const VerificationMeta _creditLimitMeta =
+      const VerificationMeta('creditLimit');
+  @override
+  late final GeneratedColumn<int> creditLimit = GeneratedColumn<int>(
+      'credit_limit', aliasedName, true,
+      check: () => ComparableExpr(creditLimit).isBiggerThanValue(0),
+      type: DriftSqlType.int,
+      requiredDuringInsert: false);
+  static const VerificationMeta _dueDayMeta = const VerificationMeta('dueDay');
+  @override
+  late final GeneratedColumn<int> dueDay = GeneratedColumn<int>(
+      'due_day', aliasedName, true,
+      check: () => ComparableExpr(dueDay).isBetweenValues(1, 28),
+      type: DriftSqlType.int,
+      requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns =>
-      [id, name, kind, initialBalance, color, archived];
+      [id, name, kind, initialBalance, color, archived, creditLimit, dueDay];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -91,6 +106,16 @@ class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
       context.handle(_archivedMeta,
           archived.isAcceptableOrUnknown(data['archived']!, _archivedMeta));
     }
+    if (data.containsKey('credit_limit')) {
+      context.handle(
+          _creditLimitMeta,
+          creditLimit.isAcceptableOrUnknown(
+              data['credit_limit']!, _creditLimitMeta));
+    }
+    if (data.containsKey('due_day')) {
+      context.handle(_dueDayMeta,
+          dueDay.isAcceptableOrUnknown(data['due_day']!, _dueDayMeta));
+    }
     return context;
   }
 
@@ -112,6 +137,10 @@ class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
           .read(DriftSqlType.string, data['${effectivePrefix}color'])!,
       archived: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}archived'])!,
+      creditLimit: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}credit_limit']),
+      dueDay: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}due_day']),
     );
   }
 
@@ -131,13 +160,21 @@ class Wallet extends DataClass implements Insertable<Wallet> {
   final int initialBalance;
   final String color;
   final bool archived;
+
+  /// Limit kredit paylater (v4), opsional; null untuk jenis lain.
+  final int? creditLimit;
+
+  /// Tanggal jatuh tempo tagihan paylater 1–28 (v4); null untuk jenis lain.
+  final int? dueDay;
   const Wallet(
       {required this.id,
       required this.name,
       required this.kind,
       required this.initialBalance,
       required this.color,
-      required this.archived});
+      required this.archived,
+      this.creditLimit,
+      this.dueDay});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -149,6 +186,12 @@ class Wallet extends DataClass implements Insertable<Wallet> {
     map['initial_balance'] = Variable<int>(initialBalance);
     map['color'] = Variable<String>(color);
     map['archived'] = Variable<bool>(archived);
+    if (!nullToAbsent || creditLimit != null) {
+      map['credit_limit'] = Variable<int>(creditLimit);
+    }
+    if (!nullToAbsent || dueDay != null) {
+      map['due_day'] = Variable<int>(dueDay);
+    }
     return map;
   }
 
@@ -160,6 +203,11 @@ class Wallet extends DataClass implements Insertable<Wallet> {
       initialBalance: Value(initialBalance),
       color: Value(color),
       archived: Value(archived),
+      creditLimit: creditLimit == null && nullToAbsent
+          ? const Value.absent()
+          : Value(creditLimit),
+      dueDay:
+          dueDay == null && nullToAbsent ? const Value.absent() : Value(dueDay),
     );
   }
 
@@ -174,6 +222,8 @@ class Wallet extends DataClass implements Insertable<Wallet> {
       initialBalance: serializer.fromJson<int>(json['initialBalance']),
       color: serializer.fromJson<String>(json['color']),
       archived: serializer.fromJson<bool>(json['archived']),
+      creditLimit: serializer.fromJson<int?>(json['creditLimit']),
+      dueDay: serializer.fromJson<int?>(json['dueDay']),
     );
   }
   @override
@@ -186,6 +236,8 @@ class Wallet extends DataClass implements Insertable<Wallet> {
       'initialBalance': serializer.toJson<int>(initialBalance),
       'color': serializer.toJson<String>(color),
       'archived': serializer.toJson<bool>(archived),
+      'creditLimit': serializer.toJson<int?>(creditLimit),
+      'dueDay': serializer.toJson<int?>(dueDay),
     };
   }
 
@@ -195,7 +247,9 @@ class Wallet extends DataClass implements Insertable<Wallet> {
           WalletKind? kind,
           int? initialBalance,
           String? color,
-          bool? archived}) =>
+          bool? archived,
+          Value<int?> creditLimit = const Value.absent(),
+          Value<int?> dueDay = const Value.absent()}) =>
       Wallet(
         id: id ?? this.id,
         name: name ?? this.name,
@@ -203,6 +257,8 @@ class Wallet extends DataClass implements Insertable<Wallet> {
         initialBalance: initialBalance ?? this.initialBalance,
         color: color ?? this.color,
         archived: archived ?? this.archived,
+        creditLimit: creditLimit.present ? creditLimit.value : this.creditLimit,
+        dueDay: dueDay.present ? dueDay.value : this.dueDay,
       );
   Wallet copyWithCompanion(WalletsCompanion data) {
     return Wallet(
@@ -214,6 +270,9 @@ class Wallet extends DataClass implements Insertable<Wallet> {
           : this.initialBalance,
       color: data.color.present ? data.color.value : this.color,
       archived: data.archived.present ? data.archived.value : this.archived,
+      creditLimit:
+          data.creditLimit.present ? data.creditLimit.value : this.creditLimit,
+      dueDay: data.dueDay.present ? data.dueDay.value : this.dueDay,
     );
   }
 
@@ -225,14 +284,16 @@ class Wallet extends DataClass implements Insertable<Wallet> {
           ..write('kind: $kind, ')
           ..write('initialBalance: $initialBalance, ')
           ..write('color: $color, ')
-          ..write('archived: $archived')
+          ..write('archived: $archived, ')
+          ..write('creditLimit: $creditLimit, ')
+          ..write('dueDay: $dueDay')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, kind, initialBalance, color, archived);
+  int get hashCode => Object.hash(
+      id, name, kind, initialBalance, color, archived, creditLimit, dueDay);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -242,7 +303,9 @@ class Wallet extends DataClass implements Insertable<Wallet> {
           other.kind == this.kind &&
           other.initialBalance == this.initialBalance &&
           other.color == this.color &&
-          other.archived == this.archived);
+          other.archived == this.archived &&
+          other.creditLimit == this.creditLimit &&
+          other.dueDay == this.dueDay);
 }
 
 class WalletsCompanion extends UpdateCompanion<Wallet> {
@@ -252,6 +315,8 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
   final Value<int> initialBalance;
   final Value<String> color;
   final Value<bool> archived;
+  final Value<int?> creditLimit;
+  final Value<int?> dueDay;
   const WalletsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -259,6 +324,8 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
     this.initialBalance = const Value.absent(),
     this.color = const Value.absent(),
     this.archived = const Value.absent(),
+    this.creditLimit = const Value.absent(),
+    this.dueDay = const Value.absent(),
   });
   WalletsCompanion.insert({
     this.id = const Value.absent(),
@@ -267,6 +334,8 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
     this.initialBalance = const Value.absent(),
     this.color = const Value.absent(),
     this.archived = const Value.absent(),
+    this.creditLimit = const Value.absent(),
+    this.dueDay = const Value.absent(),
   })  : name = Value(name),
         kind = Value(kind);
   static Insertable<Wallet> custom({
@@ -276,6 +345,8 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
     Expression<int>? initialBalance,
     Expression<String>? color,
     Expression<bool>? archived,
+    Expression<int>? creditLimit,
+    Expression<int>? dueDay,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -284,6 +355,8 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
       if (initialBalance != null) 'initial_balance': initialBalance,
       if (color != null) 'color': color,
       if (archived != null) 'archived': archived,
+      if (creditLimit != null) 'credit_limit': creditLimit,
+      if (dueDay != null) 'due_day': dueDay,
     });
   }
 
@@ -293,7 +366,9 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
       Value<WalletKind>? kind,
       Value<int>? initialBalance,
       Value<String>? color,
-      Value<bool>? archived}) {
+      Value<bool>? archived,
+      Value<int?>? creditLimit,
+      Value<int?>? dueDay}) {
     return WalletsCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
@@ -301,6 +376,8 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
       initialBalance: initialBalance ?? this.initialBalance,
       color: color ?? this.color,
       archived: archived ?? this.archived,
+      creditLimit: creditLimit ?? this.creditLimit,
+      dueDay: dueDay ?? this.dueDay,
     );
   }
 
@@ -326,6 +403,12 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
     if (archived.present) {
       map['archived'] = Variable<bool>(archived.value);
     }
+    if (creditLimit.present) {
+      map['credit_limit'] = Variable<int>(creditLimit.value);
+    }
+    if (dueDay.present) {
+      map['due_day'] = Variable<int>(dueDay.value);
+    }
     return map;
   }
 
@@ -337,7 +420,9 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
           ..write('kind: $kind, ')
           ..write('initialBalance: $initialBalance, ')
           ..write('color: $color, ')
-          ..write('archived: $archived')
+          ..write('archived: $archived, ')
+          ..write('creditLimit: $creditLimit, ')
+          ..write('dueDay: $dueDay')
           ..write(')'))
         .toString();
   }
@@ -3221,6 +3306,1276 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
   }
 }
 
+class $NotifSourcesTable extends NotifSources
+    with TableInfo<$NotifSourcesTable, NotifSource> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NotifSourcesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _packageNameMeta =
+      const VerificationMeta('packageName');
+  @override
+  late final GeneratedColumn<String> packageName = GeneratedColumn<String>(
+      'package_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _appLabelMeta =
+      const VerificationMeta('appLabel');
+  @override
+  late final GeneratedColumn<String> appLabel = GeneratedColumn<String>(
+      'app_label', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _walletIdMeta =
+      const VerificationMeta('walletId');
+  @override
+  late final GeneratedColumn<int> walletId = GeneratedColumn<int>(
+      'wallet_id', aliasedName, true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES wallets (id) ON DELETE SET NULL'));
+  static const VerificationMeta _enabledMeta =
+      const VerificationMeta('enabled');
+  @override
+  late final GeneratedColumn<bool> enabled = GeneratedColumn<bool>(
+      'enabled', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("enabled" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  @override
+  List<GeneratedColumn> get $columns =>
+      [packageName, appLabel, walletId, enabled];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'notif_sources';
+  @override
+  VerificationContext validateIntegrity(Insertable<NotifSource> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('package_name')) {
+      context.handle(
+          _packageNameMeta,
+          packageName.isAcceptableOrUnknown(
+              data['package_name']!, _packageNameMeta));
+    } else if (isInserting) {
+      context.missing(_packageNameMeta);
+    }
+    if (data.containsKey('app_label')) {
+      context.handle(_appLabelMeta,
+          appLabel.isAcceptableOrUnknown(data['app_label']!, _appLabelMeta));
+    } else if (isInserting) {
+      context.missing(_appLabelMeta);
+    }
+    if (data.containsKey('wallet_id')) {
+      context.handle(_walletIdMeta,
+          walletId.isAcceptableOrUnknown(data['wallet_id']!, _walletIdMeta));
+    }
+    if (data.containsKey('enabled')) {
+      context.handle(_enabledMeta,
+          enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {packageName};
+  @override
+  NotifSource map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NotifSource(
+      packageName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}package_name'])!,
+      appLabel: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}app_label'])!,
+      walletId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}wallet_id']),
+      enabled: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}enabled'])!,
+    );
+  }
+
+  @override
+  $NotifSourcesTable createAlias(String alias) {
+    return $NotifSourcesTable(attachedDatabase, alias);
+  }
+}
+
+class NotifSource extends DataClass implements Insertable<NotifSource> {
+  final String packageName;
+  final String appLabel;
+  final int? walletId;
+  final bool enabled;
+  const NotifSource(
+      {required this.packageName,
+      required this.appLabel,
+      this.walletId,
+      required this.enabled});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['package_name'] = Variable<String>(packageName);
+    map['app_label'] = Variable<String>(appLabel);
+    if (!nullToAbsent || walletId != null) {
+      map['wallet_id'] = Variable<int>(walletId);
+    }
+    map['enabled'] = Variable<bool>(enabled);
+    return map;
+  }
+
+  NotifSourcesCompanion toCompanion(bool nullToAbsent) {
+    return NotifSourcesCompanion(
+      packageName: Value(packageName),
+      appLabel: Value(appLabel),
+      walletId: walletId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(walletId),
+      enabled: Value(enabled),
+    );
+  }
+
+  factory NotifSource.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NotifSource(
+      packageName: serializer.fromJson<String>(json['packageName']),
+      appLabel: serializer.fromJson<String>(json['appLabel']),
+      walletId: serializer.fromJson<int?>(json['walletId']),
+      enabled: serializer.fromJson<bool>(json['enabled']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'packageName': serializer.toJson<String>(packageName),
+      'appLabel': serializer.toJson<String>(appLabel),
+      'walletId': serializer.toJson<int?>(walletId),
+      'enabled': serializer.toJson<bool>(enabled),
+    };
+  }
+
+  NotifSource copyWith(
+          {String? packageName,
+          String? appLabel,
+          Value<int?> walletId = const Value.absent(),
+          bool? enabled}) =>
+      NotifSource(
+        packageName: packageName ?? this.packageName,
+        appLabel: appLabel ?? this.appLabel,
+        walletId: walletId.present ? walletId.value : this.walletId,
+        enabled: enabled ?? this.enabled,
+      );
+  NotifSource copyWithCompanion(NotifSourcesCompanion data) {
+    return NotifSource(
+      packageName:
+          data.packageName.present ? data.packageName.value : this.packageName,
+      appLabel: data.appLabel.present ? data.appLabel.value : this.appLabel,
+      walletId: data.walletId.present ? data.walletId.value : this.walletId,
+      enabled: data.enabled.present ? data.enabled.value : this.enabled,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotifSource(')
+          ..write('packageName: $packageName, ')
+          ..write('appLabel: $appLabel, ')
+          ..write('walletId: $walletId, ')
+          ..write('enabled: $enabled')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(packageName, appLabel, walletId, enabled);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NotifSource &&
+          other.packageName == this.packageName &&
+          other.appLabel == this.appLabel &&
+          other.walletId == this.walletId &&
+          other.enabled == this.enabled);
+}
+
+class NotifSourcesCompanion extends UpdateCompanion<NotifSource> {
+  final Value<String> packageName;
+  final Value<String> appLabel;
+  final Value<int?> walletId;
+  final Value<bool> enabled;
+  final Value<int> rowid;
+  const NotifSourcesCompanion({
+    this.packageName = const Value.absent(),
+    this.appLabel = const Value.absent(),
+    this.walletId = const Value.absent(),
+    this.enabled = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NotifSourcesCompanion.insert({
+    required String packageName,
+    required String appLabel,
+    this.walletId = const Value.absent(),
+    this.enabled = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : packageName = Value(packageName),
+        appLabel = Value(appLabel);
+  static Insertable<NotifSource> custom({
+    Expression<String>? packageName,
+    Expression<String>? appLabel,
+    Expression<int>? walletId,
+    Expression<bool>? enabled,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (packageName != null) 'package_name': packageName,
+      if (appLabel != null) 'app_label': appLabel,
+      if (walletId != null) 'wallet_id': walletId,
+      if (enabled != null) 'enabled': enabled,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NotifSourcesCompanion copyWith(
+      {Value<String>? packageName,
+      Value<String>? appLabel,
+      Value<int?>? walletId,
+      Value<bool>? enabled,
+      Value<int>? rowid}) {
+    return NotifSourcesCompanion(
+      packageName: packageName ?? this.packageName,
+      appLabel: appLabel ?? this.appLabel,
+      walletId: walletId ?? this.walletId,
+      enabled: enabled ?? this.enabled,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (packageName.present) {
+      map['package_name'] = Variable<String>(packageName.value);
+    }
+    if (appLabel.present) {
+      map['app_label'] = Variable<String>(appLabel.value);
+    }
+    if (walletId.present) {
+      map['wallet_id'] = Variable<int>(walletId.value);
+    }
+    if (enabled.present) {
+      map['enabled'] = Variable<bool>(enabled.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotifSourcesCompanion(')
+          ..write('packageName: $packageName, ')
+          ..write('appLabel: $appLabel, ')
+          ..write('walletId: $walletId, ')
+          ..write('enabled: $enabled, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $NotifDraftsTable extends NotifDrafts
+    with TableInfo<$NotifDraftsTable, NotifDraft> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NotifDraftsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _packageNameMeta =
+      const VerificationMeta('packageName');
+  @override
+  late final GeneratedColumn<String> packageName = GeneratedColumn<String>(
+      'package_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+      'title', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+      'body', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _postedAtMeta =
+      const VerificationMeta('postedAt');
+  @override
+  late final GeneratedColumn<DateTime> postedAt = GeneratedColumn<DateTime>(
+      'posted_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  late final GeneratedColumnWithTypeConverter<TxType, int> type =
+      GeneratedColumn<int>('type', aliasedName, false,
+              check: () => ComparableExpr(type).isBetweenValues(0, 1),
+              type: DriftSqlType.int,
+              requiredDuringInsert: true)
+          .withConverter<TxType>($NotifDraftsTable.$convertertype);
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+      'amount', aliasedName, false,
+      check: () => ComparableExpr(amount).isBiggerThanValue(0),
+      type: DriftSqlType.int,
+      requiredDuringInsert: true);
+  static const VerificationMeta _counterpartyMeta =
+      const VerificationMeta('counterparty');
+  @override
+  late final GeneratedColumn<String> counterparty = GeneratedColumn<String>(
+      'counterparty', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _walletIdMeta =
+      const VerificationMeta('walletId');
+  @override
+  late final GeneratedColumn<int> walletId = GeneratedColumn<int>(
+      'wallet_id', aliasedName, true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES wallets (id) ON DELETE SET NULL'));
+  static const VerificationMeta _categoryIdMeta =
+      const VerificationMeta('categoryId');
+  @override
+  late final GeneratedColumn<int> categoryId = GeneratedColumn<int>(
+      'category_id', aliasedName, true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES categories (id) ON DELETE SET NULL'));
+  @override
+  late final GeneratedColumnWithTypeConverter<NotifDraftStatus, int> status =
+      GeneratedColumn<int>('status', aliasedName, false,
+              type: DriftSqlType.int,
+              requiredDuringInsert: false,
+              defaultValue: const Constant(0))
+          .withConverter<NotifDraftStatus>($NotifDraftsTable.$converterstatus);
+  static const VerificationMeta _txIdMeta = const VerificationMeta('txId');
+  @override
+  late final GeneratedColumn<int> txId = GeneratedColumn<int>(
+      'tx_id', aliasedName, true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES transactions (id) ON DELETE SET NULL'));
+  static const VerificationMeta _dedupeKeyMeta =
+      const VerificationMeta('dedupeKey');
+  @override
+  late final GeneratedColumn<String> dedupeKey = GeneratedColumn<String>(
+      'dedupe_key', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'));
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        packageName,
+        title,
+        body,
+        postedAt,
+        type,
+        amount,
+        counterparty,
+        walletId,
+        categoryId,
+        status,
+        txId,
+        dedupeKey,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'notif_drafts';
+  @override
+  VerificationContext validateIntegrity(Insertable<NotifDraft> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('package_name')) {
+      context.handle(
+          _packageNameMeta,
+          packageName.isAcceptableOrUnknown(
+              data['package_name']!, _packageNameMeta));
+    } else if (isInserting) {
+      context.missing(_packageNameMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+          _titleMeta, title.isAcceptableOrUnknown(data['title']!, _titleMeta));
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+          _bodyMeta, body.isAcceptableOrUnknown(data['body']!, _bodyMeta));
+    } else if (isInserting) {
+      context.missing(_bodyMeta);
+    }
+    if (data.containsKey('posted_at')) {
+      context.handle(_postedAtMeta,
+          postedAt.isAcceptableOrUnknown(data['posted_at']!, _postedAtMeta));
+    } else if (isInserting) {
+      context.missing(_postedAtMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(_amountMeta,
+          amount.isAcceptableOrUnknown(data['amount']!, _amountMeta));
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('counterparty')) {
+      context.handle(
+          _counterpartyMeta,
+          counterparty.isAcceptableOrUnknown(
+              data['counterparty']!, _counterpartyMeta));
+    }
+    if (data.containsKey('wallet_id')) {
+      context.handle(_walletIdMeta,
+          walletId.isAcceptableOrUnknown(data['wallet_id']!, _walletIdMeta));
+    }
+    if (data.containsKey('category_id')) {
+      context.handle(
+          _categoryIdMeta,
+          categoryId.isAcceptableOrUnknown(
+              data['category_id']!, _categoryIdMeta));
+    }
+    if (data.containsKey('tx_id')) {
+      context.handle(
+          _txIdMeta, txId.isAcceptableOrUnknown(data['tx_id']!, _txIdMeta));
+    }
+    if (data.containsKey('dedupe_key')) {
+      context.handle(_dedupeKeyMeta,
+          dedupeKey.isAcceptableOrUnknown(data['dedupe_key']!, _dedupeKeyMeta));
+    } else if (isInserting) {
+      context.missing(_dedupeKeyMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  NotifDraft map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NotifDraft(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      packageName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}package_name'])!,
+      title: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}title'])!,
+      body: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}body'])!,
+      postedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}posted_at'])!,
+      type: $NotifDraftsTable.$convertertype.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}type'])!),
+      amount: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}amount'])!,
+      counterparty: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}counterparty']),
+      walletId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}wallet_id']),
+      categoryId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}category_id']),
+      status: $NotifDraftsTable.$converterstatus.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}status'])!),
+      txId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}tx_id']),
+      dedupeKey: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}dedupe_key'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $NotifDraftsTable createAlias(String alias) {
+    return $NotifDraftsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<TxType, int, int> $convertertype =
+      const EnumIndexConverter<TxType>(TxType.values);
+  static JsonTypeConverter2<NotifDraftStatus, int, int> $converterstatus =
+      const EnumIndexConverter<NotifDraftStatus>(NotifDraftStatus.values);
+}
+
+class NotifDraft extends DataClass implements Insertable<NotifDraft> {
+  final int id;
+  final String packageName;
+  final String title;
+  final String body;
+  final DateTime postedAt;
+  final TxType type;
+  final int amount;
+  final String? counterparty;
+  final int? walletId;
+  final int? categoryId;
+  final NotifDraftStatus status;
+  final int? txId;
+  final String dedupeKey;
+  final DateTime createdAt;
+  const NotifDraft(
+      {required this.id,
+      required this.packageName,
+      required this.title,
+      required this.body,
+      required this.postedAt,
+      required this.type,
+      required this.amount,
+      this.counterparty,
+      this.walletId,
+      this.categoryId,
+      required this.status,
+      this.txId,
+      required this.dedupeKey,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['package_name'] = Variable<String>(packageName);
+    map['title'] = Variable<String>(title);
+    map['body'] = Variable<String>(body);
+    map['posted_at'] = Variable<DateTime>(postedAt);
+    {
+      map['type'] = Variable<int>($NotifDraftsTable.$convertertype.toSql(type));
+    }
+    map['amount'] = Variable<int>(amount);
+    if (!nullToAbsent || counterparty != null) {
+      map['counterparty'] = Variable<String>(counterparty);
+    }
+    if (!nullToAbsent || walletId != null) {
+      map['wallet_id'] = Variable<int>(walletId);
+    }
+    if (!nullToAbsent || categoryId != null) {
+      map['category_id'] = Variable<int>(categoryId);
+    }
+    {
+      map['status'] =
+          Variable<int>($NotifDraftsTable.$converterstatus.toSql(status));
+    }
+    if (!nullToAbsent || txId != null) {
+      map['tx_id'] = Variable<int>(txId);
+    }
+    map['dedupe_key'] = Variable<String>(dedupeKey);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  NotifDraftsCompanion toCompanion(bool nullToAbsent) {
+    return NotifDraftsCompanion(
+      id: Value(id),
+      packageName: Value(packageName),
+      title: Value(title),
+      body: Value(body),
+      postedAt: Value(postedAt),
+      type: Value(type),
+      amount: Value(amount),
+      counterparty: counterparty == null && nullToAbsent
+          ? const Value.absent()
+          : Value(counterparty),
+      walletId: walletId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(walletId),
+      categoryId: categoryId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryId),
+      status: Value(status),
+      txId: txId == null && nullToAbsent ? const Value.absent() : Value(txId),
+      dedupeKey: Value(dedupeKey),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory NotifDraft.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NotifDraft(
+      id: serializer.fromJson<int>(json['id']),
+      packageName: serializer.fromJson<String>(json['packageName']),
+      title: serializer.fromJson<String>(json['title']),
+      body: serializer.fromJson<String>(json['body']),
+      postedAt: serializer.fromJson<DateTime>(json['postedAt']),
+      type: $NotifDraftsTable.$convertertype
+          .fromJson(serializer.fromJson<int>(json['type'])),
+      amount: serializer.fromJson<int>(json['amount']),
+      counterparty: serializer.fromJson<String?>(json['counterparty']),
+      walletId: serializer.fromJson<int?>(json['walletId']),
+      categoryId: serializer.fromJson<int?>(json['categoryId']),
+      status: $NotifDraftsTable.$converterstatus
+          .fromJson(serializer.fromJson<int>(json['status'])),
+      txId: serializer.fromJson<int?>(json['txId']),
+      dedupeKey: serializer.fromJson<String>(json['dedupeKey']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'packageName': serializer.toJson<String>(packageName),
+      'title': serializer.toJson<String>(title),
+      'body': serializer.toJson<String>(body),
+      'postedAt': serializer.toJson<DateTime>(postedAt),
+      'type':
+          serializer.toJson<int>($NotifDraftsTable.$convertertype.toJson(type)),
+      'amount': serializer.toJson<int>(amount),
+      'counterparty': serializer.toJson<String?>(counterparty),
+      'walletId': serializer.toJson<int?>(walletId),
+      'categoryId': serializer.toJson<int?>(categoryId),
+      'status': serializer
+          .toJson<int>($NotifDraftsTable.$converterstatus.toJson(status)),
+      'txId': serializer.toJson<int?>(txId),
+      'dedupeKey': serializer.toJson<String>(dedupeKey),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  NotifDraft copyWith(
+          {int? id,
+          String? packageName,
+          String? title,
+          String? body,
+          DateTime? postedAt,
+          TxType? type,
+          int? amount,
+          Value<String?> counterparty = const Value.absent(),
+          Value<int?> walletId = const Value.absent(),
+          Value<int?> categoryId = const Value.absent(),
+          NotifDraftStatus? status,
+          Value<int?> txId = const Value.absent(),
+          String? dedupeKey,
+          DateTime? createdAt}) =>
+      NotifDraft(
+        id: id ?? this.id,
+        packageName: packageName ?? this.packageName,
+        title: title ?? this.title,
+        body: body ?? this.body,
+        postedAt: postedAt ?? this.postedAt,
+        type: type ?? this.type,
+        amount: amount ?? this.amount,
+        counterparty:
+            counterparty.present ? counterparty.value : this.counterparty,
+        walletId: walletId.present ? walletId.value : this.walletId,
+        categoryId: categoryId.present ? categoryId.value : this.categoryId,
+        status: status ?? this.status,
+        txId: txId.present ? txId.value : this.txId,
+        dedupeKey: dedupeKey ?? this.dedupeKey,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  NotifDraft copyWithCompanion(NotifDraftsCompanion data) {
+    return NotifDraft(
+      id: data.id.present ? data.id.value : this.id,
+      packageName:
+          data.packageName.present ? data.packageName.value : this.packageName,
+      title: data.title.present ? data.title.value : this.title,
+      body: data.body.present ? data.body.value : this.body,
+      postedAt: data.postedAt.present ? data.postedAt.value : this.postedAt,
+      type: data.type.present ? data.type.value : this.type,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      counterparty: data.counterparty.present
+          ? data.counterparty.value
+          : this.counterparty,
+      walletId: data.walletId.present ? data.walletId.value : this.walletId,
+      categoryId:
+          data.categoryId.present ? data.categoryId.value : this.categoryId,
+      status: data.status.present ? data.status.value : this.status,
+      txId: data.txId.present ? data.txId.value : this.txId,
+      dedupeKey: data.dedupeKey.present ? data.dedupeKey.value : this.dedupeKey,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotifDraft(')
+          ..write('id: $id, ')
+          ..write('packageName: $packageName, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('postedAt: $postedAt, ')
+          ..write('type: $type, ')
+          ..write('amount: $amount, ')
+          ..write('counterparty: $counterparty, ')
+          ..write('walletId: $walletId, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('status: $status, ')
+          ..write('txId: $txId, ')
+          ..write('dedupeKey: $dedupeKey, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      packageName,
+      title,
+      body,
+      postedAt,
+      type,
+      amount,
+      counterparty,
+      walletId,
+      categoryId,
+      status,
+      txId,
+      dedupeKey,
+      createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NotifDraft &&
+          other.id == this.id &&
+          other.packageName == this.packageName &&
+          other.title == this.title &&
+          other.body == this.body &&
+          other.postedAt == this.postedAt &&
+          other.type == this.type &&
+          other.amount == this.amount &&
+          other.counterparty == this.counterparty &&
+          other.walletId == this.walletId &&
+          other.categoryId == this.categoryId &&
+          other.status == this.status &&
+          other.txId == this.txId &&
+          other.dedupeKey == this.dedupeKey &&
+          other.createdAt == this.createdAt);
+}
+
+class NotifDraftsCompanion extends UpdateCompanion<NotifDraft> {
+  final Value<int> id;
+  final Value<String> packageName;
+  final Value<String> title;
+  final Value<String> body;
+  final Value<DateTime> postedAt;
+  final Value<TxType> type;
+  final Value<int> amount;
+  final Value<String?> counterparty;
+  final Value<int?> walletId;
+  final Value<int?> categoryId;
+  final Value<NotifDraftStatus> status;
+  final Value<int?> txId;
+  final Value<String> dedupeKey;
+  final Value<DateTime> createdAt;
+  const NotifDraftsCompanion({
+    this.id = const Value.absent(),
+    this.packageName = const Value.absent(),
+    this.title = const Value.absent(),
+    this.body = const Value.absent(),
+    this.postedAt = const Value.absent(),
+    this.type = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.counterparty = const Value.absent(),
+    this.walletId = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.txId = const Value.absent(),
+    this.dedupeKey = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  NotifDraftsCompanion.insert({
+    this.id = const Value.absent(),
+    required String packageName,
+    required String title,
+    required String body,
+    required DateTime postedAt,
+    required TxType type,
+    required int amount,
+    this.counterparty = const Value.absent(),
+    this.walletId = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.txId = const Value.absent(),
+    required String dedupeKey,
+    this.createdAt = const Value.absent(),
+  })  : packageName = Value(packageName),
+        title = Value(title),
+        body = Value(body),
+        postedAt = Value(postedAt),
+        type = Value(type),
+        amount = Value(amount),
+        dedupeKey = Value(dedupeKey);
+  static Insertable<NotifDraft> custom({
+    Expression<int>? id,
+    Expression<String>? packageName,
+    Expression<String>? title,
+    Expression<String>? body,
+    Expression<DateTime>? postedAt,
+    Expression<int>? type,
+    Expression<int>? amount,
+    Expression<String>? counterparty,
+    Expression<int>? walletId,
+    Expression<int>? categoryId,
+    Expression<int>? status,
+    Expression<int>? txId,
+    Expression<String>? dedupeKey,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (packageName != null) 'package_name': packageName,
+      if (title != null) 'title': title,
+      if (body != null) 'body': body,
+      if (postedAt != null) 'posted_at': postedAt,
+      if (type != null) 'type': type,
+      if (amount != null) 'amount': amount,
+      if (counterparty != null) 'counterparty': counterparty,
+      if (walletId != null) 'wallet_id': walletId,
+      if (categoryId != null) 'category_id': categoryId,
+      if (status != null) 'status': status,
+      if (txId != null) 'tx_id': txId,
+      if (dedupeKey != null) 'dedupe_key': dedupeKey,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  NotifDraftsCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? packageName,
+      Value<String>? title,
+      Value<String>? body,
+      Value<DateTime>? postedAt,
+      Value<TxType>? type,
+      Value<int>? amount,
+      Value<String?>? counterparty,
+      Value<int?>? walletId,
+      Value<int?>? categoryId,
+      Value<NotifDraftStatus>? status,
+      Value<int?>? txId,
+      Value<String>? dedupeKey,
+      Value<DateTime>? createdAt}) {
+    return NotifDraftsCompanion(
+      id: id ?? this.id,
+      packageName: packageName ?? this.packageName,
+      title: title ?? this.title,
+      body: body ?? this.body,
+      postedAt: postedAt ?? this.postedAt,
+      type: type ?? this.type,
+      amount: amount ?? this.amount,
+      counterparty: counterparty ?? this.counterparty,
+      walletId: walletId ?? this.walletId,
+      categoryId: categoryId ?? this.categoryId,
+      status: status ?? this.status,
+      txId: txId ?? this.txId,
+      dedupeKey: dedupeKey ?? this.dedupeKey,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (packageName.present) {
+      map['package_name'] = Variable<String>(packageName.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (postedAt.present) {
+      map['posted_at'] = Variable<DateTime>(postedAt.value);
+    }
+    if (type.present) {
+      map['type'] =
+          Variable<int>($NotifDraftsTable.$convertertype.toSql(type.value));
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (counterparty.present) {
+      map['counterparty'] = Variable<String>(counterparty.value);
+    }
+    if (walletId.present) {
+      map['wallet_id'] = Variable<int>(walletId.value);
+    }
+    if (categoryId.present) {
+      map['category_id'] = Variable<int>(categoryId.value);
+    }
+    if (status.present) {
+      map['status'] =
+          Variable<int>($NotifDraftsTable.$converterstatus.toSql(status.value));
+    }
+    if (txId.present) {
+      map['tx_id'] = Variable<int>(txId.value);
+    }
+    if (dedupeKey.present) {
+      map['dedupe_key'] = Variable<String>(dedupeKey.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotifDraftsCompanion(')
+          ..write('id: $id, ')
+          ..write('packageName: $packageName, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('postedAt: $postedAt, ')
+          ..write('type: $type, ')
+          ..write('amount: $amount, ')
+          ..write('counterparty: $counterparty, ')
+          ..write('walletId: $walletId, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('status: $status, ')
+          ..write('txId: $txId, ')
+          ..write('dedupeKey: $dedupeKey, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $NotifRecordsTable extends NotifRecords
+    with TableInfo<$NotifRecordsTable, NotifRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NotifRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _packageNameMeta =
+      const VerificationMeta('packageName');
+  @override
+  late final GeneratedColumn<String> packageName = GeneratedColumn<String>(
+      'package_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+      'title', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+      'body', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _postedAtMeta =
+      const VerificationMeta('postedAt');
+  @override
+  late final GeneratedColumn<DateTime> postedAt = GeneratedColumn<DateTime>(
+      'posted_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, packageName, title, body, postedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'notif_records';
+  @override
+  VerificationContext validateIntegrity(Insertable<NotifRecord> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('package_name')) {
+      context.handle(
+          _packageNameMeta,
+          packageName.isAcceptableOrUnknown(
+              data['package_name']!, _packageNameMeta));
+    } else if (isInserting) {
+      context.missing(_packageNameMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+          _titleMeta, title.isAcceptableOrUnknown(data['title']!, _titleMeta));
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+          _bodyMeta, body.isAcceptableOrUnknown(data['body']!, _bodyMeta));
+    } else if (isInserting) {
+      context.missing(_bodyMeta);
+    }
+    if (data.containsKey('posted_at')) {
+      context.handle(_postedAtMeta,
+          postedAt.isAcceptableOrUnknown(data['posted_at']!, _postedAtMeta));
+    } else if (isInserting) {
+      context.missing(_postedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  NotifRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NotifRecord(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      packageName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}package_name'])!,
+      title: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}title'])!,
+      body: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}body'])!,
+      postedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}posted_at'])!,
+    );
+  }
+
+  @override
+  $NotifRecordsTable createAlias(String alias) {
+    return $NotifRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class NotifRecord extends DataClass implements Insertable<NotifRecord> {
+  final int id;
+  final String packageName;
+  final String title;
+  final String body;
+  final DateTime postedAt;
+  const NotifRecord(
+      {required this.id,
+      required this.packageName,
+      required this.title,
+      required this.body,
+      required this.postedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['package_name'] = Variable<String>(packageName);
+    map['title'] = Variable<String>(title);
+    map['body'] = Variable<String>(body);
+    map['posted_at'] = Variable<DateTime>(postedAt);
+    return map;
+  }
+
+  NotifRecordsCompanion toCompanion(bool nullToAbsent) {
+    return NotifRecordsCompanion(
+      id: Value(id),
+      packageName: Value(packageName),
+      title: Value(title),
+      body: Value(body),
+      postedAt: Value(postedAt),
+    );
+  }
+
+  factory NotifRecord.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NotifRecord(
+      id: serializer.fromJson<int>(json['id']),
+      packageName: serializer.fromJson<String>(json['packageName']),
+      title: serializer.fromJson<String>(json['title']),
+      body: serializer.fromJson<String>(json['body']),
+      postedAt: serializer.fromJson<DateTime>(json['postedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'packageName': serializer.toJson<String>(packageName),
+      'title': serializer.toJson<String>(title),
+      'body': serializer.toJson<String>(body),
+      'postedAt': serializer.toJson<DateTime>(postedAt),
+    };
+  }
+
+  NotifRecord copyWith(
+          {int? id,
+          String? packageName,
+          String? title,
+          String? body,
+          DateTime? postedAt}) =>
+      NotifRecord(
+        id: id ?? this.id,
+        packageName: packageName ?? this.packageName,
+        title: title ?? this.title,
+        body: body ?? this.body,
+        postedAt: postedAt ?? this.postedAt,
+      );
+  NotifRecord copyWithCompanion(NotifRecordsCompanion data) {
+    return NotifRecord(
+      id: data.id.present ? data.id.value : this.id,
+      packageName:
+          data.packageName.present ? data.packageName.value : this.packageName,
+      title: data.title.present ? data.title.value : this.title,
+      body: data.body.present ? data.body.value : this.body,
+      postedAt: data.postedAt.present ? data.postedAt.value : this.postedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotifRecord(')
+          ..write('id: $id, ')
+          ..write('packageName: $packageName, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('postedAt: $postedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, packageName, title, body, postedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NotifRecord &&
+          other.id == this.id &&
+          other.packageName == this.packageName &&
+          other.title == this.title &&
+          other.body == this.body &&
+          other.postedAt == this.postedAt);
+}
+
+class NotifRecordsCompanion extends UpdateCompanion<NotifRecord> {
+  final Value<int> id;
+  final Value<String> packageName;
+  final Value<String> title;
+  final Value<String> body;
+  final Value<DateTime> postedAt;
+  const NotifRecordsCompanion({
+    this.id = const Value.absent(),
+    this.packageName = const Value.absent(),
+    this.title = const Value.absent(),
+    this.body = const Value.absent(),
+    this.postedAt = const Value.absent(),
+  });
+  NotifRecordsCompanion.insert({
+    this.id = const Value.absent(),
+    required String packageName,
+    required String title,
+    required String body,
+    required DateTime postedAt,
+  })  : packageName = Value(packageName),
+        title = Value(title),
+        body = Value(body),
+        postedAt = Value(postedAt);
+  static Insertable<NotifRecord> custom({
+    Expression<int>? id,
+    Expression<String>? packageName,
+    Expression<String>? title,
+    Expression<String>? body,
+    Expression<DateTime>? postedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (packageName != null) 'package_name': packageName,
+      if (title != null) 'title': title,
+      if (body != null) 'body': body,
+      if (postedAt != null) 'posted_at': postedAt,
+    });
+  }
+
+  NotifRecordsCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? packageName,
+      Value<String>? title,
+      Value<String>? body,
+      Value<DateTime>? postedAt}) {
+    return NotifRecordsCompanion(
+      id: id ?? this.id,
+      packageName: packageName ?? this.packageName,
+      title: title ?? this.title,
+      body: body ?? this.body,
+      postedAt: postedAt ?? this.postedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (packageName.present) {
+      map['package_name'] = Variable<String>(packageName.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (postedAt.present) {
+      map['posted_at'] = Variable<DateTime>(postedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotifRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('packageName: $packageName, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('postedAt: $postedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -3234,6 +4589,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $DebtPaymentsTable debtPayments = $DebtPaymentsTable(this);
   late final $RecurringBillsTable recurringBills = $RecurringBillsTable(this);
   late final $SettingsTable settings = $SettingsTable(this);
+  late final $NotifSourcesTable notifSources = $NotifSourcesTable(this);
+  late final $NotifDraftsTable notifDrafts = $NotifDraftsTable(this);
+  late final $NotifRecordsTable notifRecords = $NotifRecordsTable(this);
   late final Index idxTransactionsDate = Index('idx_transactions_date',
       'CREATE INDEX idx_transactions_date ON transactions (date)');
   late final Index idxTransactionsWalletId = Index('idx_transactions_wallet_id',
@@ -3245,6 +4603,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       'CREATE INDEX idx_goal_deposits_goal_id ON goal_deposits (goal_id)');
   late final Index idxDebtPaymentsDebtId = Index('idx_debt_payments_debt_id',
       'CREATE INDEX idx_debt_payments_debt_id ON debt_payments (debt_id)');
+  late final Index idxNotifDraftsStatus = Index('idx_notif_drafts_status',
+      'CREATE INDEX idx_notif_drafts_status ON notif_drafts (status)');
+  late final Index idxNotifRecordsPostedAt = Index(
+      'idx_notif_records_posted_at',
+      'CREATE INDEX idx_notif_records_posted_at ON notif_records (posted_at)');
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3260,11 +4623,16 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         debtPayments,
         recurringBills,
         settings,
+        notifSources,
+        notifDrafts,
+        notifRecords,
         idxTransactionsDate,
         idxTransactionsWalletId,
         idxTransactionsCategoryId,
         idxGoalDepositsGoalId,
-        idxDebtPaymentsDebtId
+        idxDebtPaymentsDebtId,
+        idxNotifDraftsStatus,
+        idxNotifRecordsPostedAt
       ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules(
@@ -3290,6 +4658,34 @@ abstract class _$AppDatabase extends GeneratedDatabase {
               TableUpdate('recurring_bills', kind: UpdateKind.update),
             ],
           ),
+          WritePropagation(
+            on: TableUpdateQuery.onTableName('wallets',
+                limitUpdateKind: UpdateKind.delete),
+            result: [
+              TableUpdate('notif_sources', kind: UpdateKind.update),
+            ],
+          ),
+          WritePropagation(
+            on: TableUpdateQuery.onTableName('wallets',
+                limitUpdateKind: UpdateKind.delete),
+            result: [
+              TableUpdate('notif_drafts', kind: UpdateKind.update),
+            ],
+          ),
+          WritePropagation(
+            on: TableUpdateQuery.onTableName('categories',
+                limitUpdateKind: UpdateKind.delete),
+            result: [
+              TableUpdate('notif_drafts', kind: UpdateKind.update),
+            ],
+          ),
+          WritePropagation(
+            on: TableUpdateQuery.onTableName('transactions',
+                limitUpdateKind: UpdateKind.delete),
+            result: [
+              TableUpdate('notif_drafts', kind: UpdateKind.update),
+            ],
+          ),
         ],
       );
 }
@@ -3301,6 +4697,8 @@ typedef $$WalletsTableCreateCompanionBuilder = WalletsCompanion Function({
   Value<int> initialBalance,
   Value<String> color,
   Value<bool> archived,
+  Value<int?> creditLimit,
+  Value<int?> dueDay,
 });
 typedef $$WalletsTableUpdateCompanionBuilder = WalletsCompanion Function({
   Value<int> id,
@@ -3309,6 +4707,8 @@ typedef $$WalletsTableUpdateCompanionBuilder = WalletsCompanion Function({
   Value<int> initialBalance,
   Value<String> color,
   Value<bool> archived,
+  Value<int?> creditLimit,
+  Value<int?> dueDay,
 });
 
 final class $$WalletsTableReferences
@@ -3360,6 +4760,36 @@ final class $$WalletsTableReferences
     return ProcessedTableManager(
         manager.$state.copyWith(prefetchedData: cache));
   }
+
+  static MultiTypedResultKey<$NotifSourcesTable, List<NotifSource>>
+      _notifSourcesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+          db.notifSources,
+          aliasName:
+              $_aliasNameGenerator(db.wallets.id, db.notifSources.walletId));
+
+  $$NotifSourcesTableProcessedTableManager get notifSourcesRefs {
+    final manager = $$NotifSourcesTableTableManager($_db, $_db.notifSources)
+        .filter((f) => f.walletId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_notifSourcesRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
+
+  static MultiTypedResultKey<$NotifDraftsTable, List<NotifDraft>>
+      _notifDraftsRefsTable(_$AppDatabase db) =>
+          MultiTypedResultKey.fromTable(db.notifDrafts,
+              aliasName:
+                  $_aliasNameGenerator(db.wallets.id, db.notifDrafts.walletId));
+
+  $$NotifDraftsTableProcessedTableManager get notifDraftsRefs {
+    final manager = $$NotifDraftsTableTableManager($_db, $_db.notifDrafts)
+        .filter((f) => f.walletId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_notifDraftsRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
 }
 
 class $$WalletsTableFilterComposer
@@ -3391,6 +4821,12 @@ class $$WalletsTableFilterComposer
 
   ColumnFilters<bool> get archived => $composableBuilder(
       column: $table.archived, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get creditLimit => $composableBuilder(
+      column: $table.creditLimit, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get dueDay => $composableBuilder(
+      column: $table.dueDay, builder: (column) => ColumnFilters(column));
 
   Expression<bool> outgoingTransactions(
       Expression<bool> Function($$TransactionsTableFilterComposer f) f) {
@@ -3454,6 +4890,48 @@ class $$WalletsTableFilterComposer
             ));
     return f(composer);
   }
+
+  Expression<bool> notifSourcesRefs(
+      Expression<bool> Function($$NotifSourcesTableFilterComposer f) f) {
+    final $$NotifSourcesTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.notifSources,
+        getReferencedColumn: (t) => t.walletId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$NotifSourcesTableFilterComposer(
+              $db: $db,
+              $table: $db.notifSources,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+
+  Expression<bool> notifDraftsRefs(
+      Expression<bool> Function($$NotifDraftsTableFilterComposer f) f) {
+    final $$NotifDraftsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.notifDrafts,
+        getReferencedColumn: (t) => t.walletId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$NotifDraftsTableFilterComposer(
+              $db: $db,
+              $table: $db.notifDrafts,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
 }
 
 class $$WalletsTableOrderingComposer
@@ -3483,6 +4961,12 @@ class $$WalletsTableOrderingComposer
 
   ColumnOrderings<bool> get archived => $composableBuilder(
       column: $table.archived, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get creditLimit => $composableBuilder(
+      column: $table.creditLimit, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get dueDay => $composableBuilder(
+      column: $table.dueDay, builder: (column) => ColumnOrderings(column));
 }
 
 class $$WalletsTableAnnotationComposer
@@ -3511,6 +4995,12 @@ class $$WalletsTableAnnotationComposer
 
   GeneratedColumn<bool> get archived =>
       $composableBuilder(column: $table.archived, builder: (column) => column);
+
+  GeneratedColumn<int> get creditLimit => $composableBuilder(
+      column: $table.creditLimit, builder: (column) => column);
+
+  GeneratedColumn<int> get dueDay =>
+      $composableBuilder(column: $table.dueDay, builder: (column) => column);
 
   Expression<T> outgoingTransactions<T extends Object>(
       Expression<T> Function($$TransactionsTableAnnotationComposer a) f) {
@@ -3574,6 +5064,48 @@ class $$WalletsTableAnnotationComposer
             ));
     return f(composer);
   }
+
+  Expression<T> notifSourcesRefs<T extends Object>(
+      Expression<T> Function($$NotifSourcesTableAnnotationComposer a) f) {
+    final $$NotifSourcesTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.notifSources,
+        getReferencedColumn: (t) => t.walletId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$NotifSourcesTableAnnotationComposer(
+              $db: $db,
+              $table: $db.notifSources,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+
+  Expression<T> notifDraftsRefs<T extends Object>(
+      Expression<T> Function($$NotifDraftsTableAnnotationComposer a) f) {
+    final $$NotifDraftsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.notifDrafts,
+        getReferencedColumn: (t) => t.walletId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$NotifDraftsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.notifDrafts,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
 }
 
 class $$WalletsTableTableManager extends RootTableManager<
@@ -3590,7 +5122,9 @@ class $$WalletsTableTableManager extends RootTableManager<
     PrefetchHooks Function(
         {bool outgoingTransactions,
         bool incomingTransfers,
-        bool recurringBillsRefs})> {
+        bool recurringBillsRefs,
+        bool notifSourcesRefs,
+        bool notifDraftsRefs})> {
   $$WalletsTableTableManager(_$AppDatabase db, $WalletsTable table)
       : super(TableManagerState(
           db: db,
@@ -3608,6 +5142,8 @@ class $$WalletsTableTableManager extends RootTableManager<
             Value<int> initialBalance = const Value.absent(),
             Value<String> color = const Value.absent(),
             Value<bool> archived = const Value.absent(),
+            Value<int?> creditLimit = const Value.absent(),
+            Value<int?> dueDay = const Value.absent(),
           }) =>
               WalletsCompanion(
             id: id,
@@ -3616,6 +5152,8 @@ class $$WalletsTableTableManager extends RootTableManager<
             initialBalance: initialBalance,
             color: color,
             archived: archived,
+            creditLimit: creditLimit,
+            dueDay: dueDay,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -3624,6 +5162,8 @@ class $$WalletsTableTableManager extends RootTableManager<
             Value<int> initialBalance = const Value.absent(),
             Value<String> color = const Value.absent(),
             Value<bool> archived = const Value.absent(),
+            Value<int?> creditLimit = const Value.absent(),
+            Value<int?> dueDay = const Value.absent(),
           }) =>
               WalletsCompanion.insert(
             id: id,
@@ -3632,6 +5172,8 @@ class $$WalletsTableTableManager extends RootTableManager<
             initialBalance: initialBalance,
             color: color,
             archived: archived,
+            creditLimit: creditLimit,
+            dueDay: dueDay,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) =>
@@ -3640,13 +5182,17 @@ class $$WalletsTableTableManager extends RootTableManager<
           prefetchHooksCallback: (
               {outgoingTransactions = false,
               incomingTransfers = false,
-              recurringBillsRefs = false}) {
+              recurringBillsRefs = false,
+              notifSourcesRefs = false,
+              notifDraftsRefs = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [
                 if (outgoingTransactions) db.transactions,
                 if (incomingTransfers) db.transactions,
-                if (recurringBillsRefs) db.recurringBills
+                if (recurringBillsRefs) db.recurringBills,
+                if (notifSourcesRefs) db.notifSources,
+                if (notifDraftsRefs) db.notifDrafts
               ],
               addJoins: null,
               getPrefetchedDataCallback: (items) async {
@@ -3689,6 +5235,32 @@ class $$WalletsTableTableManager extends RootTableManager<
                         referencedItemsForCurrentItem: (item,
                                 referencedItems) =>
                             referencedItems.where((e) => e.walletId == item.id),
+                        typedResults: items),
+                  if (notifSourcesRefs)
+                    await $_getPrefetchedData<Wallet, $WalletsTable,
+                            NotifSource>(
+                        currentTable: table,
+                        referencedTable:
+                            $$WalletsTableReferences._notifSourcesRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$WalletsTableReferences(db, table, p0)
+                                .notifSourcesRefs,
+                        referencedItemsForCurrentItem: (item,
+                                referencedItems) =>
+                            referencedItems.where((e) => e.walletId == item.id),
+                        typedResults: items),
+                  if (notifDraftsRefs)
+                    await $_getPrefetchedData<Wallet, $WalletsTable,
+                            NotifDraft>(
+                        currentTable: table,
+                        referencedTable:
+                            $$WalletsTableReferences._notifDraftsRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$WalletsTableReferences(db, table, p0)
+                                .notifDraftsRefs,
+                        referencedItemsForCurrentItem: (item,
+                                referencedItems) =>
+                            referencedItems.where((e) => e.walletId == item.id),
                         typedResults: items)
                 ];
               },
@@ -3711,7 +5283,9 @@ typedef $$WalletsTableProcessedTableManager = ProcessedTableManager<
     PrefetchHooks Function(
         {bool outgoingTransactions,
         bool incomingTransfers,
-        bool recurringBillsRefs})>;
+        bool recurringBillsRefs,
+        bool notifSourcesRefs,
+        bool notifDraftsRefs})>;
 typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
   Value<int> id,
   required String name,
@@ -3774,6 +5348,21 @@ final class $$CategoriesTableReferences
         .filter((f) => f.categoryId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_recurringBillsRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
+
+  static MultiTypedResultKey<$NotifDraftsTable, List<NotifDraft>>
+      _notifDraftsRefsTable(_$AppDatabase db) =>
+          MultiTypedResultKey.fromTable(db.notifDrafts,
+              aliasName: $_aliasNameGenerator(
+                  db.categories.id, db.notifDrafts.categoryId));
+
+  $$NotifDraftsTableProcessedTableManager get notifDraftsRefs {
+    final manager = $$NotifDraftsTableTableManager($_db, $_db.notifDrafts)
+        .filter((f) => f.categoryId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_notifDraftsRefsTable($_db));
     return ProcessedTableManager(
         manager.$state.copyWith(prefetchedData: cache));
   }
@@ -3863,6 +5452,27 @@ class $$CategoriesTableFilterComposer
             $$RecurringBillsTableFilterComposer(
               $db: $db,
               $table: $db.recurringBills,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+
+  Expression<bool> notifDraftsRefs(
+      Expression<bool> Function($$NotifDraftsTableFilterComposer f) f) {
+    final $$NotifDraftsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.notifDrafts,
+        getReferencedColumn: (t) => t.categoryId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$NotifDraftsTableFilterComposer(
+              $db: $db,
+              $table: $db.notifDrafts,
               $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
               joinBuilder: joinBuilder,
               $removeJoinBuilderFromRootComposer:
@@ -3989,6 +5599,27 @@ class $$CategoriesTableAnnotationComposer
             ));
     return f(composer);
   }
+
+  Expression<T> notifDraftsRefs<T extends Object>(
+      Expression<T> Function($$NotifDraftsTableAnnotationComposer a) f) {
+    final $$NotifDraftsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.notifDrafts,
+        getReferencedColumn: (t) => t.categoryId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$NotifDraftsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.notifDrafts,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
 }
 
 class $$CategoriesTableTableManager extends RootTableManager<
@@ -4003,7 +5634,10 @@ class $$CategoriesTableTableManager extends RootTableManager<
     (Category, $$CategoriesTableReferences),
     Category,
     PrefetchHooks Function(
-        {bool transactionsRefs, bool budgetsRefs, bool recurringBillsRefs})> {
+        {bool transactionsRefs,
+        bool budgetsRefs,
+        bool recurringBillsRefs,
+        bool notifDraftsRefs})> {
   $$CategoriesTableTableManager(_$AppDatabase db, $CategoriesTable table)
       : super(TableManagerState(
           db: db,
@@ -4055,13 +5689,15 @@ class $$CategoriesTableTableManager extends RootTableManager<
           prefetchHooksCallback: (
               {transactionsRefs = false,
               budgetsRefs = false,
-              recurringBillsRefs = false}) {
+              recurringBillsRefs = false,
+              notifDraftsRefs = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [
                 if (transactionsRefs) db.transactions,
                 if (budgetsRefs) db.budgets,
-                if (recurringBillsRefs) db.recurringBills
+                if (recurringBillsRefs) db.recurringBills,
+                if (notifDraftsRefs) db.notifDrafts
               ],
               addJoins: null,
               getPrefetchedDataCallback: (items) async {
@@ -4104,6 +5740,19 @@ class $$CategoriesTableTableManager extends RootTableManager<
                         referencedItemsForCurrentItem:
                             (item, referencedItems) => referencedItems
                                 .where((e) => e.categoryId == item.id),
+                        typedResults: items),
+                  if (notifDraftsRefs)
+                    await $_getPrefetchedData<Category, $CategoriesTable,
+                            NotifDraft>(
+                        currentTable: table,
+                        referencedTable: $$CategoriesTableReferences
+                            ._notifDraftsRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$CategoriesTableReferences(db, table, p0)
+                                .notifDraftsRefs,
+                        referencedItemsForCurrentItem:
+                            (item, referencedItems) => referencedItems
+                                .where((e) => e.categoryId == item.id),
                         typedResults: items)
                 ];
               },
@@ -4124,7 +5773,10 @@ typedef $$CategoriesTableProcessedTableManager = ProcessedTableManager<
     (Category, $$CategoriesTableReferences),
     Category,
     PrefetchHooks Function(
-        {bool transactionsRefs, bool budgetsRefs, bool recurringBillsRefs})>;
+        {bool transactionsRefs,
+        bool budgetsRefs,
+        bool recurringBillsRefs,
+        bool notifDraftsRefs})>;
 typedef $$TransactionsTableCreateCompanionBuilder = TransactionsCompanion
     Function({
   Value<int> id,
@@ -4199,6 +5851,21 @@ final class $$TransactionsTableReferences
     if (item == null) return manager;
     return ProcessedTableManager(
         manager.$state.copyWith(prefetchedData: [item]));
+  }
+
+  static MultiTypedResultKey<$NotifDraftsTable, List<NotifDraft>>
+      _notifDraftsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+          db.notifDrafts,
+          aliasName:
+              $_aliasNameGenerator(db.transactions.id, db.notifDrafts.txId));
+
+  $$NotifDraftsTableProcessedTableManager get notifDraftsRefs {
+    final manager = $$NotifDraftsTableTableManager($_db, $_db.notifDrafts)
+        .filter((f) => f.txId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_notifDraftsRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
   }
 }
 
@@ -4294,6 +5961,27 @@ class $$TransactionsTableFilterComposer
                   $removeJoinBuilderFromRootComposer,
             ));
     return composer;
+  }
+
+  Expression<bool> notifDraftsRefs(
+      Expression<bool> Function($$NotifDraftsTableFilterComposer f) f) {
+    final $$NotifDraftsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.notifDrafts,
+        getReferencedColumn: (t) => t.txId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$NotifDraftsTableFilterComposer(
+              $db: $db,
+              $table: $db.notifDrafts,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
   }
 }
 
@@ -4477,6 +6165,27 @@ class $$TransactionsTableAnnotationComposer
             ));
     return composer;
   }
+
+  Expression<T> notifDraftsRefs<T extends Object>(
+      Expression<T> Function($$NotifDraftsTableAnnotationComposer a) f) {
+    final $$NotifDraftsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.notifDrafts,
+        getReferencedColumn: (t) => t.txId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$NotifDraftsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.notifDrafts,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
 }
 
 class $$TransactionsTableTableManager extends RootTableManager<
@@ -4490,7 +6199,11 @@ class $$TransactionsTableTableManager extends RootTableManager<
     $$TransactionsTableUpdateCompanionBuilder,
     (Transaction, $$TransactionsTableReferences),
     Transaction,
-    PrefetchHooks Function({bool walletId, bool toWalletId, bool categoryId})> {
+    PrefetchHooks Function(
+        {bool walletId,
+        bool toWalletId,
+        bool categoryId,
+        bool notifDraftsRefs})> {
   $$TransactionsTableTableManager(_$AppDatabase db, $TransactionsTable table)
       : super(TableManagerState(
           db: db,
@@ -4556,10 +6269,13 @@ class $$TransactionsTableTableManager extends RootTableManager<
                   ))
               .toList(),
           prefetchHooksCallback: (
-              {walletId = false, toWalletId = false, categoryId = false}) {
+              {walletId = false,
+              toWalletId = false,
+              categoryId = false,
+              notifDraftsRefs = false}) {
             return PrefetchHooks(
               db: db,
-              explicitlyWatchedTables: [],
+              explicitlyWatchedTables: [if (notifDraftsRefs) db.notifDrafts],
               addJoins: <
                   T extends TableManagerState<
                       dynamic,
@@ -4607,7 +6323,21 @@ class $$TransactionsTableTableManager extends RootTableManager<
                 return state;
               },
               getPrefetchedDataCallback: (items) async {
-                return [];
+                return [
+                  if (notifDraftsRefs)
+                    await $_getPrefetchedData<Transaction, $TransactionsTable,
+                            NotifDraft>(
+                        currentTable: table,
+                        referencedTable: $$TransactionsTableReferences
+                            ._notifDraftsRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$TransactionsTableReferences(db, table, p0)
+                                .notifDraftsRefs,
+                        referencedItemsForCurrentItem:
+                            (item, referencedItems) =>
+                                referencedItems.where((e) => e.txId == item.id),
+                        typedResults: items)
+                ];
               },
             );
           },
@@ -4625,7 +6355,11 @@ typedef $$TransactionsTableProcessedTableManager = ProcessedTableManager<
     $$TransactionsTableUpdateCompanionBuilder,
     (Transaction, $$TransactionsTableReferences),
     Transaction,
-    PrefetchHooks Function({bool walletId, bool toWalletId, bool categoryId})>;
+    PrefetchHooks Function(
+        {bool walletId,
+        bool toWalletId,
+        bool categoryId,
+        bool notifDraftsRefs})>;
 typedef $$BudgetsTableCreateCompanionBuilder = BudgetsCompanion Function({
   Value<int> id,
   required int categoryId,
@@ -6395,6 +8129,995 @@ typedef $$SettingsTableProcessedTableManager = ProcessedTableManager<
     (Setting, BaseReferences<_$AppDatabase, $SettingsTable, Setting>),
     Setting,
     PrefetchHooks Function()>;
+typedef $$NotifSourcesTableCreateCompanionBuilder = NotifSourcesCompanion
+    Function({
+  required String packageName,
+  required String appLabel,
+  Value<int?> walletId,
+  Value<bool> enabled,
+  Value<int> rowid,
+});
+typedef $$NotifSourcesTableUpdateCompanionBuilder = NotifSourcesCompanion
+    Function({
+  Value<String> packageName,
+  Value<String> appLabel,
+  Value<int?> walletId,
+  Value<bool> enabled,
+  Value<int> rowid,
+});
+
+final class $$NotifSourcesTableReferences
+    extends BaseReferences<_$AppDatabase, $NotifSourcesTable, NotifSource> {
+  $$NotifSourcesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $WalletsTable _walletIdTable(_$AppDatabase db) =>
+      db.wallets.createAlias(
+          $_aliasNameGenerator(db.notifSources.walletId, db.wallets.id));
+
+  $$WalletsTableProcessedTableManager? get walletId {
+    final $_column = $_itemColumn<int>('wallet_id');
+    if ($_column == null) return null;
+    final manager = $$WalletsTableTableManager($_db, $_db.wallets)
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_walletIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$NotifSourcesTableFilterComposer
+    extends Composer<_$AppDatabase, $NotifSourcesTable> {
+  $$NotifSourcesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get packageName => $composableBuilder(
+      column: $table.packageName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get appLabel => $composableBuilder(
+      column: $table.appLabel, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get enabled => $composableBuilder(
+      column: $table.enabled, builder: (column) => ColumnFilters(column));
+
+  $$WalletsTableFilterComposer get walletId {
+    final $$WalletsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.walletId,
+        referencedTable: $db.wallets,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$WalletsTableFilterComposer(
+              $db: $db,
+              $table: $db.wallets,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$NotifSourcesTableOrderingComposer
+    extends Composer<_$AppDatabase, $NotifSourcesTable> {
+  $$NotifSourcesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get packageName => $composableBuilder(
+      column: $table.packageName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get appLabel => $composableBuilder(
+      column: $table.appLabel, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get enabled => $composableBuilder(
+      column: $table.enabled, builder: (column) => ColumnOrderings(column));
+
+  $$WalletsTableOrderingComposer get walletId {
+    final $$WalletsTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.walletId,
+        referencedTable: $db.wallets,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$WalletsTableOrderingComposer(
+              $db: $db,
+              $table: $db.wallets,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$NotifSourcesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NotifSourcesTable> {
+  $$NotifSourcesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get packageName => $composableBuilder(
+      column: $table.packageName, builder: (column) => column);
+
+  GeneratedColumn<String> get appLabel =>
+      $composableBuilder(column: $table.appLabel, builder: (column) => column);
+
+  GeneratedColumn<bool> get enabled =>
+      $composableBuilder(column: $table.enabled, builder: (column) => column);
+
+  $$WalletsTableAnnotationComposer get walletId {
+    final $$WalletsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.walletId,
+        referencedTable: $db.wallets,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$WalletsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.wallets,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$NotifSourcesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $NotifSourcesTable,
+    NotifSource,
+    $$NotifSourcesTableFilterComposer,
+    $$NotifSourcesTableOrderingComposer,
+    $$NotifSourcesTableAnnotationComposer,
+    $$NotifSourcesTableCreateCompanionBuilder,
+    $$NotifSourcesTableUpdateCompanionBuilder,
+    (NotifSource, $$NotifSourcesTableReferences),
+    NotifSource,
+    PrefetchHooks Function({bool walletId})> {
+  $$NotifSourcesTableTableManager(_$AppDatabase db, $NotifSourcesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NotifSourcesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NotifSourcesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NotifSourcesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> packageName = const Value.absent(),
+            Value<String> appLabel = const Value.absent(),
+            Value<int?> walletId = const Value.absent(),
+            Value<bool> enabled = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              NotifSourcesCompanion(
+            packageName: packageName,
+            appLabel: appLabel,
+            walletId: walletId,
+            enabled: enabled,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String packageName,
+            required String appLabel,
+            Value<int?> walletId = const Value.absent(),
+            Value<bool> enabled = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              NotifSourcesCompanion.insert(
+            packageName: packageName,
+            appLabel: appLabel,
+            walletId: walletId,
+            enabled: enabled,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable(table),
+                    $$NotifSourcesTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({walletId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (walletId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.walletId,
+                    referencedTable:
+                        $$NotifSourcesTableReferences._walletIdTable(db),
+                    referencedColumn:
+                        $$NotifSourcesTableReferences._walletIdTable(db).id,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$NotifSourcesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $NotifSourcesTable,
+    NotifSource,
+    $$NotifSourcesTableFilterComposer,
+    $$NotifSourcesTableOrderingComposer,
+    $$NotifSourcesTableAnnotationComposer,
+    $$NotifSourcesTableCreateCompanionBuilder,
+    $$NotifSourcesTableUpdateCompanionBuilder,
+    (NotifSource, $$NotifSourcesTableReferences),
+    NotifSource,
+    PrefetchHooks Function({bool walletId})>;
+typedef $$NotifDraftsTableCreateCompanionBuilder = NotifDraftsCompanion
+    Function({
+  Value<int> id,
+  required String packageName,
+  required String title,
+  required String body,
+  required DateTime postedAt,
+  required TxType type,
+  required int amount,
+  Value<String?> counterparty,
+  Value<int?> walletId,
+  Value<int?> categoryId,
+  Value<NotifDraftStatus> status,
+  Value<int?> txId,
+  required String dedupeKey,
+  Value<DateTime> createdAt,
+});
+typedef $$NotifDraftsTableUpdateCompanionBuilder = NotifDraftsCompanion
+    Function({
+  Value<int> id,
+  Value<String> packageName,
+  Value<String> title,
+  Value<String> body,
+  Value<DateTime> postedAt,
+  Value<TxType> type,
+  Value<int> amount,
+  Value<String?> counterparty,
+  Value<int?> walletId,
+  Value<int?> categoryId,
+  Value<NotifDraftStatus> status,
+  Value<int?> txId,
+  Value<String> dedupeKey,
+  Value<DateTime> createdAt,
+});
+
+final class $$NotifDraftsTableReferences
+    extends BaseReferences<_$AppDatabase, $NotifDraftsTable, NotifDraft> {
+  $$NotifDraftsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $WalletsTable _walletIdTable(_$AppDatabase db) =>
+      db.wallets.createAlias(
+          $_aliasNameGenerator(db.notifDrafts.walletId, db.wallets.id));
+
+  $$WalletsTableProcessedTableManager? get walletId {
+    final $_column = $_itemColumn<int>('wallet_id');
+    if ($_column == null) return null;
+    final manager = $$WalletsTableTableManager($_db, $_db.wallets)
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_walletIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+
+  static $CategoriesTable _categoryIdTable(_$AppDatabase db) =>
+      db.categories.createAlias(
+          $_aliasNameGenerator(db.notifDrafts.categoryId, db.categories.id));
+
+  $$CategoriesTableProcessedTableManager? get categoryId {
+    final $_column = $_itemColumn<int>('category_id');
+    if ($_column == null) return null;
+    final manager = $$CategoriesTableTableManager($_db, $_db.categories)
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_categoryIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+
+  static $TransactionsTable _txIdTable(_$AppDatabase db) =>
+      db.transactions.createAlias(
+          $_aliasNameGenerator(db.notifDrafts.txId, db.transactions.id));
+
+  $$TransactionsTableProcessedTableManager? get txId {
+    final $_column = $_itemColumn<int>('tx_id');
+    if ($_column == null) return null;
+    final manager = $$TransactionsTableTableManager($_db, $_db.transactions)
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_txIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$NotifDraftsTableFilterComposer
+    extends Composer<_$AppDatabase, $NotifDraftsTable> {
+  $$NotifDraftsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get packageName => $composableBuilder(
+      column: $table.packageName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get body => $composableBuilder(
+      column: $table.body, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get postedAt => $composableBuilder(
+      column: $table.postedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<TxType, TxType, int> get type =>
+      $composableBuilder(
+          column: $table.type,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<int> get amount => $composableBuilder(
+      column: $table.amount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get counterparty => $composableBuilder(
+      column: $table.counterparty, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<NotifDraftStatus, NotifDraftStatus, int>
+      get status => $composableBuilder(
+          column: $table.status,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<String> get dedupeKey => $composableBuilder(
+      column: $table.dedupeKey, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  $$WalletsTableFilterComposer get walletId {
+    final $$WalletsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.walletId,
+        referencedTable: $db.wallets,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$WalletsTableFilterComposer(
+              $db: $db,
+              $table: $db.wallets,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  $$CategoriesTableFilterComposer get categoryId {
+    final $$CategoriesTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.categoryId,
+        referencedTable: $db.categories,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$CategoriesTableFilterComposer(
+              $db: $db,
+              $table: $db.categories,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  $$TransactionsTableFilterComposer get txId {
+    final $$TransactionsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.txId,
+        referencedTable: $db.transactions,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TransactionsTableFilterComposer(
+              $db: $db,
+              $table: $db.transactions,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$NotifDraftsTableOrderingComposer
+    extends Composer<_$AppDatabase, $NotifDraftsTable> {
+  $$NotifDraftsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get packageName => $composableBuilder(
+      column: $table.packageName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get body => $composableBuilder(
+      column: $table.body, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get postedAt => $composableBuilder(
+      column: $table.postedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get type => $composableBuilder(
+      column: $table.type, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+      column: $table.amount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get counterparty => $composableBuilder(
+      column: $table.counterparty,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get dedupeKey => $composableBuilder(
+      column: $table.dedupeKey, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  $$WalletsTableOrderingComposer get walletId {
+    final $$WalletsTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.walletId,
+        referencedTable: $db.wallets,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$WalletsTableOrderingComposer(
+              $db: $db,
+              $table: $db.wallets,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  $$CategoriesTableOrderingComposer get categoryId {
+    final $$CategoriesTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.categoryId,
+        referencedTable: $db.categories,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$CategoriesTableOrderingComposer(
+              $db: $db,
+              $table: $db.categories,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  $$TransactionsTableOrderingComposer get txId {
+    final $$TransactionsTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.txId,
+        referencedTable: $db.transactions,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TransactionsTableOrderingComposer(
+              $db: $db,
+              $table: $db.transactions,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$NotifDraftsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NotifDraftsTable> {
+  $$NotifDraftsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get packageName => $composableBuilder(
+      column: $table.packageName, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get postedAt =>
+      $composableBuilder(column: $table.postedAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<TxType, int> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get counterparty => $composableBuilder(
+      column: $table.counterparty, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<NotifDraftStatus, int> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get dedupeKey =>
+      $composableBuilder(column: $table.dedupeKey, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$WalletsTableAnnotationComposer get walletId {
+    final $$WalletsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.walletId,
+        referencedTable: $db.wallets,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$WalletsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.wallets,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  $$CategoriesTableAnnotationComposer get categoryId {
+    final $$CategoriesTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.categoryId,
+        referencedTable: $db.categories,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$CategoriesTableAnnotationComposer(
+              $db: $db,
+              $table: $db.categories,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  $$TransactionsTableAnnotationComposer get txId {
+    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.txId,
+        referencedTable: $db.transactions,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TransactionsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.transactions,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$NotifDraftsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $NotifDraftsTable,
+    NotifDraft,
+    $$NotifDraftsTableFilterComposer,
+    $$NotifDraftsTableOrderingComposer,
+    $$NotifDraftsTableAnnotationComposer,
+    $$NotifDraftsTableCreateCompanionBuilder,
+    $$NotifDraftsTableUpdateCompanionBuilder,
+    (NotifDraft, $$NotifDraftsTableReferences),
+    NotifDraft,
+    PrefetchHooks Function({bool walletId, bool categoryId, bool txId})> {
+  $$NotifDraftsTableTableManager(_$AppDatabase db, $NotifDraftsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NotifDraftsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NotifDraftsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NotifDraftsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> packageName = const Value.absent(),
+            Value<String> title = const Value.absent(),
+            Value<String> body = const Value.absent(),
+            Value<DateTime> postedAt = const Value.absent(),
+            Value<TxType> type = const Value.absent(),
+            Value<int> amount = const Value.absent(),
+            Value<String?> counterparty = const Value.absent(),
+            Value<int?> walletId = const Value.absent(),
+            Value<int?> categoryId = const Value.absent(),
+            Value<NotifDraftStatus> status = const Value.absent(),
+            Value<int?> txId = const Value.absent(),
+            Value<String> dedupeKey = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+          }) =>
+              NotifDraftsCompanion(
+            id: id,
+            packageName: packageName,
+            title: title,
+            body: body,
+            postedAt: postedAt,
+            type: type,
+            amount: amount,
+            counterparty: counterparty,
+            walletId: walletId,
+            categoryId: categoryId,
+            status: status,
+            txId: txId,
+            dedupeKey: dedupeKey,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String packageName,
+            required String title,
+            required String body,
+            required DateTime postedAt,
+            required TxType type,
+            required int amount,
+            Value<String?> counterparty = const Value.absent(),
+            Value<int?> walletId = const Value.absent(),
+            Value<int?> categoryId = const Value.absent(),
+            Value<NotifDraftStatus> status = const Value.absent(),
+            Value<int?> txId = const Value.absent(),
+            required String dedupeKey,
+            Value<DateTime> createdAt = const Value.absent(),
+          }) =>
+              NotifDraftsCompanion.insert(
+            id: id,
+            packageName: packageName,
+            title: title,
+            body: body,
+            postedAt: postedAt,
+            type: type,
+            amount: amount,
+            counterparty: counterparty,
+            walletId: walletId,
+            categoryId: categoryId,
+            status: status,
+            txId: txId,
+            dedupeKey: dedupeKey,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable(table),
+                    $$NotifDraftsTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: (
+              {walletId = false, categoryId = false, txId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (walletId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.walletId,
+                    referencedTable:
+                        $$NotifDraftsTableReferences._walletIdTable(db),
+                    referencedColumn:
+                        $$NotifDraftsTableReferences._walletIdTable(db).id,
+                  ) as T;
+                }
+                if (categoryId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.categoryId,
+                    referencedTable:
+                        $$NotifDraftsTableReferences._categoryIdTable(db),
+                    referencedColumn:
+                        $$NotifDraftsTableReferences._categoryIdTable(db).id,
+                  ) as T;
+                }
+                if (txId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.txId,
+                    referencedTable:
+                        $$NotifDraftsTableReferences._txIdTable(db),
+                    referencedColumn:
+                        $$NotifDraftsTableReferences._txIdTable(db).id,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$NotifDraftsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $NotifDraftsTable,
+    NotifDraft,
+    $$NotifDraftsTableFilterComposer,
+    $$NotifDraftsTableOrderingComposer,
+    $$NotifDraftsTableAnnotationComposer,
+    $$NotifDraftsTableCreateCompanionBuilder,
+    $$NotifDraftsTableUpdateCompanionBuilder,
+    (NotifDraft, $$NotifDraftsTableReferences),
+    NotifDraft,
+    PrefetchHooks Function({bool walletId, bool categoryId, bool txId})>;
+typedef $$NotifRecordsTableCreateCompanionBuilder = NotifRecordsCompanion
+    Function({
+  Value<int> id,
+  required String packageName,
+  required String title,
+  required String body,
+  required DateTime postedAt,
+});
+typedef $$NotifRecordsTableUpdateCompanionBuilder = NotifRecordsCompanion
+    Function({
+  Value<int> id,
+  Value<String> packageName,
+  Value<String> title,
+  Value<String> body,
+  Value<DateTime> postedAt,
+});
+
+class $$NotifRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $NotifRecordsTable> {
+  $$NotifRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get packageName => $composableBuilder(
+      column: $table.packageName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get body => $composableBuilder(
+      column: $table.body, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get postedAt => $composableBuilder(
+      column: $table.postedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$NotifRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $NotifRecordsTable> {
+  $$NotifRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get packageName => $composableBuilder(
+      column: $table.packageName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get body => $composableBuilder(
+      column: $table.body, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get postedAt => $composableBuilder(
+      column: $table.postedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$NotifRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NotifRecordsTable> {
+  $$NotifRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get packageName => $composableBuilder(
+      column: $table.packageName, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get postedAt =>
+      $composableBuilder(column: $table.postedAt, builder: (column) => column);
+}
+
+class $$NotifRecordsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $NotifRecordsTable,
+    NotifRecord,
+    $$NotifRecordsTableFilterComposer,
+    $$NotifRecordsTableOrderingComposer,
+    $$NotifRecordsTableAnnotationComposer,
+    $$NotifRecordsTableCreateCompanionBuilder,
+    $$NotifRecordsTableUpdateCompanionBuilder,
+    (
+      NotifRecord,
+      BaseReferences<_$AppDatabase, $NotifRecordsTable, NotifRecord>
+    ),
+    NotifRecord,
+    PrefetchHooks Function()> {
+  $$NotifRecordsTableTableManager(_$AppDatabase db, $NotifRecordsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NotifRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NotifRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NotifRecordsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> packageName = const Value.absent(),
+            Value<String> title = const Value.absent(),
+            Value<String> body = const Value.absent(),
+            Value<DateTime> postedAt = const Value.absent(),
+          }) =>
+              NotifRecordsCompanion(
+            id: id,
+            packageName: packageName,
+            title: title,
+            body: body,
+            postedAt: postedAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String packageName,
+            required String title,
+            required String body,
+            required DateTime postedAt,
+          }) =>
+              NotifRecordsCompanion.insert(
+            id: id,
+            packageName: packageName,
+            title: title,
+            body: body,
+            postedAt: postedAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$NotifRecordsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $NotifRecordsTable,
+    NotifRecord,
+    $$NotifRecordsTableFilterComposer,
+    $$NotifRecordsTableOrderingComposer,
+    $$NotifRecordsTableAnnotationComposer,
+    $$NotifRecordsTableCreateCompanionBuilder,
+    $$NotifRecordsTableUpdateCompanionBuilder,
+    (
+      NotifRecord,
+      BaseReferences<_$AppDatabase, $NotifRecordsTable, NotifRecord>
+    ),
+    NotifRecord,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -6419,4 +9142,10 @@ class $AppDatabaseManager {
       $$RecurringBillsTableTableManager(_db, _db.recurringBills);
   $$SettingsTableTableManager get settings =>
       $$SettingsTableTableManager(_db, _db.settings);
+  $$NotifSourcesTableTableManager get notifSources =>
+      $$NotifSourcesTableTableManager(_db, _db.notifSources);
+  $$NotifDraftsTableTableManager get notifDrafts =>
+      $$NotifDraftsTableTableManager(_db, _db.notifDrafts);
+  $$NotifRecordsTableTableManager get notifRecords =>
+      $$NotifRecordsTableTableManager(_db, _db.notifRecords);
 }

@@ -50,9 +50,14 @@ class WalletRepository {
         return null;
       });
 
-  /// Total saldo = Σ saldo dompet yang tidak diarsipkan.
-  Stream<int> watchTotalBalance() => watchWallets()
-      .map((list) => list.fold<int>(0, (sum, w) => sum + w.balance));
+  /// Total saldo = Σ saldo dompet **non-paylater** yang tidak diarsipkan
+  /// (PRD §5). Utang paylater ada di [watchBalanceSummary].
+  Stream<int> watchTotalBalance() =>
+      watchBalanceSummary().map((s) => s.saldo).distinct();
+
+  /// Saldo, utang paylater, uang bebas, sisa limit (Beranda, PRD §6.3).
+  Stream<BalanceSummary> watchBalanceSummary() =>
+      watchWallets().map(BalanceSummary.fromWallets).distinct();
 
   Future<Wallet?> getById(int id) =>
       (_db.select(_db.wallets)..where((w) => w.id.equals(id)))
@@ -63,27 +68,57 @@ class WalletRepository {
     required WalletKind kind,
     int initialBalance = 0,
     String? color,
+    int? creditLimit,
+    int? dueDay,
   }) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) {
       throw const InvalidInputException('Nama dompet belum diisi.');
     }
+    final p = paylaterFields(kind, creditLimit: creditLimit, dueDay: dueDay);
     return _db.into(_db.wallets).insert(WalletsCompanion.insert(
           name: trimmed,
           kind: kind,
           initialBalance: Value(initialBalance),
           color: color == null ? const Value.absent() : Value(color),
+          creditLimit: Value(p.creditLimit),
+          dueDay: Value(p.dueDay),
         ));
   }
 
-  /// Simpan perubahan nama/jenis/saldo awal/warna/arsip.
+  /// Simpan perubahan nama/jenis/saldo awal/warna/arsip, plus limit kredit
+  /// & jatuh tempo (`wallet.creditLimit`/`wallet.dueDay`, khusus paylater;
+  /// untuk jenis lain otomatis dikosongkan).
   Future<void> update(Wallet wallet) async {
     if (wallet.name.trim().isEmpty) {
       throw const InvalidInputException('Nama dompet belum diisi.');
     }
-    await _db
-        .update(_db.wallets)
-        .replace(wallet.copyWith(name: wallet.name.trim()));
+    final p = paylaterFields(wallet.kind,
+        creditLimit: wallet.creditLimit, dueDay: wallet.dueDay);
+    await _db.update(_db.wallets).replace(wallet.copyWith(
+          name: wallet.name.trim(),
+          creditLimit: Value(p.creditLimit),
+          dueDay: Value(p.dueDay),
+        ));
+  }
+
+  /// Validasi kolom khusus paylater: limit > 0, jatuh tempo 1–28. Jenis
+  /// selain paylater selalu disimpan null (nilai yang dikirim diabaikan).
+  static ({int? creditLimit, int? dueDay}) paylaterFields(
+    WalletKind kind, {
+    int? creditLimit,
+    int? dueDay,
+  }) {
+    if (kind != WalletKind.paylater) return (creditLimit: null, dueDay: null);
+    if (creditLimit != null && creditLimit <= 0) {
+      throw const InvalidInputException(
+          'Limit kreditnya harus lebih dari nol, atau kosongkan aja.');
+    }
+    if (dueDay != null && (dueDay < 1 || dueDay > 28)) {
+      throw const InvalidInputException(
+          'Tanggal jatuh temponya pilih antara 1 sampai 28 ya.');
+    }
+    return (creditLimit: creditLimit, dueDay: dueDay);
   }
 
   Future<void> setArchived(int id, bool archived) =>
