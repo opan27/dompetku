@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app_router.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../budget/budget_controller.dart' show BudgetTab, budgetTabLocation;
 
 /// Grid 4 tombol cepat: Catat (mint), Scan struk (sky, P1), Transfer (lilac), Target (peach).
 class QuickActions extends StatelessWidget {
@@ -20,7 +21,7 @@ class QuickActions extends StatelessWidget {
       _QuickAction('Catat', BrutalIcons.plus, AppColors.mint, () => context.push(AppRoutes.add)),
       _QuickAction('Scan struk', BrutalIcons.scan, AppColors.sky, soon),
       _QuickAction('Transfer', BrutalIcons.transfer, AppColors.lilac, () => context.push('${AppRoutes.add}?type=transfer')),
-      _QuickAction('Target', BrutalIcons.target, AppColors.peach, () => context.go(AppRoutes.budget)),
+      _QuickAction('Target', BrutalIcons.target, AppColors.peach, () => context.go(budgetTabLocation(BudgetTab.target))),
     ];
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,

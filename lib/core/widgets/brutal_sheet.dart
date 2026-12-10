@@ -46,10 +46,15 @@ class BrutalSheet extends StatelessWidget {
 }
 
 /// Buka [BrutalSheet] (atau widget lain) sebagai modal bottom sheet.
-Future<T?> showBrutalSheet<T>(BuildContext context, WidgetBuilder builder) => showModalBottomSheet<T>(
+///
+/// [useRootNavigator] `true` untuk layar di dalam shell (tab bawah): sheet
+/// tampil di atas nav bawah, jadi tombolnya tidak ketutup nav.
+Future<T?> showBrutalSheet<T>(BuildContext context, WidgetBuilder builder, {bool useRootNavigator = false}) =>
+    showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      useRootNavigator: useRootNavigator,
       backgroundColor: Colors.transparent,
       elevation: 0,
       barrierColor: AppColors.ink.withValues(alpha: 0.4),
