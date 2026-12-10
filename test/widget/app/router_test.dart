@@ -16,6 +16,7 @@ import 'package:dompetku/features/lock/pin_screen.dart';
 import 'package:dompetku/features/stats/stats_screen.dart';
 import 'package:dompetku/features/wallets/wallets_screen.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -104,8 +105,16 @@ void main() {
 
   testWidgets('menu Akun membuka layar kelola & tombol kembali', (tester) async {
     await pumpRouterApp(tester, initialLocation: AppRoutes.account);
-    final menu = {'Dompet': WalletsScreen, 'Kategori': CategoriesScreen, 'Riwayat': HistoryScreen, 'Backup & pulihkan': BackupScreen};
+    final menu = {
+      'Backup & pulihkan': BackupScreen,
+      'Kelola kategori': CategoriesScreen,
+      'Dompet': WalletsScreen,
+      'Riwayat': HistoryScreen,
+    };
+    final list = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first;
     for (final MapEntry(key: label, value: type) in menu.entries) {
+      await tester.scrollUntilVisible(find.text(label), 150, scrollable: list);
+      await tester.pumpAndSettle();
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
       expect(find.byType(type), findsOneWidget, reason: label);

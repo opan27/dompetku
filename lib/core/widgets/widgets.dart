@@ -25,6 +25,7 @@ export 'coming_soon.dart';
 export 'count_badge.dart';
 export 'count_up_rupiah.dart';
 export 'dashed_divider.dart';
+export 'day_picker_dialog.dart';
 export 'dompi_mascot.dart';
 export 'keypad.dart';
 export 'menu_group.dart';

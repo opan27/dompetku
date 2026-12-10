@@ -26,6 +26,11 @@ enum BrutalIcons {
   history('M12 3a9 9 0 1 0 0.01 0zM12 7v5l3 3'),
   lock('M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4'),
   fingerprint('M12 11v3M8.5 8.5a5 5 0 0 1 8.5 3.5c0 3-1 5-2 7M7 12c0 2.5.5 4.5 1.5 6.5'),
+  bolt('M13 2L4 14h7l-1 8 9-12h-7z'),
+  moon('M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'),
+  download('M12 3v12M7 10l5 5 5-5M4 21h16'),
+  calendar('M4 5h16v16H4zM4 10h16M8 3v4M16 3v4'),
+  people('M9 7a4 4 0 1 0 0.01 0zM2 21c1-4 4-6 7-6s6 2 7 6M17 8a3 3 0 1 0 0.01 0zM18 15c2 .5 3.5 2.5 4 5'),
 
   // Ikon kategori default (docs/design/03-catat.html).
   food('M5 3v8a2 2 0 0 0 4 0V3M7 13v8M17 3c-2 2-2 6 0 8v10'),

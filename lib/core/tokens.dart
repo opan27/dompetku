@@ -91,6 +91,9 @@ abstract final class AppRadius {
   static const statsBarTop = 10.0; // sudut atas batang grafik
   static const statsBarBottom = 4.0; // sudut bawah batang grafik
   static const statsTip = 8.0; // label nilai di atas batang terpilih
+
+  // Akun (docs/design/12-akun.html)
+  static const profileAvatar = 18.0; // kotak inisial kartu profil
 }
 
 /// Jarak & padding.
@@ -123,6 +126,10 @@ abstract final class AppSpace {
   static const statsYearChip = EdgeInsets.symmetric(horizontal: 14, vertical: 8); // chip tahun di header
   static const statsTip = EdgeInsets.symmetric(horizontal: 6, vertical: 2); // label nilai batang
   static const statsBubbleLift = 18.0; // balon Dompi naik dari dasar baris
+
+  // Akun (docs/design/12-akun.html)
+  static const profileCard = EdgeInsets.all(18); // kartu profil kuning
+  static const profileDompiInset = 64.0; // ruang kanan kartu profil agar teks tak tertutup Dompi
 
   // Intro (docs/design/01-intro.html)
   static const introScreen = EdgeInsets.all(24); // padding layar Intro
@@ -286,6 +293,12 @@ abstract final class AppSize {
   static const dueDayMax = 28; // tanggal jatuh tempo paylater 1–28
   static const dueDayCell = 44.0; // kotak pilihan tanggal jatuh tempo
   static const dueSoonDays = 3; // jatuh tempo ≤ 3 hari ikut badge lonceng
+
+  // Akun (docs/design/12-akun.html)
+  static const profileAvatar = 60.0; // kotak inisial kartu profil
+  static const profilePeekRight = -6.0; // Dompi mengintip keluar kartu profil (kanan)
+  static const profilePeekTop = -30.0; // Dompi mengintip keluar kartu profil (atas)
+  static const radioDot = 22.0; // bulatan pilihan mode periode budget
 }
 
 /// Durasi animasi.

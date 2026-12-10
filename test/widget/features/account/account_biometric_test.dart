@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../unit/services/fakes.dart';
 import '../../helpers.dart';
 
-final _toggle = find.byType(BrutalToggle);
+final _toggle = find.byWidgetPredicate((w) => w is BrutalToggle && w.semanticLabel == 'Kunci sidik jari');
 
 Future<ProviderContainer> _pump(WidgetTester tester, FakeBiometricService bio) =>
     pumpApp(tester, const AccountScreen(), overrides: [biometricServiceProvider.overrideWithValue(bio)]);
