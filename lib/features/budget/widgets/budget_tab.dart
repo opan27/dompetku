@@ -22,8 +22,8 @@ Future<void> openNewLimit(BuildContext context, WidgetRef ref) async {
   await openLimitSheet(context, month: o.month, choices: [for (final c in o.unbudgeted) c.category]);
 }
 
-/// Isi tab Budget (PRD §6.9): Dompi + balon, salin dari bulan lalu, kartu
-/// bulan berisi budget per kategori, dan kategori yang belum punya limit.
+/// Isi tab Budget (PRD §6.9): Dompi + balon, salin dari periode lalu, kartu
+/// periode berisi budget per kategori, dan kategori yang belum punya limit.
 class BudgetTabView extends ConsumerWidget {
   const BudgetTabView({super.key});
 
@@ -64,7 +64,7 @@ class BudgetTabView extends ConsumerWidget {
   }
 }
 
-/// "Salin dari bulan lalu (n)": nonaktif selama proses supaya ketuk dua kali
+/// "Salin dari periode lalu (n)": nonaktif selama proses supaya ketuk dua kali
 /// cepat tetap hanya sekali salin & satu snackbar.
 class _CopyButton extends ConsumerStatefulWidget {
   const _CopyButton({required this.overview, required this.onDone});
@@ -90,14 +90,15 @@ class _CopyButtonState extends ConsumerState<_CopyButton> {
 
   @override
   Widget build(BuildContext context) => BrutalButton(
-        label: 'Salin dari bulan lalu (${widget.overview.copyableFromPrevious})',
+        label: 'Salin dari periode lalu (${widget.overview.copyableFromPrevious})',
         variant: BrutalButtonVariant.yellow,
         size: BrutalButtonSize.small,
         onPressed: _busy ? null : _copy,
       );
 }
 
-/// Kartu putih "Desember · sisa 23 hari" berisi [BudgetRow].
+/// Kartu putih "Desember" + "Periode 1 Des – ±30 Des · sisa 23 hari" berisi
+/// [BudgetRow].
 class _MonthCard extends StatelessWidget {
   const _MonthCard({required this.overview});
 
@@ -112,10 +113,9 @@ class _MonthCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-            Expanded(child: Semantics(header: true, child: Text(budgetMonthLabel(o), style: AppText.cardTitle))),
-            Text(budgetDaysLabel(o), style: AppText.tileLabel),
-          ]),
+          Semantics(header: true, child: Text(budgetMonthLabel(o), style: AppText.cardTitle)),
+          const SizedBox(height: AppSpace.xxs),
+          Text(budgetPeriodLabel(o), key: const Key('budget-period'), style: AppText.tileLabel),
           for (final u in o.items) ...[
             const SizedBox(height: AppSpace.xxl),
             BudgetRow(
@@ -180,7 +180,7 @@ class _UnbudgetedRow extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(c.name, style: AppText.body, maxLines: 1, overflow: TextOverflow.ellipsis),
             const SizedBox(height: AppSpace.line),
-            Text('${rupiah(total.total)} bulan ini', style: AppText.caption),
+            Text('${rupiah(total.total)} periode ini', style: AppText.caption),
           ]),
         ),
         const SizedBox(width: AppSpace.md),

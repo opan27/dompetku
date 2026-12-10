@@ -7,9 +7,9 @@ import '../../../data/providers.dart';
 import '../home_controller.dart';
 import 'paylater_lines.dart';
 
-/// Kartu saldo kuning: total saldo non-paylater (count-up), tombol mata, chip
-/// masuk/keluar bulan ini, baris paylater (kalau berutang), dan Dompi
-/// mengintip di pojok kanan bawah.
+/// Kartu saldo kuning: total saldo non-paylater (count-up), tombol mata,
+/// label periode budget berjalan, chip masuk/keluar periode ini, baris
+/// paylater (kalau berutang), dan Dompi mengintip di pojok kanan bawah.
 class BalanceCard extends ConsumerWidget {
   const BalanceCard({super.key});
 
@@ -17,7 +17,8 @@ class BalanceCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final hidden = ref.watch(homeHiddenProvider);
     final total = ref.watch(totalBalanceProvider).valueOrNull;
-    final summary = ref.watch(currentMonthSummaryProvider).valueOrNull;
+    final summary = ref.watch(currentPeriodSummaryProvider).valueOrNull;
+    final period = ref.watch(homePeriodLabelProvider);
     final mood = ref.watch(homeDompiMoodProvider);
     String money(int v) => hidden ? hiddenRupiah : rupiah(v);
 
@@ -52,6 +53,13 @@ class BalanceCard extends ConsumerWidget {
                       : CountUpRupiah(value: total, hidden: hidden, semanticPrefix: 'Total saldo'),
                 ),
               ),
+              if (period != null) ...[
+                const SizedBox(height: AppSpace.xxs),
+                Padding(
+                  padding: const EdgeInsets.only(right: AppSize.dompiCardInset),
+                  child: Text(period, key: const Key('home-period'), style: AppText.tileLabel),
+                ),
+              ],
               const SizedBox(height: AppSpace.xl),
               Padding(
                 padding: const EdgeInsets.only(right: AppSize.dompiCardInset),
@@ -61,12 +69,12 @@ class BalanceCard extends ConsumerWidget {
                   children: [
                     _SummaryChip(
                       text: '▲ ${money(summary?.income ?? 0)} masuk',
-                      spoken: 'Masuk bulan ini ${hidden ? 'disembunyikan' : rupiah(summary?.income ?? 0)}',
+                      spoken: 'Masuk periode ini ${hidden ? 'disembunyikan' : rupiah(summary?.income ?? 0)}',
                       color: AppColors.mint,
                     ),
                     _SummaryChip(
                       text: '▼ ${money(summary?.expense ?? 0)} keluar',
-                      spoken: 'Keluar bulan ini ${hidden ? 'disembunyikan' : rupiah(summary?.expense ?? 0)}',
+                      spoken: 'Keluar periode ini ${hidden ? 'disembunyikan' : rupiah(summary?.expense ?? 0)}',
                       color: AppColors.surface,
                     ),
                   ],

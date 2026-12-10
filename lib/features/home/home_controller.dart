@@ -30,6 +30,13 @@ class HomeController {
 /// supaya nominal tidak sempat "berkedip" tampil.
 final homeHiddenProvider = Provider<bool>((ref) => ref.watch(hideBalanceProvider).valueOrNull ?? true);
 
+/// Label periode budget berjalan di kartu saldo, mis. "Periode 1 Des –
+/// 30 Des"; null selama periode belum terbaca.
+final homePeriodLabelProvider = Provider<String?>((ref) {
+  final today = ref.watch(todayProvider);
+  return ref.watch(currentPeriodProvider).valueOrNull?.labelFor(today);
+});
+
 // ─── Sapaan ──────────────────────────────────────────────────────────────
 
 String? _clean(String? nickname) {
@@ -88,10 +95,10 @@ BudgetAlert? budgetAlertOf(BudgetUsage? usage, {required bool hidden}) {
   final String advice;
   if (jebol) {
     advice = 'Waduh! Udah lewat ${money(-usage.remaining)} dari limit. '
-        'Tahan jajan dulu sampai bulan depan ya!';
+        'Tahan jajan dulu sampai periode depan ya!';
   } else {
-    final days = remainingDaysInMonth(parseMonthKey(usage.budget.month), usage.today);
-    advice = 'Sisa ${money(usage.remaining)} buat $days hari, '
+    // Sisa hari periode budget (bukan bulan kalender), termasuk hari ini.
+    advice = 'Sisa ${money(usage.remaining)} buat ${usage.remainingDays} hari, '
         'maks ${money(usage.dailyAllowance)} per hari. Rem dikit dulu ya!';
   }
   return BudgetAlert(

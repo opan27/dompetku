@@ -109,7 +109,7 @@ void main() {
     expect(find.text('Keluar Juli'), findsOneWidget);
     expect(_total(tester), 'Rp 2.600.000');
     // Juli = bulan transaksi pertama.
-    expect(find.text('bulan pertama'), findsOneWidget);
+    expect(find.text('periode pertama'), findsOneWidget);
   });
 
   testWidgets('pilih tahun lewat chip tahun → bulan yang sama di tahun itu', (tester) async {
@@ -183,7 +183,7 @@ void main() {
       expect(statsDelta(data(m, 120, 100), firstMonth: false), (label: '20% dari Des', trend: 1));
       expect(statsDelta(data(m, 80, 100), firstMonth: false), (label: '20% dari Des', trend: -1));
       expect(statsDelta(data(m, 100, 100), firstMonth: false)?.label, 'sama kayak Des');
-      expect(statsDelta(data(m, 100, 0), firstMonth: true)?.label, 'bulan pertama');
+      expect(statsDelta(data(m, 100, 0), firstMonth: true)?.label, 'periode pertama');
       expect(statsDelta(data(m, 100, 0), firstMonth: false), isNull);
       expect(statsDelta(data(m, 0, 0), firstMonth: true), isNull);
     });

@@ -118,13 +118,14 @@ SavedBudget savedBudgetOf(BudgetUsage u) {
   );
 }
 
-/// Budget kategori transaksi di bulan transaksinya; null kalau transfer,
+/// Budget kategori transaksi di periode budget yang memuat tanggalnya
+/// (mis. 28 Nov setelah gaji → periode Desember); null kalau transfer,
 /// pemasukan, tanpa kategori, atau kategorinya belum punya budget.
 final savedBudgetProvider = Provider.autoDispose.family<SavedBudget?, int>((ref, txId) {
   final t = ref.watch(transactionProvider(txId)).valueOrNull?.tx;
   final categoryId = t?.categoryId;
   if (t == null || t.type != TxType.expense || categoryId == null) return null;
-  final budgets = ref.watch(budgetsProvider(monthKey(t.date))).valueOrNull ?? const <BudgetUsage>[];
+  final budgets = ref.watch(budgetsForDateProvider(t.date)).valueOrNull ?? const <BudgetUsage>[];
   for (final u in budgets) {
     if (u.category.id == categoryId) return savedBudgetOf(u);
   }

@@ -74,7 +74,7 @@ class _LimitSheetState extends ConsumerState<LimitSheet> {
     final ok = await showBrutalConfirm(
       context,
       title: 'Hapus limit $_name?',
-      message: 'Budget $_name bulan ini jadi tanpa limit. Transaksinya tetap aman kok.',
+      message: 'Budget $_name periode ini jadi tanpa limit. Transaksinya tetap aman kok.',
       confirmLabel: 'Ya, hapus',
       danger: true,
     );

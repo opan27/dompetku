@@ -164,8 +164,9 @@ void main() {
       expect(find.text('Budget makan'), findsOneWidget);
       expect(find.text('85% · hati-hati'), findsOneWidget);
       expect(tester.widget<BrutalProgress>(find.byType(BrutalProgress)).tone, BrutalProgressTone.warning);
-      // 15.000 sisa ÷ 24 hari (8–31 Des) = 625 per hari.
-      expect(find.text('Sisa Rp 15.000 buat 24 hari, maks Rp 625 per hari. Rem dikit dulu ya!'), findsOneWidget);
+      // Mode gaji tanpa Gaji tercatat → periode 1 Des – ±30 Des (sehari
+      // sebelum hari kerja terakhir Des, Kamis 31). 15.000 ÷ 23 hari (8–30 Des) = 652.
+      expect(find.text('Sisa Rp 15.000 buat 23 hari, maks Rp 652 per hari. Rem dikit dulu ya!'), findsOneWidget);
       final moods = tester.widgetList<DompiMascot>(find.byType(DompiMascot)).map((d) => d.mood);
       expect(moods, contains(DompiMood.panic));
     });

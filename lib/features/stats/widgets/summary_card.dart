@@ -5,15 +5,19 @@ import '../../../core/widgets/widgets.dart';
 import '../../../data/stats_providers.dart';
 import '../stats_controller.dart';
 
-/// Kartu mint: total keluar bulan terpilih + chip naik/turun vs bulan lalu.
+/// Kartu mint: total keluar periode terpilih (judul = bulan kunci), label
+/// periode, dan chip naik/turun vs periode lalu.
 class StatsSummaryCard extends StatelessWidget {
-  const StatsSummaryCard({super.key, required this.month, this.data, this.firstMonth = false});
+  const StatsSummaryCard({super.key, required this.month, this.data, this.firstMonth = false, this.periodLabel});
 
   final DateTime month;
 
   /// `null` = masih memuat.
   final StatsData? data;
   final bool firstMonth;
+
+  /// Mis. "Periode 28 Nov – 30 Des"; null = belum ada data.
+  final String? periodLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +47,8 @@ class StatsSummaryCard extends StatelessWidget {
                     maxLines: 1,
                   ),
                 ),
+                if (periodLabel != null)
+                  Text(periodLabel!, key: const Key('stats-period'), style: AppText.tileLabel),
               ],
             ),
           ),

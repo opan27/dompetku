@@ -181,6 +181,21 @@ void main() {
     expect(tester.widget<BrutalProgress>(find.byType(BrutalProgress)).tone, BrutalProgressTone.danger);
   });
 
+  testWidgets('periode gaji: transaksi 28 Nov setelah gajian masuk budget periode Desember', (tester) async {
+    final db = createTestDb();
+    final tx = TransactionRepository(db);
+    // Gaji 28 Nov (jendela 25 Nov – 3 Des) → periode kunci 2026-12 mulai 28 Nov.
+    await tx.add(type: TxType.income, amount: 5000000, walletId: bca, categoryId: gaji, date: DateTime(2026, 11, 28, 8));
+    await BudgetRepository(db).setLimit(categoryId: makan, month: '2026-12', limitAmount: 100000);
+    await BudgetRepository(db).setLimit(categoryId: makan, month: '2026-11', limitAmount: 10000);
+    final id = await tx.add(
+        type: TxType.expense, amount: 30000, walletId: cash, categoryId: makan, date: DateTime(2026, 11, 28, 12));
+    await pumpApp(tester, SavedScreen(txId: id), db: db);
+    // Limit Desember (100rb) yang dipakai, bukan November (10rb → jebol).
+    expect(find.text('Budget makan masih aman'), findsOneWidget);
+    expect(tester.widget<BrutalProgress>(find.byType(BrutalProgress)).value, closeTo(0.3, 0.001));
+  });
+
   testWidgets('streak: kotak terisi sesuai hari beruntun, terbaru hijau', (tester) async {
     final db = createTestDb();
     final repo = TransactionRepository(db);

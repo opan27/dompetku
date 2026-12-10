@@ -1,5 +1,6 @@
 // Logika tab Budget (PRD §6.9, §5): tampilan status per ambang, kalimat
-// Dompi, aksi atur/hapus limit & salin dari bulan lalu. Widget Budget hanya
+// Dompi, aksi atur/hapus limit & salin dari periode lalu. Semua per
+// periode budget (PRD §5), bukan bulan kalender. Widget Budget hanya
 // membaca provider data-layer (budget_providers.dart) & helper di file ini.
 import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,11 +58,19 @@ BudgetStatusLook budgetStatusLook(BudgetUsage u) => switch (u.status) {
       BudgetStatus.jebol => const BudgetStatusLook('JEBOL', AppColors.red, BrutalProgressTone.danger),
     };
 
-/// Nama bulan kartu budget, mis. "Desember".
+/// Nama bulan kunci periode di kartu budget, mis. "Desember".
 String budgetMonthLabel(BudgetOverview o) => DateFormat('MMMM', 'id').format(o.monthStart);
 
-/// "sisa 23 hari" (termasuk hari ini).
-String budgetDaysLabel(BudgetOverview o) => o.isCurrentMonth ? 'sisa ${o.remainingDays} hari' : 'bulan lalu';
+/// "sisa 23 hari" (termasuk hari ini) atau "periode lalu".
+String budgetDaysLabel(BudgetOverview o) => o.isCurrentPeriod ? 'sisa ${o.remainingDays} hari' : 'periode lalu';
+
+/// "Periode 1 Des – ±30 Des · sisa 23 hari" ("±" = akhir masih perkiraan).
+String budgetPeriodLabel(BudgetOverview o) {
+  final p = o.period;
+  final days = budgetDaysLabel(o);
+  if (p == null) return days;
+  return '${p.labelFor(o.today, markEstimate: true)} · $days';
+}
 
 /// "Rp 1.175.000 dari Rp 1.400.000".
 String budgetUsageLine(BudgetUsage u) => '${rupiah(u.spent)} dari ${rupiah(u.limit)}';
@@ -69,7 +78,7 @@ String budgetUsageLine(BudgetUsage u) => '${rupiah(u.spent)} dari ${rupiah(u.lim
 /// Sisa per hari (PRD §5) atau kelebihan kalau jebol.
 String budgetDailyLine(BudgetUsage u, BudgetOverview o) {
   if (u.overspent > 0) return 'Kelebihan ${rupiah(u.overspent)} dari limit';
-  if (!o.isCurrentMonth) return 'Sisa ${rupiah(u.remaining)}';
+  if (!o.isCurrentPeriod) return 'Sisa ${rupiah(u.remaining)}';
   return 'Jatah ${rupiah(u.dailyAllowance)} per hari';
 }
 
@@ -88,7 +97,7 @@ DompiTalk budgetTalk(BudgetOverview o) {
   if (o.isEmpty) {
     return const DompiTalk(
       mood: DompiMood.happy,
-      text: 'Belum ada budget bulan ini. Atur limit biar jajan nggak kebablasan!',
+      text: 'Belum ada budget periode ini. Atur limit biar jajan nggak kebablasan!',
       color: AppColors.mint,
     );
   }
@@ -132,11 +141,11 @@ class BudgetController {
   Future<void> deleteLimit({required int categoryId, required String month}) =>
       _repo.deleteLimit(categoryId: categoryId, month: month);
 
-  /// "Salin dari bulan lalu" → pesan snackbar.
+  /// "Salin dari periode lalu" → pesan snackbar.
   Future<String> copyFromPrevious(String month) async {
     try {
       final n = await _repo.copyFromPreviousMonth(month);
-      return n == 0 ? 'Nggak ada budget bulan lalu yang bisa disalin.' : '$n budget bulan lalu disalin.';
+      return n == 0 ? 'Nggak ada budget periode lalu yang bisa disalin.' : '$n budget periode lalu disalin.';
     } on DataException catch (e) {
       return e.message;
     }

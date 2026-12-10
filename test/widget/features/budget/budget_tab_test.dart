@@ -17,13 +17,15 @@ void main() {
     await pumpBudget(tester, seed: seedBudgets);
     expect(tester.takeException(), isNull);
     expect(find.text('Desember'), findsOneWidget);
-    expect(find.text('sisa 24 hari'), findsOneWidget);
+    // Mode gaji (default) tanpa Gaji tercatat: mulai 1 Des (cadangan), akhir
+    // perkiraan = sehari sebelum hari kerja terakhir Des (Kamis 31) → 30 Des.
+    expect(find.text('Periode 1 Des – ±30 Des · sisa 23 hari'), findsOneWidget);
 
     expect(_chipIn(makanId, '83%'), findsOneWidget);
     expect(_progressOf(tester, makanId).tone, BrutalProgressTone.warning);
     expect(find.text('Rp 1.175.000 dari Rp 1.400.000'), findsOneWidget);
-    // (1.400.000 − 1.175.000) / 24 hari = 9.375.
-    expect(find.text('Jatah Rp 9.375 per hari'), findsOneWidget);
+    // (1.400.000 − 1.175.000) / 23 hari (8–30 Des) = 9.782.
+    expect(find.text('Jatah Rp 9.782 per hari'), findsOneWidget);
 
     expect(_chipIn(transportId, 'AMAN'), findsOneWidget);
     expect(_progressOf(tester, transportId).tone, BrutalProgressTone.safe);
@@ -54,12 +56,12 @@ void main() {
   testWidgets('kosong: ramah, semua kategori pengeluaran menunggu diatur', (tester) async {
     await pumpBudget(tester);
     expect(tester.takeException(), isNull);
-    expect(find.text('Belum ada budget bulan ini. Atur limit biar jajan nggak kebablasan!'), findsOneWidget);
+    expect(find.text('Belum ada budget periode ini. Atur limit biar jajan nggak kebablasan!'), findsOneWidget);
     expect(find.text('Belum ada limit'), findsOneWidget);
     for (final name in ['Makan', 'Transport', 'Kos', 'Kuota', 'Nongkrong', 'Belanja']) {
       expect(buttonLabeled('Atur limit $name'), findsOneWidget);
     }
-    expect(find.textContaining('Salin dari bulan lalu'), findsNothing);
+    expect(find.textContaining('Salin dari periode lalu'), findsNothing);
     expect(find.text('Gaji'), findsNothing, reason: 'kategori pemasukan tidak ikut');
   });
 
@@ -124,37 +126,37 @@ void main() {
     expect(o.isEmpty, isTrue);
   });
 
-  testWidgets('salin dari bulan lalu: hanya muncul kalau bisa', (tester) async {
+  testWidgets('salin dari periode lalu: hanya muncul kalau bisa', (tester) async {
     await pumpBudget(tester, seed: (c) async {
       await limit(c, makanId, 1000000, month: lastMonth);
       await limit(c, transportId, 400000, month: lastMonth);
     });
-    final copy = find.text('Salin dari bulan lalu (2)');
+    final copy = find.text('Salin dari periode lalu (2)');
     expect(copy, findsOneWidget);
     await tapVisible(tester, copy);
-    expect(find.text('2 budget bulan lalu disalin.'), findsOneWidget);
+    expect(find.text('2 budget periode lalu disalin.'), findsOneWidget);
     expect(find.byKey(const ValueKey('budget-$makanId')), findsOneWidget);
     expect(find.text('Rp 0 dari Rp 400.000'), findsOneWidget);
-    expect(find.textContaining('Salin dari bulan lalu'), findsNothing);
+    expect(find.textContaining('Salin dari periode lalu'), findsNothing);
   });
 
-  testWidgets('salin dari bulan lalu: ketuk dua kali cepat = sekali salin, satu snackbar', (tester) async {
+  testWidgets('salin dari periode lalu: ketuk dua kali cepat = sekali salin, satu snackbar', (tester) async {
     final c = await pumpBudget(tester, seed: (c) async {
       await limit(c, makanId, 1000000, month: lastMonth);
     });
-    final copy = find.text('Salin dari bulan lalu (1)');
+    final copy = find.text('Salin dari periode lalu (1)');
     await tester.ensureVisible(copy);
     await tester.pumpAndSettle();
     await tester.tap(copy);
     await tester.pump();
-    final button = find.widgetWithText(BrutalButton, 'Salin dari bulan lalu (1)');
+    final button = find.widgetWithText(BrutalButton, 'Salin dari periode lalu (1)');
     if (button.evaluate().isNotEmpty) {
       expect(tester.widget<BrutalButton>(button).onPressed, isNull, reason: 'nonaktif selama proses');
       await tester.tap(copy, warnIfMissed: false);
     }
     await tester.pumpAndSettle();
-    expect(find.text('1 budget bulan lalu disalin.'), findsOneWidget);
-    expect(find.text('Nggak ada budget bulan lalu yang bisa disalin.'), findsNothing);
+    expect(find.text('1 budget periode lalu disalin.'), findsOneWidget);
+    expect(find.text('Nggak ada budget periode lalu yang bisa disalin.'), findsNothing);
     final o = await c.read(budgetRepositoryProvider).watchOverview(thisMonth, today: () => testNow).first;
     expect(o.items, hasLength(1));
   });
