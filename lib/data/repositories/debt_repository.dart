@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/format.dart';
 import '../database.dart';
 import '../models.dart';
 
@@ -80,6 +81,11 @@ class DebtRepository {
     DateTime? dueDate,
   }) async {
     _check(person, amount);
+    final current = await _get(id);
+    if (current != null && amount < current.paid) {
+      throw InvalidInputException(
+          'Nominal nggak boleh di bawah yang udah dibayar (${rupiah(current.paid)}).');
+    }
     await (_db.update(_db.debts)..where((d) => d.id.equals(id))).write(
         DebtsCompanion(
             person: Value(person.trim()),

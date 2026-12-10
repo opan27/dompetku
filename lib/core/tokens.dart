@@ -274,6 +274,11 @@ abstract final class AppSize {
   static const introDompiMin = 64.0; // Dompi disembunyikan kalau ruang lebih kecil dari ini
   static const introTextScaleMax = 1.3; // batas skala teks supaya tombol tetap terlihat tanpa scroll
   static const nicknameMaxLength = 20; // panjang nama panggilan maksimal
+
+  // Utang & piutang (docs/design/11-utang.html)
+  static const debtAvatar = 48.0; // avatar bulat inisial di kartu orang
+  static const debtPersonMaxLength = 40; // panjang nama orang maksimal
+  static const debtNoteMaxLength = 60; // panjang catatan maksimal
 }
 
 /// Durasi animasi.

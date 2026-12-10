@@ -5,7 +5,6 @@ import '../../../core/theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/database.dart' show Category;
 import '../budget_controller.dart';
-import 'amount_field.dart';
 
 /// Buka sheet atur limit; tampilkan snackbar hasilnya.
 ///

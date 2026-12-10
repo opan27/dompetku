@@ -5,7 +5,6 @@ import '../../../core/theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/budget_providers.dart';
 import '../goals_controller.dart';
-import 'amount_field.dart';
 
 /// Buka sheet "+ Tabung" untuk [goal]; tampilkan snackbar hasilnya.
 Future<void> openDepositSheet(BuildContext context, GoalProgress goal) async {

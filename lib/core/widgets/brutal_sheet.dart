@@ -60,16 +60,3 @@ Future<T?> showBrutalSheet<T>(BuildContext context, WidgetBuilder builder, {bool
       barrierColor: AppColors.ink.withValues(alpha: 0.4),
       builder: builder,
     );
-
-/// Info singkat di bawah layar (mis. "Dompet BCA diarsipkan").
-void showBrutalSnack(BuildContext context, String message) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
-      content: Text(message, style: AppText.label.copyWith(color: AppColors.yellow)),
-      backgroundColor: AppColors.ink,
-      behavior: SnackBarBehavior.floating,
-      duration: AppDuration.snack,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.tile)),
-    ));
-}

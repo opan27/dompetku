@@ -5,7 +5,6 @@ import '../../../core/theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/budget_providers.dart';
 import '../goals_controller.dart';
-import 'amount_field.dart';
 import 'deposit_history.dart';
 
 /// Buka form tambah ([goal] null) / ubah target; tampilkan snackbar hasilnya.

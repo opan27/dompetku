@@ -5,6 +5,7 @@ import 'package:dompetku/features/add/add_screen.dart';
 import 'package:dompetku/features/backup/backup_screen.dart';
 import 'package:dompetku/features/budget/budget_screen.dart';
 import 'package:dompetku/features/categories/categories_screen.dart';
+import 'package:dompetku/features/debts/debts_screen.dart';
 import 'package:dompetku/features/dev/gallery_screen.dart';
 import 'package:dompetku/features/history/history_screen.dart';
 import 'package:dompetku/features/home/home_screen.dart';
@@ -31,6 +32,7 @@ void main() {
     AppRoutes.add: AddScreen,
     AppRoutes.history: HistoryScreen,
     AppRoutes.wallets: WalletsScreen,
+    AppRoutes.debts: DebtsScreen,
     AppRoutes.categories: CategoriesScreen,
     AppRoutes.backup: BackupScreen,
     AppRoutes.gallery: GalleryScreen,

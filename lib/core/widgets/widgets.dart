@@ -1,6 +1,7 @@
 /// Barrel komponen inti Dompetku. Cukup `import 'package:dompetku/core/widgets/widgets.dart';`.
 library;
 
+export 'amount_field.dart';
 export 'brutal_bottom_nav.dart';
 export 'brutal_box.dart';
 export 'brutal_button.dart';
@@ -13,6 +14,7 @@ export 'brutal_icon_button.dart';
 export 'brutal_link.dart';
 export 'brutal_pressable.dart';
 export 'brutal_sheet.dart';
+export 'brutal_snack.dart';
 export 'brutal_progress.dart';
 export 'brutal_tabs.dart';
 export 'brutal_text_field.dart';

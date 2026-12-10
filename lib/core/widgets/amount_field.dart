@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/theme.dart';
-import '../../../core/widgets/widgets.dart';
+import '../tokens.dart';
+import '../utils/format.dart';
+import 'brutal_text_field.dart';
+import 'keypad.dart' show kMaxAmountDigits;
 
 /// Nominal (int rupiah) dari isian angka; kosong = 0.
 int amountOf(TextEditingController c) => int.tryParse(c.text) ?? 0;

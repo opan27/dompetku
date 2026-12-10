@@ -118,6 +118,22 @@ void main() {
       await debts.delete(a);
       expect(await db.select(db.debtPayments).get(), isEmpty);
     });
+
+    test('ubah nominal tidak boleh di bawah yang sudah dibayar', () async {
+      final a = await debts.add(
+          person: 'Andi', direction: DebtDirection.theyOweMe, amount: 200000);
+      await debts.addPayment(a, 50000);
+      await expectLater(
+          debts.update(
+              id: a, person: 'Andi', direction: DebtDirection.theyOweMe, amount: 30000),
+          throwsA(isA<InvalidInputException>().having(
+              (e) => e.message, 'message', contains('Rp 50.000'))));
+      expect((await debts.watchDebt(a).first)!.debt.amount, 200000);
+      // Pas sama dengan yang dibayar boleh (jadi lunas).
+      await debts.update(
+          id: a, person: 'Andi', direction: DebtDirection.theyOweMe, amount: 50000);
+      expect((await debts.watchDebt(a).first)!.isPaid, isTrue);
+    });
   });
 
   group('SettingsRepository', () {

@@ -10,6 +10,7 @@ import 'features/add/add_screen.dart';
 import 'features/backup/backup_screen.dart';
 import 'features/budget/budget_screen.dart';
 import 'features/categories/categories_screen.dart';
+import 'features/debts/debts_screen.dart';
 import 'features/dev/gallery_screen.dart';
 import 'features/history/history_screen.dart';
 import 'features/home/home_screen.dart';
@@ -38,6 +39,7 @@ import 'features/wallets/wallets_screen.dart';
 /// /saved?id=12          Tersimpan (setelah catat baru transaksi 12)
 /// /history              Riwayat
 /// /wallets              Dompet
+/// /debts                Utang & piutang
 /// /categories           Kelola kategori
 /// /backup               Backup & pulihkan
 /// /dev/gallery          Galeri komponen (hanya debug)
@@ -55,6 +57,7 @@ abstract final class AppRoutes {
   static const savedPath = '/saved';
   static const history = '/history';
   static const wallets = '/wallets';
+  static const debts = '/debts';
   static const categories = '/categories';
   static const backup = '/backup';
   static const gallery = GalleryScreen.routePath;
@@ -118,6 +121,7 @@ GoRouter buildRouter({String initialLocation = AppRoutes.lock, AppLockController
       ),
       GoRoute(path: AppRoutes.history, builder: (_, state) => HistoryScreen(walletId: _int(state, 'wallet'))),
       _page(AppRoutes.wallets, const WalletsScreen()),
+      _page(AppRoutes.debts, const DebtsScreen()),
       _page(AppRoutes.categories, const CategoriesScreen()),
       _page(AppRoutes.backup, const BackupScreen()),
       // Galeri komponen: hanya ada di build debug, tidak ikut rilis.

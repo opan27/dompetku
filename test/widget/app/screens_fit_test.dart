@@ -50,6 +50,7 @@ void main() {
       AppRoutes.budget,
       AppRoutes.history,
       AppRoutes.wallets,
+      AppRoutes.debts,
       AppRoutes.categories,
     ]) {
       testWidgets('$label $route: tanpa overflow, tidak ketutup gesture bar', (tester) async {

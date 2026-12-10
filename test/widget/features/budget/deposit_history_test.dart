@@ -77,6 +77,25 @@ void main() {
     expect(find.byType(BrutalSheet), findsOneWidget, reason: 'sheet tetap terbuka');
   });
 
+  testWidgets('Q2-12: snackbar hapus setoran tampil DI ATAS sheet Ubah target', (tester) async {
+    await pumpBudget(tester, seed: _seedDeposits);
+    await _openEdit(tester);
+    await _tapDelete(tester, 'Hapus setoran Rp 500.000 tanggal 1 Des 2026');
+    await tester.tap(find.text('Ya, hapus'));
+    await tester.pumpAndSettle();
+    final message = find.text('Setoran Rp 500.000 dihapus.');
+    expect(message, findsOneWidget);
+    expect(find.byType(BrutalSheet), findsOneWidget);
+    // Ketukan di posisi snackbar kena snackbar (paling atas), bukan sheet.
+    final hit = tester.hitTestOnBinding(tester.getCenter(message));
+    final snack = tester.renderObject(find.byKey(const Key('brutal-snack')));
+    expect(hit.path.any((e) => e.target == snack), isTrue, reason: 'snackbar ketutup sheet');
+    // Hilang sendiri setelah durasinya.
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(message, findsNothing);
+  });
+
   testWidgets('hapus setoran potong saldo: uang balik ke BCA, Celengan berkurang', (tester) async {
     final c = await pumpBudget(tester, seed: _seedDeposits);
     expect(await balanceOf(c, bcaId), 1800000);
