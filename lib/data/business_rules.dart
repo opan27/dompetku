@@ -109,3 +109,20 @@ DateTime parseMonthKey(String key) {
     end: DateTime(month.year, month.month + 1),
   );
 }
+
+/// Jatuh tempo bulanan berikutnya yang ≥ [today] (per hari kalender lokal)
+/// untuk tanggal [dayOfMonth] 1–31. Tanggal yang tidak ada di bulan itu
+/// di-clamp ke hari terakhir (31 → 28/29 Feb, 30 Apr, dst).
+DateTime monthlyDueOnOrAfter(int dayOfMonth, DateTime today) {
+  final t = today.toLocal();
+  DateTime dueIn(int year, int month) {
+    final last = daysInMonth(DateTime(year, month));
+    return DateTime(year, month, dayOfMonth > last ? last : dayOfMonth);
+  }
+
+  final thisMonth = dueIn(t.year, t.month);
+  if (!thisMonth.isBefore(DateTime(t.year, t.month, t.day))) return thisMonth;
+  // DateTime menormalkan bulan 13 → Januari tahun berikutnya.
+  final next = DateTime(t.year, t.month + 1);
+  return dueIn(next.year, next.month);
+}

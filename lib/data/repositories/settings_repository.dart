@@ -4,6 +4,9 @@ import '../database.dart';
 abstract final class SettingKeys {
   static const bioEnabled = 'bioEnabled';
   static const autoCaptureEnabled = 'autoCaptureEnabled';
+
+  /// Mode "Rekam notifikasi" (simpan teks mentah ke `notif_records`).
+  static const notifRecordEnabled = 'notifRecordEnabled';
   static const billReminderEnabled = 'billReminderEnabled';
   static const theme = 'theme';
   static const streak = 'streak';

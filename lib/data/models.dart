@@ -520,3 +520,70 @@ class DebtSummary {
   @override
   int get hashCode => Object.hash(theyOweMe, iOwe);
 }
+
+// ─── Catat otomatis dari notifikasi (PRD §7.1) ───────────────────────────
+
+/// Draft notifikasi + kategori tebakan & dompet hasil pemetaan sumber
+/// (keduanya null jika belum ada / sudah dihapus).
+class NotifDraftView {
+  const NotifDraftView(this.draft, this.category, this.wallet);
+  final NotifDraft draft;
+  final Category? category;
+  final Wallet? wallet;
+
+  int get id => draft.id;
+}
+
+// ─── Tagihan rutin & jatuh tempo ─────────────────────────────────────────
+
+/// Tagihan rutin + kategori & dompetnya.
+class RecurringBillView {
+  const RecurringBillView(this.bill, this.category, this.wallet);
+  final RecurringBill bill;
+  final Category? category;
+  final Wallet wallet;
+
+  int get id => bill.id;
+}
+
+/// Asal item jatuh tempo.
+enum DueKind { bill, debt, paylater }
+
+/// Item jatuh tempo (bahan pengingat H-3 & hari H). Model polos; lapisan
+/// services memetakannya ke model pengingatnya sendiri.
+class DueSource {
+  const DueSource({
+    required this.key,
+    required this.title,
+    required this.amount,
+    required this.dueDate,
+    required this.kind,
+  });
+
+  /// Kunci stabil per sumber, mis. `bill:3`, `debt:7`, `paylater:5`.
+  final String key;
+  final String title;
+
+  /// Rupiah: nominal tagihan, sisa utang, atau utang paylater.
+  final int amount;
+
+  /// Tanggal jatuh tempo (lokal, jam 00.00).
+  final DateTime dueDate;
+  final DueKind kind;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DueSource &&
+      other.key == key &&
+      other.title == title &&
+      other.amount == amount &&
+      other.dueDate == dueDate &&
+      other.kind == kind;
+
+  @override
+  int get hashCode => Object.hash(key, title, amount, dueDate, kind);
+
+  @override
+  String toString() =>
+      'DueSource($key, $title, $amount, ${dueDate.toIso8601String()}, ${kind.name})';
+}

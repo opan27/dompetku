@@ -15,6 +15,7 @@ String walletKindLabel(WalletKind kind) => switch (kind) {
       WalletKind.cash => 'Tunai',
       WalletKind.bank => 'Bank',
       WalletKind.ewallet => 'E-wallet',
+      WalletKind.paylater => 'Paylater',
     };
 
 // ─── URL aksi kartu (kontrak query untuk layar lain) ─────────────────────

@@ -13,6 +13,8 @@ import 'repositories/budget_repository.dart';
 import 'repositories/category_repository.dart';
 import 'repositories/debt_repository.dart';
 import 'repositories/goal_repository.dart';
+import 'repositories/notif_repository.dart';
+import 'repositories/recurring_bill_repository.dart';
 import 'repositories/settings_repository.dart';
 import 'repositories/transaction_repository.dart';
 import 'repositories/wallet_repository.dart';
@@ -23,6 +25,8 @@ export 'repositories/budget_repository.dart';
 export 'repositories/category_repository.dart';
 export 'repositories/debt_repository.dart';
 export 'repositories/goal_repository.dart';
+export 'repositories/notif_repository.dart';
+export 'repositories/recurring_bill_repository.dart';
 export 'repositories/settings_repository.dart';
 export 'repositories/transaction_repository.dart';
 export 'repositories/wallet_repository.dart';
@@ -104,6 +108,11 @@ final debtRepositoryProvider =
     Provider((ref) => DebtRepository(ref.watch(dbProvider)));
 final settingsRepositoryProvider =
     Provider((ref) => SettingsRepository(ref.watch(dbProvider)));
+final notifRepositoryProvider = Provider((ref) => NotifRepository(
+    ref.watch(dbProvider),
+    transactions: ref.watch(transactionRepositoryProvider)));
+final recurringBillRepositoryProvider =
+    Provider((ref) => RecurringBillRepository(ref.watch(dbProvider)));
 
 // ─── Dompet ──────────────────────────────────────────────────────────────
 
@@ -278,6 +287,41 @@ final debtSummaryProvider = StreamProvider<DebtSummary>(
 
 final debtPaymentsProvider = StreamProvider.family<List<DebtPayment>, int>(
     (ref, debtId) => ref.watch(debtRepositoryProvider).watchPayments(debtId));
+
+// ─── Tagihan rutin & jatuh tempo ─────────────────────────────────────────
+
+/// Semua tagihan rutin (aktif dulu) + kategori & dompet.
+final recurringBillsProvider = StreamProvider<List<RecurringBillView>>(
+    (ref) => ref.watch(recurringBillRepositoryProvider).watchBills());
+
+/// Satu tagihan rutin (layar edit); null jika sudah dihapus.
+final recurringBillProvider = StreamProvider.family<RecurringBillView?, int>(
+    (ref, id) => ref.watch(recurringBillRepositoryProvider).watchBill(id));
+
+/// Item jatuh tempo (tagihan, utang/piutang, paylater berutang) relatif ke
+/// hari ini; ikut [todayProvider]. Bahan pengingat H-3 & hari H.
+final dueItemsProvider = StreamProvider<List<DueSource>>((ref) {
+  final today = ref.watch(todayProvider);
+  return ref.watch(recurringBillRepositoryProvider).watchDueItems(today);
+});
+
+// ─── Catat otomatis dari notifikasi ──────────────────────────────────────
+
+/// Aplikasi yang notifikasinya dibaca + pemetaan dompet.
+final notifSourcesProvider = StreamProvider<List<NotifSource>>(
+    (ref) => ref.watch(notifRepositoryProvider).watchSources());
+
+/// Draft notifikasi yang menunggu konfirmasi (terbaru dulu).
+final pendingNotifDraftsProvider = StreamProvider<List<NotifDraftView>>(
+    (ref) => ref.watch(notifRepositoryProvider).watchPendingDrafts());
+
+/// Jumlah draft yang menunggu konfirmasi.
+final pendingNotifDraftCountProvider = StreamProvider<int>(
+    (ref) => ref.watch(notifRepositoryProvider).watchPendingCount());
+
+/// Jumlah rekaman notifikasi mentah (mode "Rekam notifikasi").
+final notifRecordCountProvider = StreamProvider<int>(
+    (ref) => ref.watch(notifRepositoryProvider).watchRecordCount());
 
 // ─── Settings ────────────────────────────────────────────────────────────
 
