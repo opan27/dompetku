@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../../core/widgets/keypad.dart';
 import '../../data/database.dart';
 import '../../data/providers.dart';
+import '../../services/ocr/receipt_scanner.dart' show ReceiptScanResult;
 
 /// Pesan kalau gagal simpan karena error tak terduga (bukan validasi).
 const addUnknownError = 'Waduh, gagal nyimpen. Coba lagi ya.';
@@ -29,6 +30,7 @@ class AddState {
     this.categoryId,
     this.note = '',
     this.saving = false,
+    this.source = TxSource.manual,
   });
 
   /// Isi form dari transaksi lama (mode edit).
@@ -42,6 +44,7 @@ class AddState {
           toWalletId: tx.toWalletId,
           categoryId: tx.categoryId,
           note: tx.note,
+          source: tx.source,
         );
 
   /// Transaksi yang diedit; null = catat baru.
@@ -63,6 +66,9 @@ class AddState {
   final String note;
   final DateTime date;
   final bool saving;
+
+  /// Asal isian: manual, atau `ocr` setelah scan struk berhasil mengisi form.
+  final TxSource source;
 
   bool get isEdit => original != null;
   bool get isTransfer => type == TxType.transfer;
@@ -87,6 +93,7 @@ class AddState {
     String? note,
     DateTime? date,
     bool? saving,
+    TxSource? source,
   }) =>
       AddState(
         original: original,
@@ -99,6 +106,7 @@ class AddState {
         note: note ?? this.note,
         date: date ?? this.date,
         saving: saving ?? this.saving,
+        source: source ?? this.source,
       );
 }
 
@@ -110,21 +118,27 @@ typedef AddSaveResult = ({int? id, String? error});
 /// Controller per layar; argumen = id transaksi (null = catat baru).
 /// Kunci [addControllerProvider]. [txId] diisi = edit transaksi. Untuk catat
 /// baru, [type] & [walletId] boleh diisi sebagai isian awal (mis. aksi
-/// Top up / Transfer dari kartu Dompet).
+/// Top up / Transfer dari kartu Dompet). [toWalletId] = dompet tujuan
+/// transfer (mis. "Bayar tagihan" paylater).
 @immutable
 class AddArgs {
-  const AddArgs({this.txId, this.type, this.walletId});
+  const AddArgs({this.txId, this.type, this.walletId, this.toWalletId});
 
   final int? txId;
   final TxType? type;
   final int? walletId;
+  final int? toWalletId;
 
   @override
   bool operator ==(Object other) =>
-      other is AddArgs && other.txId == txId && other.type == type && other.walletId == walletId;
+      other is AddArgs &&
+      other.txId == txId &&
+      other.type == type &&
+      other.walletId == walletId &&
+      other.toWalletId == toWalletId;
 
   @override
-  int get hashCode => Object.hash(txId, type, walletId);
+  int get hashCode => Object.hash(txId, type, walletId, toWalletId);
 }
 
 final addControllerProvider =
@@ -141,11 +155,20 @@ class AddController extends AutoDisposeFamilyAsyncNotifier<AddState, AddArgs> {
       // Dompet pertama langsung terpilih supaya nyatat cukup ketik nominal + Simpan.
       // Dompet isian awal dipakai hanya kalau masih aktif (tidak diarsipkan).
       final wallets = await ref.read(walletsProvider.future);
-      final wanted = wallets.any((w) => w.id == arg.walletId) ? arg.walletId : null;
+      final type = arg.type ?? TxType.expense;
+      bool active(int? id) => id != null && wallets.any((w) => w.id == id);
+      final to = type == TxType.transfer && active(arg.toWalletId) ? arg.toWalletId : null;
+      var from = active(arg.walletId) ? arg.walletId : null;
+      if (to != null && (from == null || from == to)) {
+        // Bayar tagihan: asal = dompet non-paylater pertama selain tujuan.
+        final others = wallets.where((w) => w.id != to);
+        from = (others.where((w) => !w.isPaylater).firstOrNull ?? others.firstOrNull)?.id;
+      }
       return AddState(
         date: now,
-        type: arg.type ?? TxType.expense,
-        walletId: wanted ?? (wallets.isEmpty ? null : wallets.first.id),
+        type: type,
+        walletId: from ?? (wallets.isEmpty ? null : wallets.first.id),
+        toWalletId: to,
       );
     }
     final tx = await _repo.getById(txId);
@@ -207,6 +230,30 @@ class AddController extends AutoDisposeFamilyAsyncNotifier<AddState, AddArgs> {
     return sameDay && date.isAfter(now) ? now : date;
   }
 
+  /// Isi form dari hasil scan struk: nominal (total) dan catatan (nama toko,
+  /// hanya kalau catatan masih kosong). Struk = pengeluaran, jadi tab
+  /// Transfer pindah ke Keluar. Sumber jadi `ocr` kalau ada yang terisi.
+  /// Mengembalikan true kalau totalnya terbaca.
+  bool applyScan(ReceiptScanResult r) {
+    final s = state.valueOrNull;
+    if (s == null || s.saving) return false;
+    final total = r.total;
+    final okTotal = total != null && total > 0 && '$total'.length <= kMaxAmountDigits;
+    final merchant = r.merchant?.trim() ?? '';
+    final fillNote = merchant.isNotEmpty && s.note.trim().isEmpty;
+    if (!okTotal && !fillNote) return false;
+    final note = merchant.length > addNoteMaxLength ? merchant.substring(0, addNoteMaxLength) : merchant;
+    state = AsyncData(s.copyWith(
+      type: s.isTransfer ? TxType.expense : null,
+      toWalletId: s.isTransfer ? null : s.toWalletId,
+      categoryId: s.isTransfer ? null : s.categoryId,
+      amount: okTotal ? total : null,
+      note: fillNote ? note : null,
+      source: TxSource.ocr,
+    ));
+    return okTotal;
+  }
+
   void setNote(String note) {
     final s = state.valueOrNull;
     if (s != null) state = AsyncData(s.copyWith(note: note));
@@ -233,13 +280,20 @@ class AddController extends AutoDisposeFamilyAsyncNotifier<AddState, AddArgs> {
           categoryId: Value(s.isTransfer ? null : s.categoryId),
           note: note,
           date: s.date,
+          source: s.isTransfer ? TxSource.manual : s.source,
         ));
       } else if (s.isTransfer) {
         id = await _repo.transfer(
             fromWalletId: s.walletId!, toWalletId: s.toWalletId!, amount: s.amount, note: note, date: s.date);
       } else {
         id = await _repo.add(
-            type: s.type, amount: s.amount, walletId: s.walletId!, categoryId: s.categoryId, note: note, date: s.date);
+            type: s.type,
+            amount: s.amount,
+            walletId: s.walletId!,
+            categoryId: s.categoryId,
+            note: note,
+            date: s.date,
+            source: s.source);
       }
       return (id: id, error: null);
     } on DataException catch (e) {

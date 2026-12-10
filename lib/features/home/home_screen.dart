@@ -4,6 +4,7 @@ import '../../core/theme.dart';
 import 'widgets/balance_card.dart';
 import 'widgets/budget_alert_card.dart';
 import 'widgets/home_header.dart';
+import 'widgets/notif_draft_card.dart';
 import 'widgets/quick_actions.dart';
 import 'widgets/recent_transactions.dart';
 
@@ -23,6 +24,8 @@ class HomeScreen extends StatelessWidget {
             HomeHeader(),
             SizedBox(height: AppSpace.section),
             BalanceCard(),
+            // Kartu konfirmasi catat otomatis (punya jarak atas sendiri).
+            HomeDraftsSection(),
             // Dompi mengintip 14 px ke celah ini (desain: tetap 16).
             SizedBox(height: AppSpace.section),
             QuickActions(),

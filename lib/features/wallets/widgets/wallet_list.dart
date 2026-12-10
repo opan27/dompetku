@@ -27,19 +27,22 @@ class WalletList extends ConsumerWidget {
       children: [
         for (final (i, w) in wallets.indexed) ...[
           if (i > 0) const SizedBox(height: AppSpace.section),
-          WalletCard(
-            key: ValueKey('wallet-${w.id}'),
-            name: w.name,
-            kindLabel: walletKindLabel(w.wallet.kind),
-            balance: w.balance,
-            balanceHidden: hidden,
-            color: colorFromHex(w.wallet.color),
-            selected: w.id == selected,
-            onTap: () => controller.toggleSelection(w.id),
-            onTopUp: () => context.push(walletTopUpLocation(w.id)),
-            onTransfer: () => context.push(walletTransferLocation(w.id)),
-            onHistory: () => context.push(walletHistoryLocation(w.id)),
-          ),
+          if (w.isPaylater)
+            _PaylaterCard(wallet: w, hidden: hidden, selected: w.id == selected)
+          else
+            WalletCard(
+              key: ValueKey('wallet-${w.id}'),
+              name: w.name,
+              kindLabel: walletKindLabel(w.wallet.kind),
+              balance: w.balance,
+              balanceHidden: hidden,
+              color: colorFromHex(w.wallet.color),
+              selected: w.id == selected,
+              onTap: () => controller.toggleSelection(w.id),
+              onTopUp: () => context.push(walletTopUpLocation(w.id)),
+              onTransfer: () => context.push(walletTransferLocation(w.id)),
+              onHistory: () => context.push(walletHistoryLocation(w.id)),
+            ),
           if (w.id == selected)
             Align(
               alignment: Alignment.centerRight,
@@ -50,6 +53,43 @@ class WalletList extends ConsumerWidget {
               ),
             ),
         ],
+      ],
+    );
+  }
+}
+
+/// Kartu paylater: nominal = utang (saldo minus bukan peringatan, PRD §5),
+/// sisa limit & jatuh tempo di bawahnya; aksi Bayar tagihan / Riwayat.
+class _PaylaterCard extends ConsumerWidget {
+  const _PaylaterCard({required this.wallet, required this.hidden, required this.selected});
+
+  final WalletWithBalance wallet;
+  final bool hidden;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final w = wallet;
+    final details = paylaterDetails(w, hidden: hidden);
+    final debt = hidden ? 'disembunyikan' : rupiah(w.debt);
+    return WalletCard(
+      key: ValueKey('wallet-${w.id}'),
+      name: w.name,
+      kindLabel: walletKindLabel(w.wallet.kind),
+      balance: w.debt,
+      balanceHidden: hidden,
+      balanceCaption: 'Utang',
+      details: details,
+      color: colorFromHex(w.wallet.color),
+      selected: selected,
+      semanticLabel: [
+        'Dompet ${w.name}, Paylater, utang $debt',
+        for (final d in details) d.replaceAll(hiddenRupiah, 'disembunyikan'),
+      ].join(', '),
+      onTap: () => ref.read(walletsControllerProvider).toggleSelection(w.id),
+      actions: [
+        WalletCardAction('Bayar tagihan', () => context.push(walletPayBillLocation(w.id))),
+        WalletCardAction('Riwayat', () => context.push(walletHistoryLocation(w.id)), dark: true),
       ],
     );
   }

@@ -6,11 +6,25 @@ import 'brutal_chip.dart';
 import 'count_up_rupiah.dart' show hiddenRupiah;
 import 'brutal_pressable.dart';
 
+/// Satu tombol aksi di [WalletCard] yang terpilih.
+class WalletCardAction {
+  const WalletCardAction(this.label, this.onPressed, {this.dark = false});
+  final String label;
+  final VoidCallback? onPressed;
+
+  /// Tombol hitam teks kuning (mis. Riwayat).
+  final bool dark;
+}
+
 /// Kartu dompet (layar Dompet): radius 22, garis 3, padding 16, lingkaran dekor
 /// 90 px di pojok kanan atas; nama 16/900 + badge jenis; saldo 28/900.
 ///
 /// Terpilih: bayangan XL + naik (−2,−2), lalu muncul 3 tombol 40 px
-/// (Top up, Transfer, Riwayat). Presentasional — data dompet dipetakan di layar.
+/// (Top up, Transfer, Riwayat) atau [actions] khusus (mis. paylater "Bayar
+/// tagihan"). Presentasional — data dompet dipetakan di layar.
+///
+/// Paylater: [balanceCaption] "Utang" di atas nominal, [details] (sisa limit,
+/// jatuh tempo) di bawahnya.
 class WalletCard extends StatelessWidget {
   const WalletCard({
     super.key,
@@ -25,6 +39,9 @@ class WalletCard extends StatelessWidget {
     this.onHistory,
     this.semanticLabel,
     this.balanceHidden = false,
+    this.balanceCaption,
+    this.details = const [],
+    this.actions,
   });
 
   /// Nama dompet, mis. "BCA".
@@ -54,9 +71,29 @@ class WalletCard extends StatelessWidget {
   /// `true` = saldo diganti [hiddenRupiah] (setelan sembunyikan saldo), juga bagi pembaca layar.
   final bool balanceHidden;
 
+  /// Label kecil di atas nominal, mis. "Utang". null = tanpa label.
+  final String? balanceCaption;
+
+  /// Baris keterangan di bawah nominal (sudah disamarkan oleh pemanggil
+  /// kalau saldo disembunyikan), mis. "Sisa limit Rp 1.500.000".
+  final List<String> details;
+
+  /// Menimpa tiga aksi bawaan (Top up / Transfer / Riwayat).
+  final List<WalletCardAction>? actions;
+
   String get _balanceText => balanceHidden ? hiddenRupiah : rupiah(balance);
 
-  bool get _showActions => selected && (onTopUp != null || onTransfer != null || onHistory != null);
+  List<WalletCardAction> get _actionList =>
+      actions ??
+      [
+        if (onTopUp != null || onTransfer != null || onHistory != null) ...[
+          WalletCardAction('Top up', onTopUp),
+          WalletCardAction('Transfer', onTransfer),
+          WalletCardAction('Riwayat', onHistory, dark: true),
+        ],
+      ];
+
+  bool get _showActions => selected && _actionList.isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -161,23 +198,29 @@ class WalletCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppSpace.lg),
+        if (balanceCaption != null) Text(balanceCaption!, style: AppText.label),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Text(_balanceText, style: AppText.amountM),
         ),
+        for (final d in details) ...[
+          const SizedBox(height: AppSpace.xxs),
+          Text(d, style: AppText.meta),
+        ],
       ],
     );
   }
 
   Widget _actions() {
+    final list = _actionList;
     return Row(
       children: [
-        Expanded(child: _action('Top up', onTopUp)),
-        const SizedBox(width: AppSpace.md),
-        Expanded(child: _action('Transfer', onTransfer)),
-        const SizedBox(width: AppSpace.md),
-        Expanded(child: _action('Riwayat', onHistory, dark: true)),
+        for (final (i, a) in list.indexed) ...[
+          if (i > 0) const SizedBox(width: AppSpace.md),
+          // Aksi utama (mis. "Bayar tagihan") boleh lebih lebar.
+          Expanded(flex: list.length < 3 && i == 0 ? 2 : 1, child: _action(a.label, a.onPressed, dark: a.dark)),
+        ],
       ],
     );
   }

@@ -49,10 +49,11 @@ String? avatarInitialsOf(String? nickname) {
 // ─── Mood Dompi ──────────────────────────────────────────────────────────
 
 /// Panik kalau ada budget jebol atau saldo dompet minus (PRD §4.5), selain itu senang.
+/// Paylater yang minus = utang biasa, bukan saldo minus (PRD §5 Paylater).
 final homeDompiMoodProvider = Provider<DompiMood>((ref) {
   final worst = ref.watch(worstBudgetProvider).valueOrNull;
   final wallets = ref.watch(walletsProvider).valueOrNull ?? const <WalletWithBalance>[];
-  final panic = worst?.status == BudgetStatus.jebol || wallets.any((w) => w.balance < 0);
+  final panic = worst?.status == BudgetStatus.jebol || wallets.any((w) => w.isOverdrawn);
   return panic ? DompiMood.panic : DompiMood.happy;
 });
 

@@ -1,9 +1,12 @@
 // Logika layar Dompet (PRD §6.8, §5): pilihan kartu, URL aksi kartu,
 // validasi & simpan form, arsip, hapus (hanya dompet tanpa transaksi).
 // Widget Dompet hanya membaca provider di file ini & provider data-layer.
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app_router.dart' show AppRoutes;
+import '../../core/utils/format.dart';
+import '../../core/widgets/count_up_rupiah.dart' show hiddenRupiah;
 import '../../data/database.dart';
 import '../../data/providers.dart';
 
@@ -28,6 +31,28 @@ String walletTransferLocation(int id) => '${AppRoutes.add}?type=transfer&from=$i
 
 /// Riwayat transaksi dompet ini (asal atau tujuan): `/history?wallet=<id>`.
 String walletHistoryLocation(int id) => '${AppRoutes.history}?wallet=$id';
+
+/// Bayar tagihan paylater = Catat transfer KE dompet ini (PRD §5 Paylater):
+/// `/add?type=transfer&to=<id>`.
+String walletPayBillLocation(int id) => '${AppRoutes.add}?type=transfer&to=$id';
+
+// ─── Paylater ────────────────────────────────────────────────────────────
+
+/// "Jatuh tempo tgl 25".
+String dueDayLabel(int day) => 'Jatuh tempo tgl $day';
+
+/// Baris keterangan kartu paylater: lebih bayar, sisa limit, jatuh tempo.
+/// [hidden] = nominal disamarkan.
+List<String> paylaterDetails(WalletWithBalance w, {required bool hidden}) {
+  String money(int v) => hidden ? hiddenRupiah : rupiah(v);
+  final limit = w.remainingLimit;
+  final due = w.wallet.dueDay;
+  return [
+    if (w.balance > 0) 'Lebih bayar ${money(w.balance)}',
+    if (limit != null) 'Sisa limit ${money(limit)}',
+    if (due != null) dueDayLabel(due),
+  ];
+}
 
 // ─── Tampilan ────────────────────────────────────────────────────────────
 
@@ -72,6 +97,8 @@ class WalletDraft {
     required this.kind,
     required this.initialBalance,
     required this.color,
+    this.creditLimit,
+    this.dueDay,
   });
 
   final int? id;
@@ -81,6 +108,11 @@ class WalletDraft {
 
   /// Hex "#RRGGBB".
   final String color;
+
+  /// Khusus paylater (opsional): limit kredit > 0 & tanggal jatuh tempo 1–28.
+  /// Jenis lain dikosongkan repository.
+  final int? creditLimit;
+  final int? dueDay;
 }
 
 /// Pesan error nama, atau null kalau valid. Unik tanpa beda huruf besar/kecil,
@@ -114,7 +146,14 @@ class WalletsController {
     if (error != null) return error;
     try {
       if (d.id == null) {
-        final id = await _repo.add(name: d.name, kind: d.kind, initialBalance: d.initialBalance, color: d.color);
+        final id = await _repo.add(
+          name: d.name,
+          kind: d.kind,
+          initialBalance: d.initialBalance,
+          color: d.color,
+          creditLimit: d.creditLimit,
+          dueDay: d.dueDay,
+        );
         _ref.read(walletSelectionProvider.notifier).select(id);
       } else {
         final old = await _repo.getById(d.id!);
@@ -124,6 +163,8 @@ class WalletsController {
           kind: d.kind,
           initialBalance: d.initialBalance,
           color: d.color,
+          creditLimit: Value(d.creditLimit),
+          dueDay: Value(d.dueDay),
         ));
       }
       return null;

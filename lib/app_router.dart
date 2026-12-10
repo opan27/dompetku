@@ -7,10 +7,13 @@ import 'data/database.dart' show TxType;
 
 import 'features/account/account_screen.dart';
 import 'features/add/add_screen.dart';
+import 'features/auto_capture/auto_capture_screen.dart';
 import 'features/backup/backup_screen.dart';
+import 'features/bills/bills_screen.dart';
 import 'features/budget/budget_screen.dart';
 import 'features/categories/categories_screen.dart';
 import 'features/debts/debts_screen.dart';
+import 'features/export/export_screen.dart';
 import 'features/dev/gallery_screen.dart';
 import 'features/history/history_screen.dart';
 import 'features/home/home_screen.dart';
@@ -35,13 +38,18 @@ import 'features/wallets/wallets_screen.dart';
 /// /budget               Budget & Target (tab 2)
 /// /account              Akun           (tab 3)
 /// ── di luar shell (layar penuh, push di atas shell) ──
-/// /add                  Catat baru;  /add?id=12 = edit transaksi 12
+/// /add                  Catat baru;  /add?id=12 = edit transaksi 12;
+///                       ?type=transfer&to=5 = bayar tagihan ke dompet 5;
+///                       ?scan=1 = langsung scan struk
 /// /saved?id=12          Tersimpan (setelah catat baru transaksi 12)
 /// /history              Riwayat
 /// /wallets              Dompet
 /// /debts                Utang & piutang
 /// /categories           Kelola kategori
 /// /backup               Backup & pulihkan
+/// /bills                Tagihan rutin + pengingat
+/// /auto-capture         Catat otomatis dari notifikasi (Android)
+/// /export               Export CSV/Excel/PDF
 /// /dev/gallery          Galeri komponen (hanya debug)
 /// ```
 abstract final class AppRoutes {
@@ -60,10 +68,16 @@ abstract final class AppRoutes {
   static const debts = '/debts';
   static const categories = '/categories';
   static const backup = '/backup';
+  static const bills = '/bills';
+  static const autoCapture = '/auto-capture';
+  static const export = '/export';
   static const gallery = GalleryScreen.routePath;
 
   /// Path edit transaksi, mis. `context.push(AppRoutes.edit(12))`.
   static String edit(int txId) => '$add?id=$txId';
+
+  /// Catat baru yang langsung membuka scan struk (tombol cepat Beranda).
+  static const addScan = '$add?scan=1';
 
   /// Path layar Tersimpan untuk transaksi [txId], mis. `/saved?id=12`.
   static String saved(int txId) => '$savedPath?id=$txId';
@@ -111,6 +125,8 @@ GoRouter buildRouter({String initialLocation = AppRoutes.lock, AppLockController
           txId: _txId(state),
           initialType: _txType(state),
           walletId: _int(state, 'wallet') ?? _int(state, 'from'),
+          toWalletId: _int(state, 'to'),
+          autoScan: state.uri.queryParameters['scan'] == '1',
         ),
       ),
       // Tanpa id yang valid → Beranda.
@@ -124,6 +140,9 @@ GoRouter buildRouter({String initialLocation = AppRoutes.lock, AppLockController
       _page(AppRoutes.debts, const DebtsScreen()),
       _page(AppRoutes.categories, const CategoriesScreen()),
       _page(AppRoutes.backup, const BackupScreen()),
+      _page(AppRoutes.bills, const BillsScreen()),
+      _page(AppRoutes.autoCapture, const AutoCaptureScreen()),
+      _page(AppRoutes.export, const ExportScreen()),
       // Galeri komponen: hanya ada di build debug, tidak ikut rilis.
       if (kDebugMode) _page(AppRoutes.gallery, const GalleryScreen()),
     ],

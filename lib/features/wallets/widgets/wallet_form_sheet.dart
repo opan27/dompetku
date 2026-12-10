@@ -7,9 +7,12 @@ import '../../../core/widgets/widgets.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../wallets_controller.dart';
+import 'paylater_fields.dart';
 import 'wallet_flows.dart';
 
 /// Form tambah / ubah dompet di bottom sheet: nama, jenis, saldo awal, warna.
+/// Jenis Paylater: template siap pilih (dompet baru), "Utang awal" (disimpan
+/// sebagai saldo awal minus), limit kredit opsional, tanggal jatuh tempo.
 /// Mode ubah juga punya tombol arsip & hapus. Ditutup dengan pesan snackbar.
 class WalletFormSheet extends ConsumerStatefulWidget {
   const WalletFormSheet({super.key, this.wallet});
@@ -23,22 +26,39 @@ class WalletFormSheet extends ConsumerStatefulWidget {
 
 class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
   late final _name = TextEditingController(text: widget.wallet?.name ?? '');
-  late final _amount = TextEditingController(
-      text: (widget.wallet?.wallet.initialBalance ?? 0) == 0 ? '' : '${widget.wallet!.wallet.initialBalance}');
+  // Paylater: isian = utang awal (positif), disimpan sebagai saldo minus.
+  late final _amount = TextEditingController(text: _initialText(widget.wallet?.wallet));
+  late final _limit = TextEditingController(text: widget.wallet?.wallet.creditLimit?.toString() ?? '');
   late WalletKind _kind = widget.wallet?.wallet.kind ?? WalletKind.cash;
+  late int? _dueDay = widget.wallet?.wallet.dueDay;
   late String _color = widget.wallet?.wallet.color ?? colorToHex(AppPalette.pastel.first);
   String? _error;
   bool _busy = false;
 
   Wallet? get _existing => widget.wallet?.wallet;
-  int get _initialBalance => int.tryParse(_amount.text) ?? 0;
+  bool get _paylater => _kind == WalletKind.paylater;
+  int get _typed => int.tryParse(_amount.text) ?? 0;
+  int get _initialBalance => _paylater ? -_typed : _typed;
+
+  static String _initialText(Wallet? w) {
+    final v = w?.initialBalance ?? 0;
+    if (v == 0) return '';
+    return '${w!.kind == WalletKind.paylater ? v.abs() : v}';
+  }
 
   @override
   void dispose() {
     _name.dispose();
     _amount.dispose();
+    _limit.dispose();
     super.dispose();
   }
+
+  void _pickTemplate(WalletTemplate t) => setState(() {
+        _name.text = t.name;
+        _color = t.color;
+        _error = null;
+      });
 
   /// Jalankan aksi; tutup sheet dengan pesannya kalau ada.
   Future<void> _run(Future<String?> Function() action) async {
@@ -57,6 +77,8 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
       kind: _kind,
       initialBalance: _initialBalance,
       color: _color,
+      creditLimit: _paylater && amountOf(_limit) > 0 ? amountOf(_limit) : null,
+      dueDay: _paylater ? _dueDay : null,
     );
     setState(() => _busy = true);
     final error = await ref.read(walletsControllerProvider).save(draft);
@@ -76,13 +98,17 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
     return BrutalSheet(
       title: existing == null ? 'Tambah dompet' : 'Ubah dompet',
       children: [
+        if (existing == null && _paylater) ...[
+          PaylaterTemplatePicker(selectedName: _name.text, onPick: _pickTemplate),
+          const SizedBox(height: AppSpace.section),
+        ],
         BrutalTextField(
           label: 'Nama dompet',
           hint: 'Misal: BCA, GoPay, Celengan',
           controller: _name,
           maxLength: walletNameMaxLength,
           textInputAction: TextInputAction.next,
-          onChanged: (_) => _error == null ? null : setState(() => _error = null),
+          onChanged: (_) => setState(() => _error = null),
         ),
         if (_error != null) ...[
           const SizedBox(height: AppSpace.md),
@@ -97,7 +123,7 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
         ]),
         const SizedBox(height: AppSpace.section),
         BrutalTextField(
-          label: 'Saldo awal',
+          label: _paylater ? 'Utang awal (kalau ada)' : 'Saldo awal',
           hint: '0',
           controller: _amount,
           keyboardType: TextInputType.number,
@@ -110,9 +136,19 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
         ),
         const SizedBox(height: AppSpace.sm),
         Text(
-          existing == null ? 'Jadi ${rupiah(_initialBalance)}' : 'Jadi ${rupiah(_initialBalance)} · saldo ikut menyesuaikan',
+          _paylater
+              ? 'Jadi utang ${rupiah(_typed)}'
+              : (existing == null
+                  ? 'Jadi ${rupiah(_initialBalance)}'
+                  : 'Jadi ${rupiah(_initialBalance)} · saldo ikut menyesuaikan'),
           style: AppText.caption,
         ),
+        if (_paylater) ...[
+          const SizedBox(height: AppSpace.section),
+          AmountField(label: 'Limit kredit (opsional)', controller: _limit),
+          const SizedBox(height: AppSpace.section),
+          DueDayField(day: _dueDay, onChanged: (d) => setState(() => _dueDay = d)),
+        ],
         const SizedBox(height: AppSpace.section),
         const Text('Warna', style: AppText.label),
         const SizedBox(height: AppSpace.md),

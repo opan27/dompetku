@@ -5,9 +5,11 @@ import '../../../core/theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/providers.dart';
 import '../home_controller.dart';
+import 'paylater_lines.dart';
 
-/// Kartu saldo kuning: total saldo (count-up), tombol mata, chip masuk/keluar
-/// bulan ini, dan Dompi mengintip di pojok kanan bawah.
+/// Kartu saldo kuning: total saldo non-paylater (count-up), tombol mata, chip
+/// masuk/keluar bulan ini, baris paylater (kalau berutang), dan Dompi
+/// mengintip di pojok kanan bawah.
 class BalanceCard extends ConsumerWidget {
   const BalanceCard({super.key});
 
@@ -69,6 +71,10 @@ class BalanceCard extends ConsumerWidget {
                     ),
                   ],
                 ),
+              ),
+              const Padding(
+                padding: EdgeInsets.only(right: AppSize.dompiCardInset),
+                child: PaylaterLines(),
               ),
             ],
           ),

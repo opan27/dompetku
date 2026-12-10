@@ -180,7 +180,6 @@ void main() {
     await pumpApp(tester, AddScreen(txId: id), db: db);
     expectNoNestedButtons(tester);
     for (final f in [
-      find.byTooltip('Scan struk (segera hadir)'),
       find.byTooltip('Hapus transaksi'),
       find.byTooltip('Ganti tanggal'),
       find.widgetWithText(BrutalButton, 'Simpan'),

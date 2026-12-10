@@ -5,33 +5,43 @@ import '../../core/theme.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/database.dart';
 import '../../data/providers.dart';
+import '../../services/ocr/receipt_scanner.dart' show receiptScannerProvider;
 import 'add_controller.dart';
 import 'widgets/add_actions.dart';
 import 'widgets/add_compact_header.dart';
 import 'widgets/amount_card.dart';
 import 'widgets/category_row.dart';
 import 'widgets/date_note_row.dart';
+import 'widgets/scan_flow.dart';
 import 'widgets/wallet_pill_row.dart';
 
 /// Catat transaksi (PRD §6.4, docs/design/03-catat.html).
 /// [txId] null = catat baru; diisi = edit transaksi (`/add?id=12`).
-/// [initialType] & [walletId] = isian awal catat baru (`/add?type=income&wallet=3`).
+/// [initialType], [walletId], [toWalletId] = isian awal catat baru
+/// (`/add?type=income&wallet=3`, `/add?type=transfer&to=5`); [autoScan] =
+/// langsung buka scan struk (`/add?scan=1`).
 class AddScreen extends ConsumerWidget {
-  const AddScreen({super.key, this.txId, this.initialType, this.walletId});
+  const AddScreen({super.key, this.txId, this.initialType, this.walletId, this.toWalletId, this.autoScan = false});
 
   final int? txId;
   final TxType? initialType;
   final int? walletId;
+  final int? toWalletId;
+  final bool autoScan;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final args = AddArgs(txId: txId, type: initialType, walletId: walletId);
+    final args = AddArgs(txId: txId, type: initialType, walletId: walletId, toWalletId: toWalletId);
     final async = ref.watch(addControllerProvider(args));
     final title = txId == null ? 'Catat transaksi' : 'Edit transaksi';
     return Scaffold(
       body: SafeArea(
         child: switch (async) {
-          AsyncData(:final value) when !value.notFound => _AddForm(args: args, state: value, title: title),
+          AsyncData(:final value) when !value.notFound => AutoScan(
+              args: args,
+              enabled: autoScan && txId == null,
+              child: _AddForm(args: args, state: value, title: title),
+            ),
           AsyncData() => _Message(title: title, text: 'Transaksinya sudah nggak ada. Mungkin udah dihapus.'),
           AsyncError() => _Message(title: title, text: 'Waduh, transaksinya gagal dibuka. Coba lagi ya.'),
           _ => const SizedBox.shrink(),
@@ -60,6 +70,7 @@ class _AddForm extends ConsumerWidget {
     final s = state;
     final wallets = ref.watch(walletChoicesProvider(s.walletKeep)).valueOrNull ?? const <WalletWithBalance>[];
     final today = ref.watch(todayProvider);
+    final canScan = !s.isEdit && ref.watch(receiptScannerProvider).isSupported;
 
     Widget pad(Widget child) =>
         Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.screenH), child: child);
@@ -104,7 +115,7 @@ class _AddForm extends ConsumerWidget {
               pad(AmountCard(
                 amount: s.amount,
                 type: s.type,
-                onScan: () => showAddSnack(ScaffoldMessenger.of(context), 'Scan struk segera hadir, sabar ya!'),
+                onScan: canScan ? () => scanReceiptFlow(context, ref, args) : null,
               )),
               gap,
               if (s.isTransfer) ...[

@@ -193,15 +193,6 @@ void main() {
     expect((await allTx(c)).single.date, DateTime(2026, 12, 1, 10));
   });
 
-  testWidgets('tombol scan struk tampil, belum aktif (segera hadir)', (tester) async {
-    await pumpApp(tester, const AddScreen());
-    final scan = find.byTooltip('Scan struk (segera hadir)');
-    expect(scan, findsOneWidget);
-    await tester.tap(scan);
-    await tester.pump();
-    expect(find.text('Scan struk segera hadir, sabar ya!'), findsOneWidget);
-  });
-
   test('label tanggal', () async {
     await initializeDateFormatting('id');
     final today = DateTime(2026, 12, 8);

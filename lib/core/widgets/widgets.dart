@@ -22,6 +22,7 @@ export 'brutal_toggle.dart';
 export 'category_icon.dart';
 export 'category_tile.dart';
 export 'coming_soon.dart';
+export 'count_badge.dart';
 export 'count_up_rupiah.dart';
 export 'dashed_divider.dart';
 export 'dompi_mascot.dart';

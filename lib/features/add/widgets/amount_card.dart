@@ -5,13 +5,14 @@ import '../../../core/widgets/widgets.dart';
 import '../../../data/database.dart';
 
 /// Kartu nominal putih ringkas (tinggi 72, bayangan 5,5): label "Nominal" + angka 34
-/// (hijau untuk pemasukan) + tombol scan struk sky 52×52.
+/// (hijau untuk pemasukan) + tombol scan struk sky 52×52 (disembunyikan kalau
+/// [onScan] null, mis. scanner tidak didukung / mode edit).
 class AmountCard extends StatelessWidget {
-  const AmountCard({super.key, required this.amount, required this.type, required this.onScan});
+  const AmountCard({super.key, required this.amount, required this.type, this.onScan});
 
   final int amount;
   final TxType type;
-  final VoidCallback onScan;
+  final VoidCallback? onScan;
 
   @override
   Widget build(BuildContext context) {
@@ -47,15 +48,17 @@ class AmountCard extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: AppSpace.xl),
-          BrutalIconButton(
-            icon: const BrutalIcon(BrutalIcons.scan, size: AppSize.iconLarge, strokeWidth: AppStroke.iconMedium),
-            label: 'Scan struk (segera hadir)',
-            color: AppColors.sky,
-            size: AppSize.scanButton,
-            radius: AppRadius.button,
-            onPressed: onScan,
-          ),
+          if (onScan != null) ...[
+            const SizedBox(width: AppSpace.xl),
+            BrutalIconButton(
+              icon: const BrutalIcon(BrutalIcons.scan, size: AppSize.iconLarge, strokeWidth: AppStroke.iconMedium),
+              label: 'Scan struk',
+              color: AppColors.sky,
+              size: AppSize.scanButton,
+              radius: AppRadius.button,
+              onPressed: onScan,
+            ),
+          ],
         ],
       ),
     );

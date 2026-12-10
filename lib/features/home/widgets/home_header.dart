@@ -5,6 +5,8 @@ import '../../../core/theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/providers.dart';
 import '../home_controller.dart';
+import '../home_drafts_controller.dart';
+import 'notif_sheet.dart';
 
 /// Header Beranda: logo "dompetku" + sapaan nama panggilan, tombol lonceng 44,
 /// avatar inisial 44 peach.
@@ -15,6 +17,7 @@ class HomeHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final nickname = ref.watch(nicknameProvider).valueOrNull;
     final initials = avatarInitialsOf(nickname);
+    final count = ref.watch(homeNotifCountProvider);
     return Row(
       children: [
         Expanded(
@@ -31,13 +34,12 @@ class HomeHeader extends ConsumerWidget {
           ),
         ),
         const SizedBox(width: AppSpace.lg),
-        // Belum ada provider pengingat → tanpa badge angka (lihat laporan T-12).
+        // Badge = draft catat otomatis + jatuh tempo ≤ 3 hari (PRD §6.3).
         BrutalIconButton(
           icon: const BrutalIcon(BrutalIcons.bell),
-          label: 'Notifikasi',
-          onPressed: () => ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(const SnackBar(content: Text('Belum ada pengingat. Santai dulu!'))),
+          label: count == 0 ? 'Notifikasi' : 'Notifikasi, $count baru',
+          badge: count == 0 ? null : CountBadge(count),
+          onPressed: () => openNotifSheet(context),
         ),
         const SizedBox(width: AppSpace.lg),
         Semantics(

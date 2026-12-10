@@ -279,6 +279,13 @@ abstract final class AppSize {
   static const debtAvatar = 48.0; // avatar bulat inisial di kartu orang
   static const debtPersonMaxLength = 40; // panjang nama orang maksimal
   static const debtNoteMaxLength = 60; // panjang catatan maksimal
+
+  // M3: paylater, catat otomatis, badge notifikasi
+  static const countBadge = 20.0; // badge angka merah di tombol lonceng
+  static const countBadgeMax = 9; // lebih dari ini tampil "9+"
+  static const dueDayMax = 28; // tanggal jatuh tempo paylater 1–28
+  static const dueDayCell = 44.0; // kotak pilihan tanggal jatuh tempo
+  static const dueSoonDays = 3; // jatuh tempo ≤ 3 hari ikut badge lonceng
 }
 
 /// Durasi animasi.
