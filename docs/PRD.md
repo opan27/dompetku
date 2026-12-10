@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Pemilik | Ipin |
-| Versi dokumen | 1.0 — 8 Des 2026 |
+| Versi dokumen | 1.1 — 10 Des 2026 (keputusan periode budget, paylater, catat otomatis) |
 | Status | Siap dikerjakan |
 | Platform | Android (utama), iOS (opsional, sideload) |
 | Distribusi | Pribadi — APK dipasang manual, **tidak** rilis ke Play Store / App Store |
@@ -105,7 +105,7 @@ Sudah diimplementasikan di `lib/data/database.dart`.
 
 | Tabel | Kolom penting |
 |---|---|
-| `wallets` | id, name, kind (cash/bank/ewallet), initialBalance, color, archived |
+| `wallets` | id, name, kind (cash/bank/ewallet/**paylater**), initialBalance, color, archived, **creditLimit** (int, opsional, khusus paylater), **dueDay** (1–28, tanggal jatuh tempo tagihan, khusus paylater) |
 | `categories` | id, name, type (expense/income), icon, color |
 | `transactions` | id, type (expense/income/transfer), amount (int rupiah, selalu > 0), walletId, toWalletId (transfer), categoryId (null untuk transfer), note, date, source (manual/auto/ocr), createdAt |
 | `budgets` | id, categoryId, month (`yyyy-MM`), limitAmount — unik per (kategori, bulan) |
@@ -118,12 +118,39 @@ Sudah diimplementasikan di `lib/data/database.dart`.
 - `recurring_bills` (id, name, amount, categoryId, walletId, dayOfMonth, active) — tagihan rutin.
 - `settings` (key, value) — preferensi: bioEnabled, autoCaptureEnabled, billReminderEnabled, theme, streak.
 
+**Tambahan migrasi schemaVersion 4 (M3):**
+- `wallets.kind` dapat nilai baru `paylater`; kolom baru `credit_limit` (nullable, > 0) dan `due_day` (nullable, CHECK 1–28).
+- `notif_sources` (packageName PK, appLabel, walletId → wallets null-able, enabled) — aplikasi yang notifikasinya dibaca + pemetaan ke dompet.
+- `notif_drafts` (id, packageName, title, body, postedAt, type expense/income, amount, counterparty, walletId, categoryId tebakan, status pending/saved/dismissed, txId, dedupeKey unik) — hasil parse notifikasi, menunggu konfirmasi.
+- `notif_records` (id, packageName, title, body, postedAt) — rekaman teks mentah (mode "Rekam notifikasi"), hanya di HP.
+- Settings baru: `budgetPeriodMode` (`fixedDay` / `lastWorkday` / `salary`, default `salary`), `budgetPeriodDay` (1–28, untuk `fixedDay`), `notifRecordEnabled`.
+
 ### Aturan bisnis
 - **Uang selalu integer rupiah.** Tidak ada double/float.
 - **Saldo dompet** = initialBalance + Σ income − Σ expense − Σ transfer keluar + Σ transfer masuk.
-- **Total saldo** = Σ saldo dompet yang tidak diarsipkan.
-- **Status budget** per kategori per bulan: `aman` (< 80%), `hati-hati` (80–100%), `jebol` (> 100%).
-- **Sisa per hari** = (limit − terpakai) ÷ sisa hari di bulan berjalan (dibulatkan ke bawah, minimum 0).
+- **Total saldo** (Beranda "Saldo") = Σ saldo dompet **non-paylater** yang tidak diarsipkan.
+- **Utang paylater** = Σ (−saldo) dompet paylater aktif yang saldonya minus. **Uang bebas** = Total saldo − Utang paylater. **Sisa limit** (per dompet paylater yang limitnya diisi) = creditLimit − utang dompet itu (minimum 0).
+- **Status budget** per kategori per **periode**: `aman` (< 80%), `hati-hati` (80–100%), `jebol` (> 100%).
+- **Sisa per hari** = (limit − terpakai) ÷ sisa hari di periode berjalan, termasuk hari ini (dibulatkan ke bawah, minimum 0).
+
+### Periode budget
+Semua perhitungan budget, "sisa per hari", ringkasan masuk/keluar Beranda, dan statistik bulanan memakai **periode**, bukan bulan kalender. Pilihan di Akun (3 mode):
+1. **Tanggal tetap** (1–28): periode mulai tanggal D tiap bulan, berakhir sehari sebelum tanggal D bulan berikutnya.
+2. **Akhir bulan**: mulai di hari kerja terakhir bulan sebelumnya (Senin–Jumat; jika tanggal terakhir jatuh Sabtu/Minggu, maju ke Jumat sebelumnya), berakhir sehari sebelum hari kerja terakhir bulan ini.
+3. **Otomatis saat gaji masuk (DEFAULT)**: periode untuk bulan M dimulai pada pemasukan pertama berkategori "Gaji" (manual atau dari notifikasi) di rentang tanggal 25 bulan M−1 s.d. tanggal 3 bulan M. Jika sampai tanggal 3 bulan M belum ada gaji tercatat, periode dimulai tanggal 1 bulan M (cadangan). Selama tanggal 1–3 belum ada gaji, periode sebelumnya masih berjalan. Akhir periode berjalan diperkirakan = sehari sebelum hari kerja terakhir bulan M (dipakai untuk "sisa per hari") dan menyesuaikan otomatis saat gaji berikutnya tercatat.
+
+Aturan tambahan:
+- Setiap periode punya **bulan kunci** `yyyy-MM` (bulan yang memuat tanggal mulai + 15 hari); limit budget di tabel `budgets` disimpan per bulan kunci ini.
+- Label periode ditampilkan di Beranda, Budget, dan Statistik, mis. **"Periode 28 Nov – 30 Des"** (akhir yang masih perkiraan diberi tanda "±" di depan tanggal akhir pada layar Budget).
+- Libur nasional tidak dideteksi (offline); mode 3 otomatis menangani gaji yang maju karena libur.
+- Kategori "Gaji" dikenali dari nama kategori pemasukan "Gaji" (tanpa beda huruf besar/kecil).
+
+### Paylater
+- Dompet jenis `paylater` dipakai untuk SPayLater, GoPayLater, Kredivo, Akulaku, dll. (template siap pilih saat tambah dompet, nama bisa diubah). Saldo awal biasanya 0 atau minus (utang lama).
+- **Belanja paylater** = pengeluaran biasa dari dompet paylater → saldonya minus (= utang). Dihitung sebagai pengeluaran di statistik & budget sesuai kategorinya.
+- **Bayar tagihan** = transfer dari dompet lain ke dompet paylater. Tidak dihitung pengeluaran (transfer).
+- Saldo paylater yang minus **bukan** kondisi "saldo dompet minus" (Dompi tidak panik, tidak ada peringatan saldo minus).
+- Pengingat lokal **H-3 dan hari H** tanggal jatuh tempo (`dueDay`) selama dompet itu masih punya utang.
 - **Streak** = jumlah hari berturut-turut (sampai hari ini atau kemarin) yang punya ≥ 1 transaksi.
 - Transfer tidak dihitung sebagai pengeluaran di statistik.
 - Hapus transaksi = hard delete, dengan konfirmasi + snackbar "Urungkan" 5 detik.
@@ -148,8 +175,10 @@ Prioritas: **P0** = wajib MVP · **P1** = penting · **P2** = nanti.
 - **Kriteria terima:** PIN tidak pernah disimpan dalam bentuk teks biasa; biometrik gagal → bisa pakai PIN.
 
 ### 6.3 Beranda (P0)
-- Header: logo "dompetku", tombol notifikasi (badge jumlah pengingat), avatar inisial.
-- Kartu saldo kuning: total saldo (angka naik/count-up saat muncul), tombol mata untuk sembunyikan (disimpan di settings), chip "▲ masuk bulan ini" dan "▼ keluar bulan ini". Dompi mengintip di pojok (mood sesuai kondisi).
+- Header: logo "dompetku", tombol notifikasi (badge jumlah pengingat + draft catat otomatis), avatar inisial.
+- Kartu saldo kuning: total saldo **non-paylater** (angka naik/count-up saat muncul), tombol mata untuk sembunyikan (disimpan di settings), chip "▲ masuk periode ini" dan "▼ keluar periode ini", label periode ("Periode 28 Nov – 30 Des"). Dompi mengintip di pojok (mood sesuai kondisi).
+- Jika ada dompet paylater berutang: baris terpisah "Utang paylater Rp …" dan "Uang bebas Rp …" (= saldo − utang paylater), plus "Sisa limit Rp …" jika limit diisi. Ikut disembunyikan oleh tombol mata.
+- Kartu konfirmasi catat otomatis (Android): draft dari notifikasi tampil sebagai kartu "Pemasukan Rp 150.000 dari GOOGLE IRELAND LTD — Gaji?" dengan tombol **Simpan** (1 ketukan), **Ubah** (nominal/kategori/dompet), dan **Abaikan**.
 - 4 tombol cepat: Catat, Scan struk (P1), Transfer, Target.
 - Kartu peringatan budget: tampilkan kategori dengan status terburuk + progress + kalimat saran. Sembunyikan jika semua aman.
 - Transaksi terakhir (5) + "Lihat semua" → Riwayat.
@@ -173,7 +202,7 @@ Prioritas: **P0** = wajib MVP · **P1** = penting · **P2** = nanti.
 - Tombol "Catat lagi" dan "Ke beranda". Otomatis kembali ke beranda setelah 4 detik jika tidak disentuh.
 
 ### 6.6 Statistik (P0)
-- Pilih tahun / bulan.
+- Pilih tahun / bulan (= periode budget dengan bulan kunci itu; label periode tampil di kartu ringkasan).
 - Kartu ringkasan: total keluar bulan terpilih + chip % naik/turun dari bulan sebelumnya.
 - Grafik batang 6 bulan terakhir; tap batang → ganti bulan terpilih, tooltip nilai.
 - "Paling banyak buat": 3–5 kategori teratas dengan progress bar + nominal.
@@ -192,12 +221,13 @@ Prioritas: **P0** = wajib MVP · **P1** = penting · **P2** = nanti.
 ### 6.8 Dompet (P0)
 - Total semua dompet di header.
 - Kartu per dompet (warna pastel); tap → terangkat dan muncul aksi Top up / Transfer / Riwayat.
-- Tambah / edit dompet: nama, jenis, saldo awal, warna.
+- Tambah / edit dompet: nama, jenis (Cash / Bank / E-wallet / **Paylater**), saldo awal, warna.
+- Jenis Paylater: kolom tambahan limit kredit (opsional) dan tanggal jatuh tempo tagihan (1–28); template siap pilih SPayLater, GoPayLater, Kredivo, Akulaku. Kartu paylater menampilkan "Utang Rp …", sisa limit, dan jatuh tempo; aksi "Bayar tagihan" = Catat transfer ke dompet ini.
 - Arsipkan dompet.
 
 ### 6.9 Budget & Target (P0 budget, P1 target)
 - Tab Budget / Target.
-- **Budget:** daftar kategori bulan berjalan, progress per status (hijau/oranye/merah), chip AMAN / % / JEBOL, "Rp terpakai dari Rp limit". Atur limit per kategori. Opsi "salin dari bulan lalu". Dompi `panic` + balon jika ada yang jebol.
+- **Budget:** daftar kategori periode berjalan (label "Periode 28 Nov – 30 Des · sisa N hari"), progress per status (hijau/oranye/merah), chip AMAN / % / JEBOL, "Rp terpakai dari Rp limit". Atur limit per kategori. Opsi "salin dari bulan lalu". Dompi `panic` + balon jika ada yang jebol.
 - **Target:** kartu per target (nama, %, bar bergaris, Rp terkumpul / target, tenggat), tombol "+ Tabung" (catat setoran; opsional kurangi saldo dompet sebagai transfer ke "Celengan"). Target 100% → Dompi `celebrate`.
 
 ### 6.10 Utang & piutang (P1)
@@ -207,7 +237,8 @@ Prioritas: **P0** = wajib MVP · **P1** = penting · **P2** = nanti.
 
 ### 6.11 Akun & pengaturan (P0 sebagian)
 - Kartu profil kuning: nama panggilan, streak, jumlah dompet, Dompi.
-- Otomatis: Catat otomatis dari notifikasi (P1, Android), Pengingat tagihan (P1).
+- Otomatis: Catat otomatis dari notifikasi (P1, Android), Pengingat tagihan (P1), **Periode budget** (3 mode, lihat §5).
+- Layar Catat otomatis (Android): izin akses notifikasi, pilih aplikasi dari daftar aplikasi terpasang, petakan tiap aplikasi ke dompet, sakelar "Rekam notifikasi", export rekaman ke `.txt`, hapus rekaman.
 - Keamanan & tampilan: Kunci sidik jari, Ubah PIN, Mode gelap (P2).
 - Data: Backup & pulihkan (P0), Export Excel/PDF (P1), Kelola kategori (P0), Tagihan rutin (P1).
 - "Hapus semua data" dengan konfirmasi ketik `HAPUS`.
@@ -219,12 +250,29 @@ Prioritas: **P0** = wajib MVP · **P1** = penting · **P2** = nanti.
 
 | Fitur | Prioritas | Catatan |
 |---|---|---|
-| Catat otomatis dari notifikasi | P1 | **Android saja.** Baca notifikasi aplikasi bank/e-wallet yang dipilih user (`notification_listener_service`), parse nominal + merchant dengan regex per aplikasi, simpan sebagai draft → kartu konfirmasi 1 ketukan ("Makan siang, ya?"). Tebakan kategori dari riwayat merchant yang sama. |
+| Catat otomatis dari notifikasi | P1 | **Android saja.** Lihat §7.1. |
 | Scan struk (OCR) | P1 | `google_mlkit_text_recognition` (on-device). Ambil total & nama toko, isi form Catat. |
-| Pengingat tagihan | P1 | `flutter_local_notifications`, H-3 dan hari H, dari `recurring_bills` dan `debts.dueDate`. |
+| Pengingat tagihan | P1 | `flutter_local_notifications`, H-3 dan hari H, dari `recurring_bills`, `debts.dueDate`, dan `wallets.dueDay` (paylater berutang). |
 | Insight Dompi | P1 | Aturan sederhana di lokal (bukan AI online). |
 | Backup & pulihkan | P0 | Export file `.sqlite` (opsional terenkripsi dengan password) via `share_plus`; impor dari file. |
 | Export Excel/PDF | P1 | Rentang tanggal, per transaksi + ringkasan kategori. |
+
+### 7.1 Catat otomatis dari notifikasi (Android)
+- **Listener** `NotificationListenerService` ditulis sendiri (Kotlin, tanpa plugin). Hanya membaca notifikasi dari aplikasi yang dipilih user; aplikasi lain diabaikan tanpa disimpan.
+- **Pilih aplikasi** dari daftar aplikasi terpasang (yang punya ikon peluncur), lalu **petakan ke dompet** (mis. myBCA → BCA, SeaBank → SeaBank, Shopee → SPayLater).
+- **Parser umum** (file terpisah, test fixture):
+  - Nominal: `Rp 25.000`, `Rp25.000`, `IDR 100,000.00`, `IDR 100.000` (desimal ,00/.00 dibuang; hasil int rupiah).
+  - Jenis dari kata kunci — masuk: "pemasukan", "diterima", "transfer masuk", "menerima"; keluar: "pembayaran", "berhasil bayar", "transfer ke", "pembelian", "paylater". Judul notifikasi ikut diperiksa.
+  - Lawan transaksi: teks setelah kata "dari" / "ke" / "di", berhenti di " pada ", tanggal, titik akhir kalimat, atau akhir teks.
+  - Parser khusus per aplikasi boleh ditambah nanti (dari rekaman) dan didahulukan dari parser umum.
+- **Fixture wajib:**
+  - myBCA, judul "Catatan Finansial": `Pemasukan sebesar IDR 100,000.00 dari A****** P****.` → masuk, 100000, lawan "A****** P****".
+  - SeaBank, judul "Transfer Masuk": `Kamu baru menerima transfer dana senilai Rp150.000 dari GOOGLE IRELAND LTD pada 23 Jun 2025 10:09` → masuk, 150000, lawan "GOOGLE IRELAND LTD".
+- **Hasil selalu draft** → kartu konfirmasi 1 ketukan di Beranda (bisa ubah nominal/kategori/dompet sebelum simpan). Transaksi tersimpan bersumber `auto` (label AUTO) dengan catatan = lawan transaksi.
+- **Tebak kategori**: kategori transaksi terakhir dengan lawan transaksi yang sama (tipe sama); jika tidak ada dan pemasukan ≥ Rp 1.000.000 di tanggal ≥ 25 → "Gaji".
+- **Notifikasi yang tidak terbaca** (tanpa nominal atau tanpa jenis) **tidak membuat draft maupun transaksi apa pun**. Notifikasi yang sama tidak dibuat draft dua kali (`dedupeKey`).
+- **Rekam notifikasi** (Pengaturan): menyimpan teks mentah notifikasi dari aplikasi terpilih **hanya di HP** (tabel `notif_records`), bisa di-export ke file `.txt` via share sheet untuk membuat parser khusus, dan bisa dihapus kapan saja.
+- Disembunyikan di iOS.
 
 ## 8. Kebutuhan non-fungsional
 - **Offline total:** tidak ada izin `INTERNET` yang dipakai untuk mengirim data. Audit dependency sebelum ditambah.
@@ -253,8 +301,9 @@ Prioritas: **P0** = wajib MVP · **P1** = penting · **P2** = nanti.
 | iOS tidak bisa baca notifikasi | Fitur disembunyikan di iOS |
 | Rive butuh waktu belajar | Fallback SVG per mood dulu, Rive di M4 |
 
-## 11. Pertanyaan terbuka
-1. Daftar aplikasi bank/e-wallet yang notifikasinya mau di-parse (BCA, GoPay, Dana, …?) dan contoh teks notifikasinya.
+## 11. Pertanyaan terbuka & keputusan
+1. ~~Daftar aplikasi bank/e-wallet yang notifikasinya di-parse?~~ **Diputuskan (10 Des 2026):** user memilih sendiri aplikasinya dari daftar aplikasi terpasang dan memetakannya ke dompet; parser umum dulu + mode "Rekam notifikasi" untuk membuat parser khusus nanti. Fixture awal: myBCA & SeaBank (§7.1).
 2. Mata uang selain rupiah perlu? (asumsi: tidak)
-3. Awal bulan budget: tanggal 1 atau tanggal gajian?
+3. ~~Awal bulan budget: tanggal 1 atau tanggal gajian?~~ **Diputuskan (10 Des 2026):** pengaturan 3 mode — tanggal tetap (1–28), akhir bulan (hari kerja terakhir), atau otomatis saat gaji masuk (default, cadangan tanggal 1). Lihat §5 "Periode budget".
 4. Perlu kategori bertingkat (sub-kategori)? (asumsi: tidak)
+5. **Diputuskan (10 Des 2026):** paylater dicatat sebagai dompet jenis `paylater` (saldo minus = utang), bayar tagihan = transfer. Lihat §5 "Paylater".

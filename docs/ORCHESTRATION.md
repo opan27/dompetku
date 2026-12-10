@@ -61,16 +61,20 @@ Agent utama bertindak sebagai **orkestrator**: membaca file ini, membagi task ke
 
 ## M3 — Pintar
 
+Keputusan 10 Des 2026 (PRD v1.1): periode budget 3 mode (§5), dompet paylater (§5, §6.8), catat otomatis dari notifikasi (§7.1). Dependency disetujui: url_launcher, flutter_local_notifications, timezone, google_mlkit_text_recognition, image_picker, excel, pdf. Listener notifikasi & daftar aplikasi ditulis sendiri di Kotlin.
+
 | ID | Task | Agent | Bergantung | Paralel dengan |
 |---|---|---|---|---|
+| T-37 | Periode budget (3 mode, default gaji): resolver periode, budget/sisa per hari/ringkasan Beranda/statistik per periode, label periode, pengaturan | data-layer → flutter-ui | M2 | T-30 |
+| T-38 | Paylater: migrasi DB v4 (`wallets.kind` paylater, `credit_limit`, `due_day`, tabel `notif_sources`/`notif_drafts`/`notif_records`), saldo non-paylater, utang paylater, uang bebas, sisa limit, template; UI Dompet & Beranda | data-layer → flutter-ui | M2 | T-31 |
 | T-30 | Utang & piutang: data (cicilan) + layar + "Ingatkan via WA" | data-layer → flutter-ui | M2 | T-31 |
-| T-31 | Tagihan rutin + pengingat lokal (H-3 & hari H) | platform-integrations | M2 | T-30 |
-| T-32 | Scan struk (ML Kit on-device) → isi form Catat | platform-integrations | M2 | T-30 |
-| T-33 | Listener notifikasi Android: izin, pilih aplikasi, parser per aplikasi (+ fixture test), draft → kartu konfirmasi | platform-integrations | M2 | T-30 |
-| T-34 | Kartu konfirmasi catat otomatis + tebak kategori dari merchant | flutter-ui | T-33 | T-32 |
-| T-35 | Export Excel/CSV/PDF rentang tanggal | platform-integrations | M2 | T-30 |
-| T-36 | Layar Akun lengkap (semua sakelar & menu PRD §6.11) | flutter-ui | T-31–T-35 | — |
-| [ ] | **QA M3** | qa-reviewer | T-30–T-36 | — |
+| T-31 | Tagihan rutin + pengingat lokal (H-3 & hari H) untuk tagihan rutin, utang, dan jatuh tempo paylater | platform-integrations → flutter-ui | M2, T-38 | T-30 |
+| T-32 | Scan struk (ML Kit on-device) → isi form Catat | platform-integrations → flutter-ui | M2 | T-30 |
+| T-33 | Listener notifikasi Android (Kotlin): izin, pilih aplikasi terpasang + petakan ke dompet, parser umum (+ fixture myBCA & SeaBank), draft, mode "Rekam notifikasi" + export .txt | platform-integrations | T-38 | T-30 |
+| T-34 | Kartu konfirmasi catat otomatis + tebak kategori dari lawan transaksi (+ saran "Gaji") | flutter-ui | T-33 | T-32 |
+| T-35 | Export Excel/CSV/PDF rentang tanggal | platform-integrations → flutter-ui | M2 | T-30 |
+| T-36 | Layar Akun lengkap (semua sakelar & menu PRD §6.11, termasuk periode budget & catat otomatis) | flutter-ui | T-31–T-35, T-37 | — |
+| [ ] | **QA M3** | qa-reviewer | T-30–T-38 | — |
 
 ## M4 — Poles
 
