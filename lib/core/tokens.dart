@@ -122,6 +122,12 @@ abstract final class AppSpace {
   static const statsYearChip = EdgeInsets.symmetric(horizontal: 14, vertical: 8); // chip tahun di header
   static const statsTip = EdgeInsets.symmetric(horizontal: 6, vertical: 2); // label nilai batang
   static const statsBubbleLift = 18.0; // balon Dompi naik dari dasar baris
+
+  // Intro (docs/design/01-intro.html)
+  static const introScreen = EdgeInsets.all(24); // padding layar Intro
+  static const introBubbleTop = 8.0; // balon "Halo! Aku Dompi" dari atas area Dompi
+  static const introDompiTop = 40.0; // Dompi turun di bawah balon
+  static const nicknameBubbleLift = 30.0; // balon "Yuk kenalan!" naik dari dasar Dompi
 }
 
 /// Ukuran komponen.
@@ -256,6 +262,15 @@ abstract final class AppSize {
   static const statsProgress = 16.0; // progress "Paling banyak buat"
   static const statsTopCategories = 5; // maks kategori teratas
   static const statsMonthRow = 48.0; // baris chip bulan (area sentuh 44 + bayangan)
+  static const statsTrend = 9.0; // segitiga naik/turun di chip perbandingan
+
+  // Intro (docs/design/01-intro.html)
+  static const introDeco = 360.0; // lingkaran dekor mint
+  static const introDecoRight = -120.0; // ... menjorok keluar kanan layar
+  static const introDecoTop = 380.0; // ... dari atas layar
+  static const introDompiMin = 64.0; // Dompi disembunyikan kalau ruang lebih kecil dari ini
+  static const introTextScaleMax = 1.3; // batas skala teks supaya tombol tetap terlihat tanpa scroll
+  static const nicknameMaxLength = 20; // panjang nama panggilan maksimal
 }
 
 /// Durasi animasi.
@@ -382,6 +397,21 @@ abstract final class AppText {
       fontFamily: family, fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: -1, color: AppColors.ink);
   static const statsHint = TextStyle(
       fontFamily: family, fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.muted); // "Tap batang ..."
+
+  // Intro (docs/design/01-intro.html)
+  static const introLogo = TextStyle(
+      fontFamily: family, fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -1, color: AppColors.green);
+  static const introLogoSmall = TextStyle(
+      fontFamily: family, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -1, color: AppColors.green);
+  static const introTitle = TextStyle(
+      fontFamily: family, fontSize: 48, fontWeight: FontWeight.w900, letterSpacing: -2, height: 0.95,
+      color: AppColors.ink);
+  static const introLead = TextStyle(
+      fontFamily: family, fontSize: 16, fontWeight: FontWeight.w600, height: 1.45, color: AppColors.ink);
+  static const introBubble = TextStyle(
+      fontFamily: family, fontSize: 15, fontWeight: FontWeight.w800, height: 1.3, color: AppColors.ink);
+  static const introBubbleTitle = TextStyle(
+      fontFamily: family, fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: -0.5, color: AppColors.ink);
 }
 
 /// Palet warna pilihan user (dompet, kategori). Urutan = urutan tampil.

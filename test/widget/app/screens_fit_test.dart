@@ -44,7 +44,14 @@ void main() {
   for (final size in const [Size(360, 640), Size(412, 915)]) {
     final label = '${size.width.toInt()}×${size.height.toInt()}';
 
-    for (final route in [AppRoutes.home, AppRoutes.history, AppRoutes.wallets, AppRoutes.categories]) {
+    for (final route in [
+      AppRoutes.home,
+      AppRoutes.stats,
+      AppRoutes.budget,
+      AppRoutes.history,
+      AppRoutes.wallets,
+      AppRoutes.categories,
+    ]) {
       testWidgets('$label $route: tanpa overflow, tidak ketutup gesture bar', (tester) async {
         _systemBars(tester);
         await pumpRouterApp(tester, initialLocation: route, size: size);

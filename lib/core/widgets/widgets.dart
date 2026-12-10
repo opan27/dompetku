@@ -26,6 +26,7 @@ export 'dompi_mascot.dart';
 export 'keypad.dart';
 export 'menu_group.dart';
 export 'screen_header.dart';
+export 'scroll_fade.dart';
 export 'speech_bubble.dart';
 export 'tx_row.dart';
 export 'wallet_card.dart';

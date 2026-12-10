@@ -1,14 +1,73 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/widgets/widgets.dart';
+import '../../core/theme.dart';
+import '../../data/stats_providers.dart';
+import 'stats_controller.dart';
+import 'widgets/bar_chart.dart';
+import 'widgets/month_chips.dart';
+import 'widgets/stats_header.dart';
+import 'widgets/stats_insight.dart';
+import 'widgets/summary_card.dart';
+import 'widgets/top_categories.dart';
 
-/// Placeholder Statistik — diganti layar asli di T-21.
-class StatsScreen extends StatelessWidget {
+/// Statistik (PRD §6.6, docs/design/04-statistik.html): pilih tahun/bulan,
+/// total keluar + perbandingan bulan lalu, grafik 6 bulan, kategori teratas,
+/// dan insight Dompi. Semua data realtime dari provider T-20.
+class StatsScreen extends ConsumerStatefulWidget {
   const StatsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => const ComingSoonScreen(
-        title: 'Statistik',
-        message: 'Grafik pengeluaranmu lagi disiapin.',
-      );
+  ConsumerState<StatsScreen> createState() => _StatsScreenState();
+}
+
+class _StatsScreenState extends ConsumerState<StatsScreen> {
+  /// Data terakhir yang sudah masuk; dipakai selama stream bulan baru masih
+  /// memuat supaya layar tidak berkedip saat ganti bulan.
+  StatsData? _last;
+
+  /// Konten selebar layar dikurangi padding 24 kiri-kanan.
+  static Widget _pad(Widget child) =>
+      Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.screenH), child: child);
+
+  @override
+  Widget build(BuildContext context) {
+    final month = ref.watch(statsMonthProvider);
+    final range = ref.watch(statsRangeProvider).valueOrNull ?? StatsRange(first: month, last: month);
+    final async = ref.watch(statsProvider(month));
+    final d = _last = async.valueOrNull ?? _last;
+    final select = ref.read(statsSelectionProvider.notifier).select;
+
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          key: const Key('stats-list'),
+          padding: EdgeInsets.only(top: AppSpace.screen.top, bottom: AppSpace.screen.bottom),
+          children: [
+            _pad(StatsHeader(range: range)),
+            const SizedBox(height: AppSpace.md),
+            MonthChips(range: range),
+            const SizedBox(height: AppSpace.md),
+            _pad(StatsSummaryCard(month: d?.month ?? month, data: d, firstMonth: range.first == d?.month)),
+            const SizedBox(height: AppSpace.section),
+            if (d != null)
+              ..._body(d, month, select)
+            else if (async.hasError)
+              _pad(const Text('Statistik gagal dimuat. Coba buka lagi, ya.', style: AppText.caption)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _body(StatsData d, DateTime month, ValueChanged<DateTime> select) {
+    if (statsIsEmpty(d)) return [_pad(const StatsEmpty())];
+    return [
+      _pad(StatsBarChart(bars: d.bars, selected: month, onPick: select)),
+      const SizedBox(height: AppSpace.section + AppSpace.xs),
+      _pad(TopCategories(data: d)),
+      const SizedBox(height: AppSpace.xl),
+      _pad(StatsDompiBubble(text: statsInsightText(d))),
+    ];
+  }
 }
