@@ -68,6 +68,11 @@ android {
                 logger.warn("Keystore rilis belum ada (android/key.properties / storeFile): APK rilis ditandatangani kunci DEBUG.")
                 signingConfigs.getByName("debug")
             }
+            // Aturan R8 tambahan (ML Kit bahasa non-Latin tidak dibundel).
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }
