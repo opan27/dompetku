@@ -191,7 +191,7 @@ Prioritas: **P0** = wajib MVP · **P1** = penting · **P2** = nanti.
 - Kategori: baris tile horizontal (ikon + nama), terpilih = kuning + terangkat. Kategori yang muncul sesuai tipe.
 - Transfer: pilih dompet asal + tujuan (tidak boleh sama), tanpa kategori.
 - Pilih dompet (pill), catatan opsional, tanggal & jam (default sekarang, bisa diubah).
-- Tombol scan struk (P1) di kartu nominal.
+- Tombol scan struk (P1) dan tombol **"Tempel dari notifikasi"** (§7.2) di kartu nominal.
 - Simpan → layar Tersimpan.
 - Edit transaksi: layar yang sama, terisi data lama, tombol Hapus.
 - **Kriteria terima:** tombol Simpan nonaktif jika nominal 0 atau dompet belum dipilih; transaksi tersimpan ≤ 5 detik dari layar dibuka.
@@ -250,7 +250,8 @@ Prioritas: **P0** = wajib MVP · **P1** = penting · **P2** = nanti.
 
 | Fitur | Prioritas | Catatan |
 |---|---|---|
-| Catat otomatis dari notifikasi | P1 | **Android saja.** Lihat §7.1. |
+| Catat otomatis dari notifikasi | P1 | **Android, flavor `full` saja.** Lihat §7.1 dan §7.2. |
+| Catat cepat dari teks (clipboard, Tempel, Share) | P1 | Semua build Android; pengganti catat otomatis di flavor `lite`. Lihat §7.2. |
 | Scan struk (OCR) | P1 | `google_mlkit_text_recognition` (on-device). Ambil total & nama toko, isi form Catat. |
 | Pengingat tagihan | P1 | `flutter_local_notifications`, H-3 dan hari H, dari `recurring_bills`, `debts.dueDate`, dan `wallets.dueDay` (paylater berutang). |
 | Insight Dompi | P1 | Aturan sederhana di lokal (bukan AI online). |
@@ -273,6 +274,17 @@ Prioritas: **P0** = wajib MVP · **P1** = penting · **P2** = nanti.
 - **Notifikasi yang tidak terbaca** (tanpa nominal atau tanpa jenis) **tidak membuat draft maupun transaksi apa pun**. Notifikasi yang sama tidak dibuat draft dua kali (`dedupeKey`). Dua notifikasi dengan isi identik dalam 10 menit (mis. 2× "Pembayaran QRIS Rp5.000 berhasil" di merchant yang sama) sengaja dianggap satu draft — kompromi supaya notifikasi yang dipasang ulang aplikasi tidak dobel; transaksi kedua bisa dicatat manual.
 - **Rekam notifikasi** (Pengaturan): menyimpan teks mentah notifikasi dari aplikasi terpilih **hanya di HP** (tabel `notif_records`), bisa di-export ke file `.txt` via share sheet untuk membuat parser khusus, dan bisa dihapus kapan saja.
 - Disembunyikan di iOS.
+
+### 7.2 Flavor Android `lite` & `full` (keputusan 11 Des 2026)
+Google Play Protect (Enhanced Fraud Protection di Indonesia) memblokir pemasangan sideload aplikasi yang meminta akses notifikasi. Karena itu build Android dibagi dua product flavor dengan **applicationId sama** (`com.taufan.dompetku`, tanpa suffix) supaya data tetap utuh saat berpindah varian:
+- **`lite` (DEFAULT, untuk APK sideload):** tanpa `NotificationListenerService`, tanpa `<queries>` daftar aplikasi, tanpa izin sensitif apa pun (akses notifikasi, SMS, aksesibilitas, QUERY_ALL_PACKAGES, INTERNET). Menu "Catat otomatis" disembunyikan. Build: `flutter build apk --flavor lite --release --split-per-abi`.
+- **`full`:** sama dengan lite + catat otomatis dari notifikasi (§7.1), untuk instal lewat USB/Play Store.
+
+Pengganti di `lite` (juga tersedia di `full`), memakai parser yang sama dengan §7.1 (termasuk pengabaian teks non-transaksi):
+1. **Clipboard:** saat app dibuka / kembali ke depan (setelah buka kunci), kalau clipboard berisi teks yang terbaca sebagai transaksi (nominal Rp/IDR + kata kunci), tampil kartu **"Catat transaksi ini?"** (Simpan / Ubah / Abaikan). Tiap teks hanya ditawarkan sekali.
+2. **Tombol "Tempel dari notifikasi"** di layar Catat: baca clipboard, isi jenis, nominal, dan catatan.
+3. **Share Sheet:** teks atau screenshot yang dibagikan ke Dompetku diparse (gambar lewat OCR on-device, file sementara dihapus) lalu tampil kartu konfirmasi yang sama.
+Hasil 1 dan 3 masuk ke antrean draft yang sama dengan §7.1 (sumber "clipboard"/"Share", dompet dipilih user) dan tetap lewat konfirmasi.
 
 ## 8. Kebutuhan non-fungsional
 - **Offline total:** tidak ada izin `INTERNET` yang dipakai untuk mengirim data. Audit dependency sebelum ditambah.

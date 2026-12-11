@@ -181,6 +181,10 @@ class NotifRepository {
   /// sumber, kategori dari [guessCategory]. [key] = `StatusBarNotification.key`
   /// (opsional) untuk anti-dobel (lihat [isDuplicateDraft]).
   ///
+  /// [requireSource] false = sumber semu (clipboard / Share, PRD §7.2): tidak
+  /// perlu terdaftar di `notif_sources` dan dompet dibiarkan kosong (dipilih
+  /// user saat konfirmasi). Aturan anti-dobel tetap berlaku.
+  ///
   /// Mengembalikan id draft, atau null jika duplikat atau sumbernya tidak
   /// terdaftar/nonaktif. Lempar [InvalidInputException] untuk transfer atau
   /// nominal ≤ 0 (parser seharusnya tidak mengirim ini).
@@ -193,6 +197,7 @@ class NotifRepository {
     required int amount,
     String? counterparty,
     String? key,
+    bool requireSource = true,
   }) {
     if (type == TxType.transfer) {
       throw const InvalidInputException(
@@ -206,7 +211,7 @@ class NotifRepository {
       final source = await (_db.select(_db.notifSources)
             ..where((s) => s.packageName.equals(packageName)))
           .getSingleOrNull();
-      if (source == null || !source.enabled) return null;
+      if (requireSource && (source == null || !source.enabled)) return null;
 
       if (await isDuplicateDraft(
           packageName: packageName,
@@ -231,7 +236,7 @@ class NotifRepository {
             type: type,
             amount: amount,
             counterparty: Value(cp == null || cp.isEmpty ? null : cp),
-            walletId: Value(source.walletId),
+            walletId: Value(requireSource ? source?.walletId : null),
             categoryId: Value(categoryId),
             dedupeKey: dedupe,
           ));

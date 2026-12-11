@@ -7,7 +7,7 @@ part 'database.g.dart';
 // ─── Enum ────────────────────────────────────────────────────────────────
 enum TxType { expense, income, transfer }
 
-enum TxSource { manual, auto, ocr } // auto = dari notifikasi, ocr = scan struk
+enum TxSource { manual, auto, ocr } // auto = notifikasi/clipboard/Share/Tempel, ocr = scan struk
 
 // Nilai baru selalu ditambah DI AKHIR (intEnum menyimpan index).
 enum WalletKind { cash, bank, ewallet, paylater }

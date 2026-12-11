@@ -1,6 +1,7 @@
 // Layar Akun & sheet periode budget di HP kecil & besar, teks sistem 1.15,
 // status bar & gesture bar: tanpa overflow, menu terakhir tidak ketutup nav
 // bawah, tombol Simpan sheet tetap terlihat.
+import 'package:dompetku/core/app_flavor.dart';
 import 'package:dompetku/core/theme.dart';
 import 'package:dompetku/core/widgets/widgets.dart';
 import 'package:dompetku/data/providers.dart';
@@ -29,30 +30,32 @@ void main() {
   for (final size in const [Size(360, 640), Size(412, 915)]) {
     final name = '${size.width.toInt()}×${size.height.toInt()}';
 
-    testWidgets('$name layar Akun: tanpa overflow, menu terakhir di atas nav', (tester) async {
-      _systemBars(tester);
-      final c = await pumpAccount(tester, android: true, size: size);
-      await c.read(settingsRepositoryProvider).setString(SettingKeys.nickname, 'Muhammad Taufan Hidayatullah');
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(tester.getRect(find.byType(BrutalScreenHeader)).top, greaterThanOrEqualTo(_top));
-      // Dompi kartu profil tidak terpotong tepi atas list.
-      final list = tester.getRect(accountScrollable);
-      final dompi = find.descendant(of: find.byKey(const Key('account-list')), matching: find.byType(DompiMascot));
-      expect(tester.getRect(dompi.first).top, greaterThanOrEqualTo(list.top));
-
-      // List malas: ulangi sampai ujung benar-benar tercapai.
-      final state = tester.state<ScrollableState>(accountScrollable);
-      for (var i = 0; i < 5 && state.position.pixels < state.position.maxScrollExtent; i++) {
-        state.position.jumpTo(state.position.maxScrollExtent);
+    for (final flavor in AppFlavor.values) {
+      testWidgets('$name layar Akun (${flavor.name}): tanpa overflow, menu terakhir di atas nav', (tester) async {
+        _systemBars(tester);
+        final c = await pumpAccount(tester, android: true, flavor: flavor, size: size);
+        await c.read(settingsRepositoryProvider).setString(SettingKeys.nickname, 'Muhammad Taufan Hidayatullah');
         await tester.pumpAndSettle();
-      }
-      expect(tester.takeException(), isNull);
-      final nav = tester.getRect(find.byType(BrutalBottomNav));
-      expect(nav.bottom, lessThanOrEqualTo(size.height));
-      final last = tester.getRect(menuRow('Riwayat'));
-      expect(last.bottom + AppShadow.l, lessThanOrEqualTo(nav.top), reason: 'menu terakhir ketutup nav');
-    });
+        expect(tester.takeException(), isNull);
+        expect(tester.getRect(find.byType(BrutalScreenHeader)).top, greaterThanOrEqualTo(_top));
+        // Dompi kartu profil tidak terpotong tepi atas list.
+        final list = tester.getRect(accountScrollable);
+        final dompi = find.descendant(of: find.byKey(const Key('account-list')), matching: find.byType(DompiMascot));
+        expect(tester.getRect(dompi.first).top, greaterThanOrEqualTo(list.top));
+
+        // List malas: ulangi sampai ujung benar-benar tercapai.
+        final state = tester.state<ScrollableState>(accountScrollable);
+        for (var i = 0; i < 5 && state.position.pixels < state.position.maxScrollExtent; i++) {
+          state.position.jumpTo(state.position.maxScrollExtent);
+          await tester.pumpAndSettle();
+        }
+        expect(tester.takeException(), isNull);
+        final nav = tester.getRect(find.byType(BrutalBottomNav));
+        expect(nav.bottom, lessThanOrEqualTo(size.height));
+        final last = tester.getRect(menuRow('Riwayat'));
+        expect(last.bottom + AppShadow.l, lessThanOrEqualTo(nav.top), reason: 'menu terakhir ketutup nav');
+      });
+    }
 
     testWidgets('$name sheet periode budget: tombol Simpan terlihat', (tester) async {
       _systemBars(tester);

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_flavor.dart';
 import 'notif_models.dart';
 
 export 'notif_models.dart';
@@ -53,16 +54,19 @@ abstract interface class NotifListenerService {
 }
 
 class MethodChannelNotifListenerService implements NotifListenerService {
-  MethodChannelNotifListenerService({MethodChannel? channel, EventChannel? events})
+  /// [supported] false = APK flavor lite: native tanpa listener (semua no-op
+  /// kecuali [clearAll] yang tetap membersihkan sisa prefs/antrean).
+  MethodChannelNotifListenerService({MethodChannel? channel, EventChannel? events, this.supported = true})
       : _channel = channel ?? const MethodChannel('dompetku/notif'),
         _events = events ?? const EventChannel('dompetku/notif/events');
 
   final MethodChannel _channel;
   final EventChannel _events;
   Stream<void>? _stream;
+  final bool supported;
 
   @override
-  bool get isSupported => true;
+  bool get isSupported => supported;
 
   @override
   Future<bool> isPermissionGranted() async => await _channel.invokeMethod<bool>('isPermissionGranted') ?? false;
@@ -145,8 +149,12 @@ class NoopNotifListenerService implements NotifListenerService {
   Stream<void> get onQueueChanged => const Stream.empty();
 }
 
-/// Android asli → MethodChannel; selain itu no-op. Override di test.
+/// Android asli → MethodChannel (listener hanya di flavor full; di lite
+/// `isSupported` false tapi `clearAll` tetap ke native); selain itu no-op.
+/// Override di test.
 final notifListenerServiceProvider = Provider<NotifListenerService>((ref) {
-  if (!kIsWeb && Platform.isAndroid) return MethodChannelNotifListenerService();
+  if (!kIsWeb && Platform.isAndroid) {
+    return MethodChannelNotifListenerService(supported: ref.watch(appFlavorProvider).hasNotificationListener);
+  }
   return const NoopNotifListenerService();
 });

@@ -85,3 +85,10 @@ class _AutoScanState extends ConsumerState<AutoScan> {
   @override
   Widget build(BuildContext context) => widget.child;
 }
+
+/// Tombol "Tempel dari notifikasi": isi form dari teks clipboard; tidak
+/// terbaca → snackbar santai. Berhasil: nominal yang terisi jadi tanda.
+Future<void> pasteCaptureFlow(BuildContext context, WidgetRef ref, AddArgs args) async {
+  final ok = await ref.read(addControllerProvider(args).notifier).pasteFromClipboard();
+  if (!ok && context.mounted) showBrutalSnack(context, pasteNotFoundMessage);
+}

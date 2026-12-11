@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import '../../core/widgets/count_up_rupiah.dart' show hiddenRupiah;
 import '../../data/database.dart';
 import '../../data/providers.dart';
+import '../../services/capture/capture_service.dart' show kClipboardSource, kShareSource;
 import 'home_controller.dart' show shortWhen;
 
 // ─── Teks kartu draft ────────────────────────────────────────────────────
@@ -22,6 +23,26 @@ String draftHeadline(NotifDraftView v, {required bool hidden}) {
   return '${income ? 'Pemasukan' : 'Pengeluaran'} $money$who';
 }
 
+/// Asal draft: notifikasi aplikasi, teks yang disalin, atau Share Sheet.
+enum DraftOrigin { notif, clipboard, share }
+
+DraftOrigin draftOrigin(NotifDraftView v) => switch (v.draft.packageName) {
+      kClipboardSource => DraftOrigin.clipboard,
+      kShareSource => DraftOrigin.share,
+      _ => DraftOrigin.notif,
+    };
+
+/// Label sumber di kartu draft (bukan nama paket mentah).
+String draftSourceLabel(NotifDraftView v) => switch (draftOrigin(v)) {
+      DraftOrigin.clipboard => 'Dari clipboard',
+      DraftOrigin.share => 'Dari Share',
+      DraftOrigin.notif => 'Dari notifikasi',
+    };
+
+/// Pesan setelah draft diabaikan.
+String draftDismissedMessage(NotifDraftView v) =>
+    draftOrigin(v) == DraftOrigin.notif ? 'Oke, notifikasi ini diabaikan.' : 'Oke, transaksi ini nggak dicatat.';
+
 /// Tebakan kategori: "Gaji?" atau ajakan memilih.
 String draftCategoryLabel(NotifDraftView v) => v.category == null ? 'Pilih kategori' : '${v.category!.name}?';
 
@@ -30,15 +51,15 @@ String draftMeta(NotifDraftView v, DateTime today) =>
     '${v.wallet?.name ?? 'Dompet belum dipilih'} · ${shortWhen(v.draft.postedAt, today)}';
 
 /// Simpan 1 ketukan hanya kalau kategori & dompet sudah ada; selain itu
-/// tombol Simpan membuka sheet Ubah.
-bool draftReady(NotifDraftView v) => v.category != null && v.wallet != null;
+/// tombol Simpan membuka sheet Ubah. [walletId] = dompet yang dipilih di
+/// kartu (draft tanpa dompet, mis. dari clipboard).
+bool draftReady(NotifDraftView v, {int? walletId}) => v.category != null && (walletId ?? v.wallet?.id) != null;
 
 // ─── Jatuh tempo dekat & badge ───────────────────────────────────────────
 
 /// Selisih hari [due] dari [today] (minus = sudah lewat).
-int daysUntil(DateTime due, DateTime today) => DateTime.utc(due.year, due.month, due.day)
-    .difference(DateTime.utc(today.year, today.month, today.day))
-    .inDays;
+int daysUntil(DateTime due, DateTime today) =>
+    DateTime.utc(due.year, due.month, due.day).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
 
 /// "Hari ini", "Besok", "3 hari lagi", "Lewat 2 hari".
 String dueWhenLabel(DateTime due, DateTime today) {
@@ -60,8 +81,8 @@ final homeDueSoonProvider = Provider<List<DueSource>>((ref) {
 });
 
 /// Angka badge lonceng = draft menunggu + jatuh tempo dekat.
-final homeNotifCountProvider = Provider<int>((ref) =>
-    (ref.watch(pendingNotifDraftCountProvider).valueOrNull ?? 0) + ref.watch(homeDueSoonProvider).length);
+final homeNotifCountProvider = Provider<int>(
+    (ref) => (ref.watch(pendingNotifDraftCountProvider).valueOrNull ?? 0) + ref.watch(homeDueSoonProvider).length);
 
 // ─── Aksi ────────────────────────────────────────────────────────────────
 

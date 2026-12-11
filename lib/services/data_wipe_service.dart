@@ -1,5 +1,5 @@
 // "Hapus semua data" (PRD §6.11): kembalikan HP ke kondisi instalasi baru.
-// Urutan aman: hentikan sumber data baru dulu (notifikasi & pengingat),
+// Urutan aman: hentikan sumber data baru dulu (notifikasi, antrean Share & pengingat),
 // lalu kosongkan DB (setting catat otomatis/rekam & sumber ikut hilang, jadi
 // runner tidak menyalakan listener lagi), lalu PIN di secure storage, lalu file sementara.
 // Tiap langkah dibungkus try/catch: satu gagal tidak menghentikan yang lain.
@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/database.dart';
 import '../data/providers.dart';
+import 'capture/capture_runner.dart';
 import 'notif/notif_ingest.dart';
 import 'notif/notif_listener_service.dart';
 import 'pin_service.dart';
@@ -20,6 +21,11 @@ enum WipeStep {
   /// Listener notifikasi dimatikan, daftar paket, setelan & antrean native
   /// dikosongkan.
   notif,
+
+  /// Antrean Share (native + menunggu buka kunci) & gambarnya dibuang;
+  /// setelah DB kosong, clipboard saat ini ditandai sudah dilihat. Tidak
+  /// memblokir langkah lain.
+  capture,
 
   /// Semua pengingat terjadwal dibatalkan.
   reminders,
@@ -43,7 +49,11 @@ class DataWipeService {
     required SecureStore secureStore,
     required PinService pin,
     required TempFiles tempFiles,
+    Future<void> Function()? clearCapture,
+    Future<void> Function()? rememberClipboard,
   })  : _notif = notif,
+        _clearCapture = clearCapture,
+        _rememberClipboard = rememberClipboard,
         _clearNotif = clearNotif,
         _reminders = reminders,
         _database = database,
@@ -58,6 +68,8 @@ class DataWipeService {
   final SecureStore _store;
   final PinService _pin;
   final TempFiles _files;
+  final Future<void> Function()? _clearCapture;
+  final Future<void> Function()? _rememberClipboard;
 
   /// Jalankan semua langkah. Mengembalikan langkah yang gagal (kosong =
   /// semua beres). Langkah DB gagal → secure storage & file tidak disentuh.
@@ -84,11 +96,15 @@ class DataWipeService {
       () => _notif.setEnabled(false),
       () => _notif.setWatchedPackages(const []),
     ]);
+    // Share yang belum diproses tidak boleh jadi draft "pengguna baru".
+    if (_clearCapture != null) await run(WipeStep.capture, [_clearCapture]);
     await run(WipeStep.reminders, [_reminders.cancelAll]);
     await run(WipeStep.database, [() => _database().resetAllData()]);
     // DB gagal → BERHENTI: data masih ada, jadi PIN jangan dihapus (kalau
     // dihapus, siapa pun bisa bikin PIN baru dan melihat datanya).
     if (failed.contains(WipeStep.database)) return failed;
+    // Setelah settings kosong: teks clipboard lama tidak ditawarkan lagi.
+    if (_rememberClipboard != null) await run(WipeStep.capture, [_rememberClipboard]);
     await run(WipeStep.secureStorage, [
       () async {
         try {
@@ -113,4 +129,6 @@ final dataWipeServiceProvider = Provider<DataWipeService>((ref) => DataWipeServi
       secureStore: ref.watch(secureStoreProvider),
       pin: ref.watch(pinServiceProvider),
       tempFiles: ref.watch(tempFilesProvider),
+      clearCapture: () => ref.read(captureRunnerProvider).clearAll(),
+      rememberClipboard: () => ref.read(captureRunnerProvider).rememberClipboard(),
     ));

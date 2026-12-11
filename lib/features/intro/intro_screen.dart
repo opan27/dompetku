@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app_router.dart';
+import '../../core/app_flavor.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/widgets.dart';
 import 'widgets/intro_hero.dart';
@@ -11,11 +13,17 @@ import 'widgets/intro_hero.dart';
 ///
 /// Intro jadi satu-satunya route di tumpukan (dialihkan router), jadi back
 /// sistem di sini keluar aplikasi, tidak kembali ke layar kunci.
-class IntroScreen extends StatelessWidget {
+class IntroScreen extends ConsumerWidget {
   const IntroScreen({super.key});
 
+  /// Kalimat pembuka; flavor lite tidak membaca notifikasi, jadi tidak
+  /// menjanjikan "catat otomatis".
+  static String leadFor(AppFlavor flavor) => flavor.hasNotificationListener
+      ? 'Catat otomatis, budget jelas, nabung jadi seru bareng Dompi.'
+      : 'Catat cepat, budget jelas, nabung jadi seru bareng Dompi.';
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     const gap = SizedBox(height: AppSpace.section);
     return Scaffold(
       body: Stack(
@@ -44,10 +52,7 @@ class IntroScreen extends StatelessWidget {
                     gap,
                     const IntroTitle(),
                     gap,
-                    const Text(
-                      'Catat otomatis, budget jelas, nabung jadi seru bareng Dompi.',
-                      style: AppText.introLead,
-                    ),
+                    Text(leadFor(ref.watch(appFlavorProvider)), style: AppText.introLead),
                     gap,
                     const Expanded(child: IntroHero()),
                     gap,

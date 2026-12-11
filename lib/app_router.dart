@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'core/app_flavor.dart';
 import 'data/database.dart' show TxType;
 
 import 'features/account/account_screen.dart';
@@ -11,6 +12,7 @@ import 'features/auto_capture/auto_capture_screen.dart';
 import 'features/backup/backup_screen.dart';
 import 'features/bills/bills_screen.dart';
 import 'features/budget/budget_screen.dart';
+import 'features/capture/capture_prompt_controller.dart';
 import 'features/categories/categories_screen.dart';
 import 'features/debts/debts_screen.dart';
 import 'features/export/export_screen.dart';
@@ -49,7 +51,8 @@ import 'features/wallets/wallets_screen.dart';
 /// /categories           Kelola kategori
 /// /backup               Backup & pulihkan
 /// /bills                Tagihan rutin + pengingat
-/// /auto-capture         Catat otomatis dari notifikasi (Android)
+/// /auto-capture         Catat otomatis dari notifikasi (Android, flavor full;
+///                       di lite dialihkan ke /account)
 /// /export               Export CSV/Excel/PDF
 /// /change-pin           Ubah PIN (pop dengan pesan snackbar)
 /// /dev/gallery          Galeri komponen (hanya debug)
@@ -99,7 +102,14 @@ abstract final class AppRoutes {
 /// Belum ada PIN → dialihkan ke /intro dulu; /intro hanya bisa dibuka selama
 /// belum ada PIN.
 /// null = tanpa penjaga (test route biasa).
-GoRouter buildRouter({String initialLocation = AppRoutes.lock, AppLockController? lock}) {
+///
+/// [flavor] = varian build; di lite route catat otomatis tidak tersedia.
+GoRouter buildRouter({
+  String initialLocation = AppRoutes.lock,
+  AppLockController? lock,
+  AppFlavor? flavor,
+}) {
+  final hasAutoCapture = (flavor ?? currentAppFlavor()).hasNotificationListener;
   return GoRouter(
     initialLocation: initialLocation,
     refreshListenable: lock,
@@ -144,7 +154,12 @@ GoRouter buildRouter({String initialLocation = AppRoutes.lock, AppLockController
       _page(AppRoutes.categories, const CategoriesScreen()),
       _page(AppRoutes.backup, const BackupScreen()),
       _page(AppRoutes.bills, const BillsScreen()),
-      _page(AppRoutes.autoCapture, const AutoCaptureScreen()),
+      // Lite: tanpa pembaca notifikasi → balik ke Akun.
+      GoRoute(
+        path: AppRoutes.autoCapture,
+        redirect: (_, __) => hasAutoCapture ? null : AppRoutes.account,
+        builder: (_, __) => const AutoCaptureScreen(),
+      ),
       _page(AppRoutes.export, const ExportScreen()),
       _page(AppRoutes.changePin, const ChangePinScreen()),
       // Galeri komponen: hanya ada di build debug, tidak ikut rilis.
@@ -196,7 +211,11 @@ TxType? _txType(GoRouterState state) {
 
 /// Router aplikasi. Override di test lewat `routerProvider.overrideWith`.
 final routerProvider = Provider<GoRouter>((ref) {
-  final router = buildRouter(lock: ref.read(appLockProvider));
+  final router = buildRouter(lock: ref.read(appLockProvider), flavor: ref.read(appFlavorProvider));
   ref.onDispose(router.dispose);
+  // Tampung draft clipboard/share sejak app jalan (mis. share saat masih
+  // terkunci); kartunya baru ditawarkan saat shell tampil.
+  ref.listen(capturePromptQueueProvider, (_, __) {});
+  ref.listen(captureMessageQueueProvider, (_, __) {});
   return router;
 });

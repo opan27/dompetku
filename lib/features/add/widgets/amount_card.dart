@@ -5,14 +5,18 @@ import '../../../core/widgets/widgets.dart';
 import '../../../data/database.dart';
 
 /// Kartu nominal putih ringkas (tinggi 72, bayangan 5,5): label "Nominal" + angka 34
-/// (hijau untuk pemasukan) + tombol scan struk sky 52×52 (disembunyikan kalau
-/// [onScan] null, mis. scanner tidak didukung / mode edit).
+/// (hijau untuk pemasukan) + tombol "Tempel dari notifikasi" butter dan scan
+/// struk sky 52×52 (masing-masing disembunyikan kalau callback-nya null, mis.
+/// scanner tidak didukung / mode edit).
 class AmountCard extends StatelessWidget {
-  const AmountCard({super.key, required this.amount, required this.type, this.onScan});
+  const AmountCard({super.key, required this.amount, required this.type, this.onScan, this.onPaste});
 
   final int amount;
   final TxType type;
   final VoidCallback? onScan;
+  final VoidCallback? onPaste;
+
+  static const pasteLabel = 'Tempel dari notifikasi';
 
   @override
   Widget build(BuildContext context) {
@@ -48,8 +52,20 @@ class AmountCard extends StatelessWidget {
               ),
             ),
           ),
+          if (onPaste != null) ...[
+            const SizedBox(width: AppSpace.lg),
+            BrutalIconButton(
+              key: const Key('add-paste'),
+              icon: const BrutalIcon(BrutalIcons.paste, size: AppSize.iconLarge, strokeWidth: AppStroke.iconMedium),
+              label: pasteLabel,
+              color: AppColors.butter,
+              size: AppSize.scanButton,
+              radius: AppRadius.button,
+              onPressed: onPaste,
+            ),
+          ],
           if (onScan != null) ...[
-            const SizedBox(width: AppSpace.xl),
+            SizedBox(width: onPaste != null ? AppSpace.md : AppSpace.xl),
             BrutalIconButton(
               icon: const BrutalIcon(BrutalIcons.scan, size: AppSize.iconLarge, strokeWidth: AppStroke.iconMedium),
               label: 'Scan struk',

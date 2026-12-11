@@ -34,7 +34,8 @@ dart run build_runner build --delete-conflicting-outputs   # setelah ubah tabel 
 flutter analyze
 flutter test
 flutter run
-flutter build apk --release
+flutter build apk --flavor lite --release --split-per-abi   # lite = default sideload (tanpa pembaca notifikasi)
+flutter build apk --flavor full --release --target-platform android-arm64   # full = dengan catat otomatis notifikasi
 ```
 
 ## Definisi selesai (setiap task)

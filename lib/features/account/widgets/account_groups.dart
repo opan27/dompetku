@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app_router.dart';
+import '../../../core/app_flavor.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/providers.dart';
@@ -39,14 +40,15 @@ class ManageGroup extends StatelessWidget {
       );
 }
 
-/// Grup OTOMATIS: catat otomatis (Android saja), pengingat tagihan, periode
-/// budget.
+/// Grup OTOMATIS: catat otomatis (Android & flavor full saja), pengingat
+/// tagihan, periode budget.
 class AutomationGroup extends ConsumerWidget {
   const AutomationGroup({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final supported = ref.watch(autoCaptureSupportedProvider);
+    // Lite: pembaca notifikasi tidak ikut dibangun → menu disembunyikan.
+    final supported = ref.watch(appFlavorProvider).hasNotificationListener && ref.watch(autoCaptureSupportedProvider);
     final autoOn = supported && ref.watch(autoCaptureOnProvider);
     final period = ref.watch(budgetPeriodSettingsProvider).valueOrNull ?? BudgetPeriodSettings.defaults;
     return BrutalMenuGroup(

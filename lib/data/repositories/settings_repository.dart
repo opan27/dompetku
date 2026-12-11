@@ -32,6 +32,14 @@ abstract final class SettingKeys {
   /// Tanggal mulai periode untuk mode tanggal tetap (1–28).
   static const budgetPeriodDay = 'budgetPeriodDay';
 
+  /// Hash SHA-256 teks clipboard terakhir yang sudah diproses (PRD §7.2):
+  /// teks yang sama tidak ditawarkan lagi walau diabaikan.
+  static const captureClipHash = 'captureClipHash';
+
+  /// Timestamp ClipDescription (Android 8+) clipboard terakhir yang sudah
+  /// dilihat; sama → isi tidak dibaca lagi (hindari toast Android 12+).
+  static const captureClipStamp = 'captureClipStamp';
+
   /// Awalan kunci tautan setoran target → transaksi transfer Celengan.
   static const goalDepositTxPrefix = 'goalDepositTx.';
 

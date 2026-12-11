@@ -3,12 +3,14 @@
 // tipe kategori ditangani repository). Widget hanya membaca state ini.
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show Clipboard;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/widgets/keypad.dart';
 import '../../data/database.dart';
 import '../../data/providers.dart';
+import '../../services/capture/text_capture.dart';
 import '../../services/ocr/receipt_scanner.dart' show ReceiptScanResult;
 
 /// Pesan kalau gagal simpan karena error tak terduga (bukan validasi).
@@ -16,6 +18,14 @@ const addUnknownError = 'Waduh, gagal nyimpen. Coba lagi ya.';
 
 /// Panjang maksimal catatan.
 const addNoteMaxLength = 120;
+
+/// Pesan kalau clipboard tidak berisi teks transaksi.
+const pasteNotFoundMessage = 'Dompi nggak nemu transaksi di clipboard. Salin teks notifikasinya dulu ya.';
+
+/// Pembaca teks clipboard (null = kosong). Override di test.
+final clipboardTextProvider = Provider<Future<String?> Function()>(
+  (ref) => () async => (await Clipboard.getData(Clipboard.kTextPlain))?.text,
+);
 
 @immutable
 class AddState {
@@ -76,10 +86,7 @@ class AddState {
   /// Simpan aktif hanya jika nominal > 0, dompet terpilih, dan (transfer)
   /// dompet tujuan terpilih & beda dengan asal.
   bool get canSave =>
-      !saving &&
-      amount > 0 &&
-      walletId != null &&
-      (!isTransfer || (toWalletId != null && toWalletId != walletId));
+      !saving && amount > 0 && walletId != null && (!isTransfer || (toWalletId != null && toWalletId != walletId));
 
   /// Argumen [walletChoicesProvider]: dompet lama tetap tampil walau diarsipkan.
   ({int? from, int? to}) get walletKeep => (from: original?.walletId, to: original?.toWalletId);
@@ -252,6 +259,42 @@ class AddController extends AutoDisposeFamilyAsyncNotifier<AddState, AddArgs> {
       source: TxSource.ocr,
     ));
     return okTotal;
+  }
+
+  /// Tombol "Tempel dari notifikasi": baca clipboard, cari transaksi, isi
+  /// jenis, nominal & catatan (lawan transaksi). Dompet tetap pilihan user.
+  /// Mengembalikan false kalau clipboard tidak berisi transaksi.
+  Future<bool> pasteFromClipboard() async {
+    String? text;
+    try {
+      text = await ref.read(clipboardTextProvider)();
+    } catch (_) {
+      text = null;
+    }
+    if (text == null || text.trim().isEmpty) return false;
+    final parsed = parseCaptureText(text);
+    return parsed != null && applyCapture(parsed);
+  }
+
+  /// Isi form dari teks notifikasi yang terbaca. Jenis ikut hasil parse
+  /// (kategori dikosongkan kalau jenis berubah), catatan = lawan transaksi
+  /// (kalau ada). Sumber jadi `auto`.
+  bool applyCapture(CaptureParse p) {
+    final s = state.valueOrNull;
+    if (s == null || s.saving || s.isEdit) return false;
+    if (p.type == TxType.transfer || p.amount <= 0 || '${p.amount}'.length > kMaxAmountDigits) return false;
+    final cp = p.counterparty?.trim() ?? '';
+    final note = cp.length > addNoteMaxLength ? cp.substring(0, addNoteMaxLength) : cp;
+    final sameType = s.type == p.type;
+    state = AsyncData(s.copyWith(
+      type: p.type,
+      amount: p.amount,
+      toWalletId: null,
+      categoryId: sameType ? s.categoryId : null,
+      note: note.isEmpty ? null : note,
+      source: TxSource.auto,
+    ));
+    return true;
   }
 
   void setNote(String note) {

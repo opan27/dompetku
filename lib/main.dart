@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'app_router.dart';
+import 'core/app_flavor.dart';
 import 'core/theme.dart';
 import 'data/providers.dart';
 import 'features/lock/app_lock_controller.dart';
+import 'services/capture/capture_runner.dart';
 import 'services/notif/notif_ingest.dart';
 import 'services/reminders/reminder_sync.dart';
 import 'services/temp_files.dart';
@@ -21,9 +23,11 @@ Future<void> main() async {
 /// - saat kembali dibuka (resumed), tanggal "hari ini" dibaca ulang karena
 ///   Timer tengah malam bisa terlewat selama app di background;
 /// - auto-lock: di background ≥ 60 dtk → kunci lagi ([AppLockController]);
-/// - sinkron pengingat tagihan & pipa notifikasi → draft berjalan selama app
-///   hidup; saat resumed, antrean notifikasi dikuras;
-/// - saat dibuka, file sementara milik app di cache disapu.
+/// - sinkron pengingat tagihan & pipa notifikasi → draft (flavor full saja)
+///   berjalan selama app hidup; saat resumed, antrean notifikasi dikuras;
+/// - catat dari clipboard & Share Sheet (dua flavor) setelah tidak terkunci;
+/// - saat dibuka, file sementara milik app di cache disapu (setelah gambar
+///   Share yang masih menunggu ditahan).
 class DompetkuApp extends ConsumerStatefulWidget {
   const DompetkuApp({super.key});
 
@@ -38,10 +42,15 @@ class _DompetkuAppState extends ConsumerState<DompetkuApp> with WidgetsBindingOb
     WidgetsBinding.instance.addObserver(this);
     // Penggerak latar: pengingat jatuh tempo (T-31) & catat otomatis (T-33).
     ref.listenManual(reminderSyncRunnerProvider, (_, __) {});
-    ref.listenManual(notifIngestRunnerProvider, (_, __) {});
+    // Flavor lite tidak punya listener notifikasi (PRD §7.2).
+    if (ref.read(appFlavorProvider).hasNotificationListener) {
+      ref.listenManual(notifIngestRunnerProvider, (_, __) {});
+    }
+    // Clipboard & Share Sheet (PRD §7.2).
+    final capture = ref.read(captureRunnerProvider)..start();
     // Cadangan: sisa file export/backup/rekaman dari sesi yang mati sebelum
-    // sempat dihapus.
-    ref.read(tempFilesProvider).sweep();
+    // sempat dihapus. Ditunggu sampai gambar Share awal ditahan.
+    capture.sharesClaimed.whenComplete(() => ref.read(tempFilesProvider).sweep());
   }
 
   @override
@@ -55,7 +64,10 @@ class _DompetkuAppState extends ConsumerState<DompetkuApp> with WidgetsBindingOb
     ref.read(appLockProvider).handleLifecycle(state);
     if (state == AppLifecycleState.resumed) {
       ref.read(todayProvider.notifier).refresh();
-      ref.read(notifIngestProvider).drain();
+      if (ref.read(appFlavorProvider).hasNotificationListener) {
+        ref.read(notifIngestProvider).drain();
+      }
+      ref.read(captureRunnerProvider).onResumed();
     }
   }
 

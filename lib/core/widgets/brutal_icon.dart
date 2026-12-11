@@ -51,6 +51,9 @@ enum BrutalIcons {
   grip('M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01'),
   chevronDown('M6 9l6 6 6-6'),
 
+  // Tempel dari clipboard (papan klip).
+  paste('M9 3h6v4H9zM9 5H5v16h14V5h-4M9 12h6M9 16h4'),
+
   // Sumber foto scan struk.
   camera('M3 8h4l2-3h6l2 3h4v12H3zM12 10a3.5 3.5 0 1 0 0.01 0z'),
   image('M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01');

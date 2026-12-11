@@ -1,4 +1,5 @@
 import 'package:dompetku/app_router.dart';
+import 'package:dompetku/core/app_flavor.dart';
 import 'package:dompetku/core/widgets/widgets.dart';
 import 'package:dompetku/features/account/account_screen.dart';
 import 'package:dompetku/features/add/add_screen.dart';
@@ -48,13 +49,24 @@ void main() {
 
   for (final MapEntry(key: path, value: type) in routes.entries) {
     testWidgets('route $path terbuka tanpa error', (tester) async {
-      await pumpRouterApp(tester, initialLocation: path, size: _designSize);
+      // Layar catat otomatis hanya ada di flavor full.
+      await pumpRouterApp(tester, initialLocation: path, size: _designSize, overrides: [
+        if (path == AppRoutes.autoCapture) appFlavorProvider.overrideWithValue(AppFlavor.full),
+      ]);
       expect(tester.takeException(), isNull);
       expect(find.byType(type), findsOneWidget);
       // Nav bawah hanya ada di tab shell.
       expect(find.byType(BrutalBottomNav), shellRoutes.contains(path) ? findsOneWidget : findsNothing);
     });
   }
+
+  testWidgets('lite: /auto-capture dialihkan ke Akun', (tester) async {
+    final c = await pumpRouterApp(tester, initialLocation: AppRoutes.autoCapture, size: _designSize);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(AutoCaptureScreen), findsNothing);
+    expect(find.byType(AccountScreen), findsOneWidget);
+    expect(_router(c).routerDelegate.currentConfiguration.last.matchedLocation, AppRoutes.account);
+  });
 
   testWidgets('route /lock terbuka tanpa error (di luar shell)', (tester) async {
     // PIN membaca flutter_secure_storage: kanal plugin di-mock (belum ada PIN).

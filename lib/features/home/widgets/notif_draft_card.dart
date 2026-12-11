@@ -45,37 +45,60 @@ class HomeDraftsSection extends ConsumerWidget {
   }
 }
 
-/// Satu draft: badge AUTO, "Pemasukan Rp 150.000 dari X", tebakan kategori,
-/// dompet & waktu, lalu tombol Simpan / Ubah / Abaikan.
+/// Satu draft: badge AUTO + sumber ("Dari notifikasi" / "Dari clipboard" /
+/// "Dari Share"), "Pemasukan Rp 150.000 dari X", tebakan kategori, dompet &
+/// waktu, lalu tombol Simpan / Ubah / Abaikan.
+///
+/// [pickWallet] = tampilkan pilihan dompet kalau draft belum punya dompet
+/// (kartu "Catat transaksi ini?" untuk draft clipboard/share).
 ///
 /// Setelah Simpan/Abaikan kartunya langsung hilang (draft bukan pending
 /// lagi), jadi pesan hasil dikirim lewat [onMessage] milik induk yang tetap
-/// terpasang.
-class NotifDraftCard extends ConsumerWidget {
-  const NotifDraftCard({super.key, required this.view, required this.onMessage});
+/// terpasang. [onDone] dipanggil setelah draft tersimpan/diabaikan.
+class NotifDraftCard extends ConsumerStatefulWidget {
+  const NotifDraftCard({
+    super.key,
+    required this.view,
+    required this.onMessage,
+    this.pickWallet = false,
+    this.onDone,
+  });
 
   final NotifDraftView view;
   final ValueChanged<String> onMessage;
+  final bool pickWallet;
+  final VoidCallback? onDone;
 
   static const savedMessage = 'Tersimpan! Ada label AUTO di riwayat.';
   static const dismissedMessage = 'Oke, notifikasi ini diabaikan.';
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NotifDraftCard> createState() => _NotifDraftCardState();
+}
+
+class _NotifDraftCardState extends ConsumerState<NotifDraftCard> {
+  /// Dompet pilihan di kartu (hanya untuk draft tanpa dompet).
+  int? _walletId;
+
+  NotifDraftView get view => widget.view;
+
+  @override
+  Widget build(BuildContext context) {
     final hidden = ref.watch(homeHiddenProvider);
     final today = ref.watch(todayProvider);
     final category = view.category;
+    final showWallets = widget.pickWallet && view.wallet == null;
     return BrutalBox(
       shadow: AppShadow.l,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Row(children: [
-            BrutalChip(label: 'AUTO', color: AppColors.yellow, size: BrutalChipSize.tiny),
-            SizedBox(width: AppSpace.md),
+          Row(children: [
+            const BrutalChip(label: 'AUTO', color: AppColors.yellow, size: BrutalChipSize.tiny),
+            const SizedBox(width: AppSpace.md),
             Expanded(
-              child: Text('Dari notifikasi', style: AppText.meta, maxLines: 1, overflow: TextOverflow.ellipsis),
+              child: Text(draftSourceLabel(view), style: AppText.meta, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
           ]),
           const SizedBox(height: AppSpace.md),
@@ -90,9 +113,15 @@ class NotifDraftCard extends ConsumerWidget {
                 label: draftCategoryLabel(view),
                 color: category == null ? AppColors.peach : colorFromHex(category.color),
               ),
-              Text(draftMeta(view, today), style: AppText.meta),
+              if (!showWallets) Text(draftMeta(view, today), style: AppText.meta),
             ],
           ),
+          if (showWallets) ...[
+            const SizedBox(height: AppSpace.xl),
+            const Text('Masuk ke dompet mana?', style: AppText.label),
+            const SizedBox(height: AppSpace.sm),
+            _WalletChoice(selected: _walletId, onPick: (id) => setState(() => _walletId = id)),
+          ],
           const SizedBox(height: AppSpace.xl),
           Row(children: [
             Expanded(
@@ -100,7 +129,7 @@ class NotifDraftCard extends ConsumerWidget {
                 label: 'Simpan',
                 size: BrutalButtonSize.small,
                 singleLine: true,
-                onPressed: () => _save(context, ref),
+                onPressed: _save,
               ),
             ),
             const SizedBox(width: AppSpace.md),
@@ -110,7 +139,7 @@ class NotifDraftCard extends ConsumerWidget {
                 variant: BrutalButtonVariant.white,
                 size: BrutalButtonSize.small,
                 singleLine: true,
-                onPressed: () => _edit(context),
+                onPressed: _edit,
               ),
             ),
             const SizedBox(width: AppSpace.md),
@@ -120,7 +149,7 @@ class NotifDraftCard extends ConsumerWidget {
                 variant: BrutalButtonVariant.danger,
                 size: BrutalButtonSize.small,
                 singleLine: true,
-                onPressed: () => _dismiss(context, ref),
+                onPressed: _dismiss,
               ),
             ),
           ]),
@@ -130,21 +159,49 @@ class NotifDraftCard extends ConsumerWidget {
   }
 
   /// 1 ketukan; kategori/dompet belum ada → buka Ubah.
-  Future<void> _save(BuildContext context, WidgetRef ref) async {
-    if (!draftReady(view)) return _edit(context);
-    final error = await ref.read(homeDraftActionsProvider).confirm(view.id);
-    onMessage(error ?? savedMessage);
+  Future<void> _save() async {
+    if (!draftReady(view, walletId: _walletId)) return _edit();
+    final error = await ref.read(homeDraftActionsProvider).confirm(view.id, walletId: _walletId);
+    widget.onMessage(error ?? NotifDraftCard.savedMessage);
+    if (error == null) widget.onDone?.call();
   }
 
-  Future<void> _edit(BuildContext context) async {
-    final saved = await showBrutalSheet<bool>(context, (_) => DraftEditSheet(view: view), useRootNavigator: true);
-    if (saved == true) onMessage(savedMessage);
+  Future<void> _edit() async {
+    final saved = await showBrutalSheet<bool>(
+      context,
+      (_) => DraftEditSheet(view: view, initialWalletId: _walletId),
+      useRootNavigator: true,
+    );
+    if (saved != true) return;
+    widget.onMessage(NotifDraftCard.savedMessage);
+    widget.onDone?.call();
   }
 
   /// Abaikan langsung tanpa konfirmasi (draft tidak bisa dikembalikan, tapi
   /// tidak ada data yang hilang: transaksinya memang belum dicatat).
-  Future<void> _dismiss(BuildContext context, WidgetRef ref) async {
+  Future<void> _dismiss() async {
     final error = await ref.read(homeDraftActionsProvider).dismiss(view.id);
-    onMessage(error ?? dismissedMessage);
+    widget.onMessage(error ?? draftDismissedMessage(view));
+    if (error == null) widget.onDone?.call();
+  }
+}
+
+/// Pilihan dompet aktif untuk draft tanpa dompet.
+class _WalletChoice extends ConsumerWidget {
+  const _WalletChoice({required this.selected, required this.onPick});
+
+  final int? selected;
+  final ValueChanged<int> onPick;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final wallets = ref.watch(walletsProvider).valueOrNull ?? const <WalletWithBalance>[];
+    return DraftChoiceWrap(
+      keyPrefix: 'card-wallet',
+      items: [for (final w in wallets) (id: w.id, label: w.name)],
+      selected: selected,
+      empty: 'Belum ada dompet aktif.',
+      onPick: onPick,
+    );
   }
 }

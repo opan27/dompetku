@@ -98,6 +98,7 @@ class FlakyNotifRepository extends NotifRepository {
     required int amount,
     String? counterparty,
     String? key,
+    bool requireSource = true,
   }) {
     if (body == failBody) {
       failures++;
@@ -111,7 +112,8 @@ class FlakyNotifRepository extends NotifRepository {
         type: type,
         amount: amount,
         counterparty: counterparty,
-        key: key);
+        key: key,
+        requireSource: requireSource);
   }
 }
 

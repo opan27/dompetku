@@ -57,6 +57,16 @@ bool isNonTransaction(String title, String body) {
 /// nomor rekening, dan tanggal tidak terbaca sebagai uang.
 final _amountRe = RegExp('(?<![A-Za-z])(?:Rp\\.?|IDR)\\s*$amountNumberPattern', caseSensitive: false);
 
+/// Nominal pertama (`Rp`/`IDR` + angka) di [text] beserta posisi akhirnya;
+/// null kalau tidak ada atau 0. Dipakai juga oleh catat dari clipboard/Share.
+({int amount, int end})? findAmount(String text) {
+  final m = _amountRe.firstMatch(text);
+  if (m == null) return null;
+  final amount = amountFromIntegerPart(m.group(1)!);
+  if (amount == null || amount <= 0) return null;
+  return (amount: amount, end: m.end);
+}
+
 /// Kata depan utuh sebelum lawan transaksi.
 final _prepRe = RegExp(r'(?<![\p{L}\p{N}])(dari|ke|di)(?![\p{L}\p{N}])', caseSensitive: false, unicode: true);
 

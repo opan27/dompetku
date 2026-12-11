@@ -10,9 +10,12 @@ import '../home_drafts_controller.dart';
 /// Sheet "Ubah" draft catat otomatis: jenis masuk/keluar, nominal, kategori,
 /// dompet → simpan jadi transaksi `auto`. Pop `true` kalau tersimpan.
 class DraftEditSheet extends ConsumerStatefulWidget {
-  const DraftEditSheet({super.key, required this.view});
+  const DraftEditSheet({super.key, required this.view, this.initialWalletId});
 
   final NotifDraftView view;
+
+  /// Dompet yang sudah dipilih di kartu (menimpa dompet draft).
+  final int? initialWalletId;
 
   @override
   ConsumerState<DraftEditSheet> createState() => _DraftEditSheetState();
@@ -27,7 +30,7 @@ class _DraftEditSheetState extends ConsumerState<DraftEditSheet> {
   late TxType _type = widget.view.draft.type;
   late final _amount = TextEditingController(text: '${widget.view.draft.amount}');
   late int? _categoryId = widget.view.category?.id;
-  late int? _walletId = widget.view.wallet?.id;
+  late int? _walletId = widget.initialWalletId ?? widget.view.wallet?.id;
   String? _error;
   bool _busy = false;
 
@@ -82,7 +85,7 @@ class _DraftEditSheetState extends ConsumerState<DraftEditSheet> {
         const SizedBox(height: AppSpace.section),
         const Text('Kategori', style: AppText.label),
         const SizedBox(height: AppSpace.sm),
-        _ChoiceWrap(
+        DraftChoiceWrap(
           keyPrefix: 'draft-cat',
           items: [for (final c in categories) (id: c.id, label: c.name)],
           selected: _categoryId,
@@ -92,7 +95,7 @@ class _DraftEditSheetState extends ConsumerState<DraftEditSheet> {
         const SizedBox(height: AppSpace.section),
         const Text('Dompet', style: AppText.label),
         const SizedBox(height: AppSpace.sm),
-        _ChoiceWrap(
+        DraftChoiceWrap(
           keyPrefix: 'draft-wallet',
           items: [for (final w in wallets) (id: w.id, label: w.name)],
           selected: _walletId,
@@ -108,9 +111,10 @@ class _DraftEditSheetState extends ConsumerState<DraftEditSheet> {
 }
 
 /// Pilihan chip yang membungkus ke baris berikut (semua pilihan terlihat,
-/// tanpa list geser).
-class _ChoiceWrap extends StatelessWidget {
-  const _ChoiceWrap({
+/// tanpa list geser). Dipakai juga untuk memilih dompet di kartu draft.
+class DraftChoiceWrap extends StatelessWidget {
+  const DraftChoiceWrap({
+    super.key,
     required this.keyPrefix,
     required this.items,
     required this.selected,

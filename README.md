@@ -42,9 +42,37 @@ lib/
      <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
      ```
    - `android/app/build.gradle` → `minSdk = 23`
-5. Jalankan di HP: `flutter run`
-6. Buat APK untuk dipasang sendiri: `flutter build apk --release`
-   File ada di `build/app/outputs/flutter-apk/app-release.apk`.
+5. Jalankan di HP: `flutter run --flavor lite` atau
+   `flutter run --flavor full` untuk mencoba catat otomatis dari notifikasi.
+6. Buat APK untuk dipasang sendiri (sideload, lolos Google Play Protect):
+   ```
+   flutter build apk --flavor lite --release --split-per-abi
+   ```
+   File ada di `build/app/outputs/flutter-apk/app-arm64-v8a-lite-release.apk`
+   (HP modern; `armeabi-v7a` untuk HP lama 32-bit).
+   Flavor full (dengan pembaca notifikasi, untuk instal via USB/Play Store):
+   `flutter build apk --flavor full --release --target-platform android-arm64`
+   → `app-full-release.apk`.
+   Catatan: build/run **tanpa** `--flavor` diarahkan ke lite lewat trik di
+   `android/app/build.gradle.kts`, tapi jalur itu **belum diuji** — selalu pakai `--flavor`.
+
+### Flavor Android `lite` & `full` (PRD §7.2)
+| | `lite` (default) | `full` |
+|---|---|---|
+| applicationId | `com.taufan.dompetku` | `com.taufan.dompetku` (sama, data aman saat pindah varian) |
+| Listener notifikasi (`DompiNotificationListener`) | **tidak ada** (kelas & `<service>` tidak ikut APK) | ada |
+| `<queries>` MAIN/LAUNCHER (daftar aplikasi) | tidak ada | ada |
+| Izin sensitif (akses notifikasi, SMS, aksesibilitas, `QUERY_ALL_PACKAGES`, overlay, install paket, telepon) | dibuang paksa (`tools:node="remove"` di `src/lite`) | hanya `BIND_NOTIFICATION_LISTENER_SERVICE` di `<service>` |
+| Clipboard & Share Sheet | ada | ada |
+| Menu "Catat otomatis" | disembunyikan (`appFlavorProvider`) | tampil |
+
+- Dart membaca flavor dari `appFlavor` (`lib/core/app_flavor.dart`); tanpa
+  `--flavor` (test, iOS) = lite. Runner notifikasi hanya distart di full.
+- `flutter run` / `flutter build apk` **tanpa** `--flavor`: Gradle mematikan
+  varian full dan menyalin `app-lite-*.apk` ke nama tanpa flavor supaya tool
+  Flutter tetap menemukannya. App bundle (`.aab`) wajib pakai `--flavor`.
+- Pindah lite ↔ full: pasang APK lain di atasnya (applicationId & kunci sama) →
+  data tetap. Kunci tanda tangan harus sama (lihat `android/key.properties`).
 
 ## Langkah berikutnya
 - Layar Statistik (`fl_chart` + `watchExpenseByCategory`)
@@ -80,6 +108,12 @@ di manifest `debug`/`profile` bawaan Flutter untuk hot reload, tidak ikut ke APK
 | `app/src/main/kotlin/.../MainActivity.kt` | `configureFlutterEngine` mendaftarkan `NotifBridge` | MethodChannel `dompetku/notif` + EventChannel `dompetku/notif/events` | T-33 |
 | `app/src/main/kotlin/.../notif/` | `DompiNotificationListener.kt`, `NotifStore.kt`, `NotifBridge.kt` | Listener ditulis sendiri tanpa plugin. Data: SharedPreferences `dompetku_notif` (sakelar + paket terpilih) dan antrean `filesDir/notif_queue.jsonl` (maks 500 entri, terlama dibuang) — hanya di HP | T-33 |
 | `app/src/main/kotlin/.../notif/NotifStore.kt`, `NotifBridge.kt` | `drainQueue` diganti `peekQueue` + `ackQueue(ids)` (entri punya `id` & `attempts`, dibuang setelah 5× diambil tanpa ack) + `clearAll` (hapus prefs `dompetku_notif` + antrean). Bukan perubahan izin/manifest | Notifikasi tidak hilang bila app mati di tengah proses (Q3-2); "Hapus semua data" | Q3-2 |
+| `app/build.gradle.kts` | `flavorDimensions "dist"`, product flavor `lite` (`isDefault`) & `full`, applicationId sama tanpa suffix; build tanpa `--flavor` = lite (varian full dimatikan + APK lite disalin ke nama tanpa flavor) | APK sideload lolos Google Play Protect (Enhanced Fraud Protection Indonesia memblokir sideload yang meminta akses notifikasi) | PRD §7.2 |
+| `app/src/main/AndroidManifest.xml` → `app/src/full/AndroidManifest.xml` | `<service .notif.DompiNotificationListener>` & `<queries>` MAIN/LAUNCHER **dipindah** ke flavor full | Lite tanpa listener & tanpa visibilitas daftar aplikasi | PRD §7.2 |
+| `app/src/main/kotlin/.../notif/DompiNotificationListener.kt` → `app/src/full/kotlin/...` | Kelas listener hanya dikompilasi di full; `NotifFlavor.kt` per flavor (`src/lite`, `src/full`). Di lite `NotifBridge` tetap terdaftar: izin/available false, antrean & daftar aplikasi kosong, sakelar no-op, `clearAll` tetap menghapus prefs `dompetku_notif` + `notif_queue.jsonl` | Bytecode lite tanpa subclass `NotificationListenerService` | PRD §7.2 |
+| `app/src/lite/AndroidManifest.xml` | `tools:node="remove"` untuk `BIND_NOTIFICATION_LISTENER_SERVICE`, `BIND_ACCESSIBILITY_SERVICE`, `READ_SMS`, `RECEIVE_SMS`, `SEND_SMS`, `RECEIVE_MMS`, `READ_PHONE_STATE`, `READ_PHONE_NUMBERS`, `READ_CALL_LOG`, `READ_CONTACTS`, `QUERY_ALL_PACKAGES`, `SYSTEM_ALERT_WINDOW`, `REQUEST_INSTALL_PACKAGES` | Pengaman: library apa pun tidak bisa menyelipkan izin sensitif ke lite. `INTERNET`/`ACCESS_NETWORK_STATE` tetap dibuang di `src/main` | PRD §7.2 |
+| `app/src/main/AndroidManifest.xml` | `<activity .capture.ShareReceiverActivity>` (`exported=true`, tanpa tampilan, `Theme.Translucent.NoTitleBar`, `excludeFromRecents`, `noHistory`, `taskAffinity=""`) + intent-filter `ACTION_SEND` `text/plain` & `image/*` | Share Sheet "Catat di Dompetku" (dua flavor). Trampolin: isi disalin di sini (izin URI hanya untuk penerima), lalu MainActivity yang sudah ada dibuka seperti dari ikon (bukan engine Flutter kedua di task aplikasi pengirim). Tanpa izin baru | PRD §7.2 |
+| `app/src/main/kotlin/.../capture/` | `CaptureBridge.kt` (MethodChannel `dompetku/capture`: `clipboardPeek`, `clipboardRead`, `takeShares`; EventChannel `dompetku/capture/events`), `ShareReceiverActivity.kt`; `MainActivity` mendaftarkan `CaptureBridge` | Clipboard dicek lewat `getPrimaryClipDescription()` (timestamp API 26+, `EXTRA_IS_SENSITIVE` API 33+) → isi hanya dibaca bila timestamp berubah, jadi toast Android 12+ "menempel dari papan klip" tidak muncul tiap resume. Gambar share disalin ke `cacheDir/dompetku_share_*` (maks 20 MB), dihapus setelah OCR / disapu TempFiles. Keamanan (QA T-39, `SharePolicy.kt`): URI gambar hanya `content://` dari app lain (`file://` & authority berawalan `com.taufan.dompetku` ditolak), dimensi maks 4096×4096 (decode bounds), clipboard hanya `item.text` (tanpa `coerceToText`), penanda `android.content.extra.IS_SENSITIVE` dicek di API 24+. Cek clipboard otomatis hanya di Android (iOS: tombol Tempel). "Hapus semua data" membuang antrean Share & menandai clipboard saat ini sudah dilihat. Tanpa izin baru | PRD §7.2 |
 | — (Dart) | Pengingat pakai `NotificationVisibility.secret`. Bukan perubahan izin/manifest | Nominal tagihan tidak tampil di layar kunci aman (Q3-12) | Q3-12 |
 
 Secure storage Android memakai `encryptedSharedPreferences: true`; data starter lama
@@ -102,11 +136,14 @@ web/desktop/test, pilih lewat provider):
 | T-31 | `reminders/reminder_service.dart` (`reminderServiceProvider`) | Jadwal = instan absolut (`tz.TZDateTime.from(lokal, tz.UTC)`), satu kali, H-3 & hari H jam 09.00, maks 60 terjadwal. Tanpa `flutter_timezone`. `syncAll` membatalkan pengingat *terjadwal* saja (notifikasi yang sudah tampil tidak hilang) |
 | T-32 | `ocr/receipt_scanner.dart` (`receiptScannerProvider`) | ML Kit Text Recognition **Latin on-device** (model ikut di APK, tidak diunduh). Foto disalin plugin ke cache lalu dihapus setelah dibaca |
 | T-35 | `export/export_service.dart` (`exportServiceProvider`) | File di folder temporer app → share sheet (`shareGatewayProvider`). PDF memakai font Lexend dari aset (tanpa unduh font) |
-| T-33 | `notif/notif_listener_service.dart` (`notifListenerServiceProvider`), parser `notif/notif_parser.dart` | Android saja; iOS no-op (`isSupported == false` → sembunyikan menu) |
+| T-33 | `notif/notif_listener_service.dart` (`notifListenerServiceProvider`), parser `notif/notif_parser.dart` | Android **flavor full** saja; lite & iOS `isSupported == false` → sembunyikan menu |
+| §7.2 | `capture/capture_service.dart` (`captureServiceProvider`, `captureMessagesProvider`), `capture/text_capture.dart` (`parseCaptureText`), `capture/capture_platform.dart`, `capture/image_text_reader.dart`, `capture/capture_runner.dart` | Clipboard & Share Sheet → draft (sumber semu `dompetku.clipboard` / `dompetku.share`, dompet dipilih saat konfirmasi). Clipboard: Android lewat `CaptureBridge`, iOS/test lewat `Clipboard` Flutter (`hasStrings` dulu). Hash SHA-256 teks terakhir & timestamp clip di tabel `settings` (ikut terhapus "Hapus semua data"). OCR gambar share: ML Kit Latin on-device |
 
-Cek manifest rilis tanpa INTERNET: `flutter build apk --release`, lalu cari
-`INTERNET` di `build/app/intermediates/merged_manifests/release/**/AndroidManifest.xml`
-→ tidak boleh ada (yang tersisa hanya di build debug/profile).
+Cek manifest rilis tanpa INTERNET: `flutter build apk --flavor lite --release --split-per-abi`, lalu cari
+`INTERNET`, `BIND_NOTIFICATION_LISTENER_SERVICE`, `SMS`, `ACCESSIBILITY`, `QUERY_ALL_PACKAGES` di
+`build/app/intermediates/merged_manifests/liteRelease/**/AndroidManifest.xml`
+→ tidak boleh ada (INTERNET hanya di build debug/profile). Flavor full:
+`merged_manifests/fullRelease/...` harus memuat `DompiNotificationListener`.
 
 #### Uji manual di HP (Android)
 **Pengingat (T-31)**
@@ -132,7 +169,33 @@ Cek manifest rilis tanpa INTERNET: `flutter build apk --release`, lalu cari
    berkoma tetap satu sel. Excel punya sheet "Transaksi" & "Ringkasan". PDF
    memakai font Lexend dan nominal `Rp 25.000`.
 
-**Catat otomatis dari notifikasi (T-33)**
+**Flavor lite & Play Protect (PRD §7.2)**
+1. Pasang `app-arm64-v8a-lite-release.apk` lewat file manager (sideload) di HP
+   Indonesia dengan Play Protect aktif → terpasang tanpa diblokir.
+2. Info aplikasi → Izin: hanya Notifikasi (pengingat). Pengaturan → Akses
+   notifikasi: Dompetku **tidak** ada di daftar. Menu "Catat otomatis" tidak ada.
+3. Pasang APK full di atasnya (kunci sama) lalu kembali ke lite → data tetap.
+
+**Clipboard (PRD §7.2)**
+1. Di app bank, salin teks notifikasi/bukti (mis. "Transfer Rp50.000 ke Budi
+   berhasil") → buka Dompetku → masukkan PIN → kartu "Catat transaksi ini?"
+   muncul SETELAH layar PIN (tidak di atasnya).
+2. Pindah ke app lain lalu kembali tanpa menyalin apa pun → Android 12+ TIDAK
+   menampilkan toast "Dompetku menempel dari papan klip" dan kartu tidak muncul
+   lagi. Abaikan kartu, salin teks yang sama lagi → tidak ditawarkan lagi.
+3. Salin kode OTP / teks promo / teks biasa → tidak ada kartu.
+
+**Share Sheet (PRD §7.2)**
+1. Dari WhatsApp/Notes bagikan teks transaksi → pilih "Catat di Dompetku" →
+   app yang sudah terbuka (bukan jendela baru) tampil, setelah PIN kartu
+   konfirmasi muncul. Tombol Kembali tidak membuka Dompetku kedua.
+2. Bagikan screenshot bukti transfer / foto struk dari Galeri → kartu dengan
+   nominal hasil OCR. Mode pesawat ON tetap jalan.
+3. Bagikan foto tanpa transaksi → snackbar "Dompi nggak nemu transaksi di situ".
+4. Dengan app tertutup (swipe dari recent) → share → app terbuka dari awal,
+   PIN, lalu kartu muncul (cold start).
+
+**Catat otomatis dari notifikasi (T-33, flavor full saja)**
 1. Akun → Catat otomatis → *Izinkan akses notifikasi* → Pengaturan sistem
    "Akses notifikasi" terbuka → aktifkan **Dompetku — catat otomatis**.
    (Android 13+: kalau tombolnya abu-abu "Setelan terbatas", buka Info

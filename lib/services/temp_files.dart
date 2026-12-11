@@ -36,9 +36,25 @@ class TempFiles {
 
   final Future<Directory> Function() _tempDir;
   final Future<Directory> Function() _documentsDir;
+  final _held = <String>{};
+
+  /// Jangan sapu [path] dulu (mis. gambar Share yang masih menunggu dibaca
+  /// setelah buka kunci). Lepas dengan [release] / [delete].
+  /// Dicocokkan per nama file (path native & Dart bisa beda awalan).
+  void hold(String path) => _held.add(_nameOf(path));
+
+  void release(String path) => _held.remove(_nameOf(path));
+
+  /// Lepas semua tahanan (untuk "Hapus semua data").
+  void releaseAll() => _held.clear();
+
+  static String _nameOf(String path) => path.split(RegExp(r'[/\\]')).lastWhere((s) => s.isNotEmpty, orElse: () => path);
 
   /// Hapus satu file sementara (setelah dibagikan). Tidak pernah melempar.
-  Future<void> delete(String path) => deleteTempQuietly(path);
+  Future<void> delete(String path) {
+    release(path);
+    return deleteTempQuietly(path);
+  }
 
   /// Sapu semua entri milik app di folder cache. Mengembalikan jumlah entri
   /// yang dihapus. Tidak pernah melempar.
@@ -49,7 +65,7 @@ class TempFiles {
       if (!await dir.exists()) return 0;
       await for (final e in dir.list(followLinks: false)) {
         final name = e.uri.pathSegments.lastWhere((s) => s.isNotEmpty, orElse: () => '');
-        if (!isAppTempName(name)) continue;
+        if (!isAppTempName(name) || _held.contains(name)) continue;
         await deleteTempQuietly(e.path);
         count++;
       }

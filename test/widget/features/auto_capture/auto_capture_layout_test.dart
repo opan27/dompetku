@@ -2,6 +2,7 @@
 // besar, teks 1.15, status bar & gesture bar: tanpa overflow, tombol
 // terbawah tidak ketutup, ikon aplikasi dimuat malas.
 import 'package:dompetku/app_router.dart';
+import 'package:dompetku/core/app_flavor.dart';
 import 'package:dompetku/core/theme.dart';
 import 'package:dompetku/core/widgets/widgets.dart';
 import 'package:dompetku/data/providers.dart';
@@ -33,6 +34,8 @@ Future<(ProviderContainer, FakeNotifListener)> _pump(WidgetTester tester, Size s
   _systemBars(tester);
   final l = FakeNotifListener(apps: _manyApps);
   final c = await pumpRouterApp(tester, initialLocation: AppRoutes.autoCapture, size: size, overrides: [
+    // Catat otomatis hanya ada di flavor full (lite dialihkan ke Akun).
+    appFlavorProvider.overrideWithValue(AppFlavor.full),
     notifListenerServiceProvider.overrideWithValue(l),
     shareGatewayProvider.overrideWithValue(FakeShare()),
   ]);

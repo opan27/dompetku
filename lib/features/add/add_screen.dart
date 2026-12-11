@@ -116,6 +116,8 @@ class _AddForm extends ConsumerWidget {
                 amount: s.amount,
                 type: s.type,
                 onScan: canScan ? () => scanReceiptFlow(context, ref, args) : null,
+                // Ada di kedua flavor (lite & full); hanya untuk catat baru.
+                onPaste: s.isEdit ? null : () => pasteCaptureFlow(context, ref, args),
               )),
               gap,
               if (s.isTransfer) ...[

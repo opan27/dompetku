@@ -18,6 +18,9 @@ import java.util.concurrent.Executors
 
 /**
  * MethodChannel `dompetku/notif` + EventChannel `dompetku/notif/events`.
+ * Di flavor lite ([NotifFlavor.LISTENER_AVAILABLE] false) semua fitur listener
+ * no-op: izin selalu false, antrean kosong, sakelar & paket diabaikan,
+ * daftar aplikasi kosong; `clearAll` tetap membersihkan prefs & file.
  * Event hanya "ping" (ada notifikasi baru); isinya diambil Dart lewat
  * `peekQueue` lalu dihapus dengan `ackQueue` setelah tersimpan di DB.
  */
@@ -52,7 +55,12 @@ object NotifBridge {
     }
 
     private fun handle(ctx: Context, call: MethodCall, result: MethodChannel.Result) {
+        if (!NotifFlavor.LISTENER_AVAILABLE) {
+            handleLite(ctx, call, result)
+            return
+        }
         when (call.method) {
+            "isAvailable" -> result.success(true)
             "isPermissionGranted" -> result.success(isPermissionGranted(ctx))
             "openPermissionSettings" -> {
                 val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
@@ -88,6 +96,20 @@ object NotifBridge {
         }
     }
 
+    /** Flavor lite: tanpa listener. */
+    private fun handleLite(ctx: Context, call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "isAvailable", "isPermissionGranted" -> result.success(false)
+            "openPermissionSettings" ->
+                result.error("unavailable", "Catat otomatis dari notifikasi tidak ada di versi ini", null)
+            "setWatchedPackages", "setEnabled", "ackQueue" -> result.success(null)
+            "peekQueue", "getInstalledApps" -> result.success(emptyList<Any>())
+            "getAppIcon" -> result.success(null)
+            "clearAll" -> background(result) { NotifStore.clearAll(ctx); null }
+            else -> result.notImplemented()
+        }
+    }
+
     private fun background(result: MethodChannel.Result, work: () -> Any?) {
         worker.execute {
             try {
@@ -101,7 +123,7 @@ object NotifBridge {
 
     private fun isPermissionGranted(ctx: Context): Boolean {
         val flat = Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners") ?: return false
-        val mine = ComponentName(ctx, DompiNotificationListener::class.java)
+        val mine = NotifFlavor.listenerComponent(ctx) ?: return false
         return flat.split(":").any { ComponentName.unflattenFromString(it) == mine }
     }
 

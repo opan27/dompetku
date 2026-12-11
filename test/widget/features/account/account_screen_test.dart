@@ -1,6 +1,7 @@
 // Layar Akun lengkap (T-36, PRD §6.11): profil, menu & navigasi, catat
 // otomatis hanya di Android, sakelar pengingat, sheet periode budget.
 import 'package:dompetku/app_router.dart';
+import 'package:dompetku/core/app_flavor.dart';
 import 'package:dompetku/core/widgets/widgets.dart';
 import 'package:dompetku/data/providers.dart';
 import 'package:dompetku/features/account/account_controller.dart';
@@ -58,12 +59,19 @@ void main() {
   });
 
   testWidgets('catat otomatis tersembunyi di non-Android', (tester) async {
-    await pumpAccount(tester);
+    await pumpAccount(tester, flavor: AppFlavor.full);
     expect(menuRow('Catat otomatis'), findsNothing);
   });
 
-  testWidgets('Android: catat otomatis → layar Catat otomatis', (tester) async {
-    final c = await pumpAccount(tester, android: true);
+  testWidgets('lite: catat otomatis tersembunyi walau Android', (tester) async {
+    await pumpAccount(tester, android: true);
+    expect(menuRow('Catat otomatis'), findsNothing);
+    // Grup OTOMATIS tetap ada (pengingat & periode budget).
+    expect(menuRow('Pengingat tagihan'), findsOneWidget);
+  });
+
+  testWidgets('full + Android: catat otomatis → layar Catat otomatis', (tester) async {
+    final c = await pumpAccount(tester, android: true, flavor: AppFlavor.full);
     expect(menuRow('Catat otomatis'), findsOneWidget);
     await tapRow(tester, menuRow('Catat otomatis'));
     expect(currentPath(c), AppRoutes.autoCapture);

@@ -49,18 +49,29 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
-        <!-- Catat otomatis dari notifikasi (T-33). Hanya sistem yang boleh bind
-             (permission BIND_NOTIFICATION_LISTENER_SERVICE); aktif setelah user
-             mengizinkan "Akses notifikasi" di Pengaturan. -->
-        <service
-            android:name=".notif.DompiNotificationListener"
-            android:label="Dompetku — catat otomatis"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
-            android:exported="true">
+        <!-- Share Sheet (PRD §7.2, dua flavor): teks / screenshot yang dibagikan
+             ke Dompetku. Trampolin tanpa tampilan: salin isi (izin URI hanya
+             berlaku untuk activity penerima) lalu buka MainActivity yang sudah
+             ada (bukan instans kedua di task aplikasi pengirim). -->
+        <activity
+            android:name=".capture.ShareReceiverActivity"
+            android:exported="true"
+            android:label="Catat di Dompetku"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService"/>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
             </intent-filter>
-        </service>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="image/*"/>
+            </intent-filter>
+        </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -76,12 +87,6 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
-        </intent>
-        <!-- Daftar aplikasi berikon peluncur untuk "Pilih aplikasi" catat
-             otomatis (T-33). Sengaja BUKAN QUERY_ALL_PACKAGES. -->
-        <intent>
-            <action android:name="android.intent.action.MAIN"/>
-            <category android:name="android.intent.category.LAUNCHER"/>
         </intent>
     </queries>
 </manifest>

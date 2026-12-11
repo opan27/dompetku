@@ -183,4 +183,52 @@ void main() {
     expect((await pin.verify('123456')).isOk, isTrue);
     db = AppDatabase(NativeDatabase.memory()); // untuk tearDown
   });
+
+  group('langkah capture (clipboard & Share, QA T-39 S6)', () {
+    DataWipeService withCapture({bool failClear = false}) => DataWipeService(
+          notif: notif,
+          clearNotif: notif.clearAll,
+          reminders: reminders,
+          database: () {
+            _log.add('db.reset');
+            return db;
+          },
+          secureStore: store,
+          pin: pin,
+          tempFiles: _Files(),
+          clearCapture: () async {
+            if (failClear) throw StateError('channel capture mati');
+            _log.add('capture.clear');
+          },
+          rememberClipboard: () async {
+            // Harus SETELAH settings dikosongkan supaya tidak ikut terhapus.
+            await SettingsRepository(db).setString(SettingKeys.captureClipStamp, '42');
+            _log.add('capture.remember');
+          },
+        );
+
+    test('antrean dibuang sebelum DB, stamp clipboard dicatat setelah DB', () async {
+      expect(await withCapture().wipeAll(), isEmpty);
+      expect(_log, [
+        'notif.clearAll',
+        'notif.enabled:false',
+        'notif.watch:0',
+        'capture.clear',
+        'reminders.cancelAll',
+        'db.reset',
+        'capture.remember',
+        'secure.deleteAll',
+        'files.sweep',
+        'files.restoreLeftovers',
+      ]);
+      expect(await SettingsRepository(db).getString(SettingKeys.captureClipStamp), '42');
+    });
+
+    test('gagal → tidak memblokir langkah lain', () async {
+      final failed = await withCapture(failClear: true).wipeAll();
+      expect(failed, {WipeStep.capture});
+      expect(_log, containsAllInOrder(['db.reset', 'capture.remember', 'secure.deleteAll', 'files.sweep']));
+      expect(await pin.hasPin(), isFalse);
+    });
+  });
 }

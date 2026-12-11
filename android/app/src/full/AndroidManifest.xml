@@ -1,0 +1,26 @@
+<!-- Flavor full: + catat otomatis dari notifikasi (PRD §7.1). Digabung ke
+     src/main/AndroidManifest.xml. Flavor lite TIDAK punya file ini. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Catat otomatis dari notifikasi (T-33). Hanya sistem yang boleh bind
+             (permission BIND_NOTIFICATION_LISTENER_SERVICE); aktif setelah user
+             mengizinkan "Akses notifikasi" di Pengaturan. -->
+        <service
+            android:name=".notif.DompiNotificationListener"
+            android:label="Dompetku — catat otomatis"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService"/>
+            </intent-filter>
+        </service>
+    </application>
+    <queries>
+        <!-- Daftar aplikasi berikon peluncur untuk "Pilih aplikasi" catat
+             otomatis (T-33). Sengaja BUKAN QUERY_ALL_PACKAGES. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+    </queries>
+</manifest>

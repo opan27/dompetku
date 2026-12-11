@@ -76,6 +76,14 @@ Keputusan 10 Des 2026 (PRD v1.1): periode budget 3 mode (§5), dompet paylater (
 | T-36 | Layar Akun lengkap (semua sakelar & menu PRD §6.11, termasuk periode budget & catat otomatis) | flutter-ui | T-31–T-35, T-37 | — |
 | [x] | **QA M3** — LULUS 2026-12-11 (Q3-1..Q3-3, Q3-5, Q3-6 + Q3-7, Q3-12, Q3-14 diperbaiki; Q3-9 PRD dikoreksi; sisa di docs/BACKLOG.md) | qa-reviewer | T-30–T-38 | — |
 
+### Penutupan M3 — flavor Android (keputusan 11 Des 2026, PRD §7.2)
+
+| Status | Task | Agent | Bergantung | Paralel dengan |
+|---|---|---|---|---|
+| [x] | T-39a Flavor `lite` (default) & `full`, applicationId sama; manifest lite tanpa listener & izin sensitif; Share Sheet native; layanan clipboard + parser teks → draft | platform-integrations | QA M3 | T-39b |
+| [x] | T-39b Lite: sembunyikan Catat otomatis; kartu "Catat transaksi ini?" di root; tombol "Tempel dari notifikasi" di Catat | flutter-ui | QA M3 | T-39a |
+| [ ] | **QA T-39** + build `flutter build apk --flavor lite --release --split-per-abi` | qa-reviewer | T-39a, T-39b | — |
+
 ## M4 — Poles
 
 | ID | Task | Agent | Bergantung |

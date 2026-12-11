@@ -45,6 +45,22 @@ android {
         versionName = flutter.versionName
     }
 
+    // Dua varian dengan applicationId SAMA (tanpa suffix) supaya data tetap
+    // utuh saat pindah varian (PRD §7.2):
+    // - lite (default, APK sideload): tanpa listener notifikasi & izin sensitif
+    //   → lolos Google Play Protect (Enhanced Fraud Protection Indonesia).
+    // - full: + catat otomatis dari notifikasi (src/full).
+    flavorDimensions += "dist"
+    productFlavors {
+        create("lite") {
+            dimension = "dist"
+            isDefault = true
+        }
+        create("full") {
+            dimension = "dist"
+        }
+    }
+
     signingConfigs {
         if (useReleaseKey) {
             create("release") {
@@ -79,6 +95,35 @@ android {
 
 flutter {
     source = "../.."
+}
+
+// `flutter run` / `flutter build apk` TANPA --flavor menjalankan
+// assemble<Mode> lalu mencari app-<mode>.apk. Supaya tetap jalan & default ke
+// lite: varian full dimatikan untuk perintah tanpa flavor, lalu APK lite
+// disalin ke nama tanpa flavor (app-lite-debug.apk → app-debug.apk,
+// app-arm64-v8a-lite-release.apk → app-arm64-v8a-release.apk).
+val requestedTasks = gradle.startParameter.taskNames.map { it.substringAfterLast(':') }
+val buildWithoutFlavor = requestedTasks.any { it.matches(Regex("(assemble|bundle)(Debug|Profile|Release)")) } &&
+    requestedTasks.none { it.contains("Lite") || it.contains("Full") }
+
+androidComponents {
+    beforeVariants { variant ->
+        if (buildWithoutFlavor && variant.flavorName == "full") variant.enable = false
+    }
+}
+
+tasks.matching { it.name.matches(Regex("assemble(Debug|Profile|Release)")) }.configureEach {
+    val mode = name.removePrefix("assemble").lowercase()
+    val apkDir = layout.buildDirectory.dir("outputs/flutter-apk")
+    doLast {
+        if (!buildWithoutFlavor) return@doLast
+        val dir = apkDir.get().asFile
+        // app-lite-debug.apk, app-arm64-v8a-lite-release.apk (split per ABI).
+        val pattern = Regex("app-(.+-)?lite-$mode\\.apk|app-lite-(.+-)?$mode\\.apk")
+        dir.listFiles()?.filter { pattern.matches(it.name) }?.forEach { apk ->
+            apk.copyTo(File(dir, apk.name.replace("-lite-", "-")), overwrite = true)
+        }
+    }
 }
 
 dependencies {

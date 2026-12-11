@@ -26,6 +26,7 @@
 // Catatan: DB ditutup otomatis lewat addTearDown, stream Drift ditutup sinkron
 // supaya tidak muncul "A Timer is still pending".
 import 'package:dompetku/app_router.dart';
+import 'package:dompetku/core/app_flavor.dart';
 import 'package:dompetku/core/theme.dart';
 import 'package:dompetku/data/database.dart';
 import 'package:dompetku/data/providers.dart';
@@ -244,6 +245,7 @@ Future<ProviderContainer> pumpRouterApp(
         final router = buildRouter(
           initialLocation: initialLocation,
           lock: lockGuard ? ref.read(appLockProvider) : null,
+          flavor: ref.read(appFlavorProvider),
         );
         ref.onDispose(router.dispose);
         return router;
