@@ -79,6 +79,26 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  // Q3-3: ketuk app yang sudah DIPILIH cukup menutup picker, pemetaan dompet
+  // & sakelar pilihan user tidak ditimpa.
+  testWidgets('ketuk aplikasi DIPILIH → picker tertutup tanpa menimpa sumber', (tester) async {
+    final c = await pumpAutoCapture(tester, seed: (c) async {
+      final repo = c.read(notifRepositoryProvider);
+      // Seed bawaan: 1 Cash, 2 BCA, 3 GoPay, 4 Dana. Tebakan nama = BCA.
+      await repo.upsertSource(packageName: 'com.bca.mybca.omni.android', appLabel: 'myBCA', walletId: 3);
+      await repo.setSourceEnabled('com.bca.mybca.omni.android', false);
+    });
+    await tapVisible(tester, find.widgetWithText(BrutalDashedButton, 'Pilih aplikasi'));
+    expect(find.text('DIPILIH'), findsOneWidget);
+    await tester.tap(find.text('myBCA'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppPickerScreen), findsNothing);
+    expect(await walletOf(c, 'com.bca.mybca.omni.android'), 'GoPay');
+    expect(await c.read(notifRepositoryProvider).enabledPackages(), isEmpty);
+    expect(find.text('myBCA ditambah.'), findsNothing);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
   testWidgets('atur sumber: ganti dompet, nonaktif, hapus + Urungkan', (tester) async {
     final c = await pumpAutoCapture(tester, seed: (c) async {
       await c.read(notifRepositoryProvider).upsertSource(packageName: 'id.dana', appLabel: 'DANA');

@@ -51,6 +51,17 @@ class AppLockController extends ChangeNotifier {
   /// Langkah nama panggilan selesai / dilewati → lanjut Buat PIN.
   void finishIntro() => _introDone = true;
 
+  /// Setelah "Hapus semua data": kembali seperti instalasi baru (terkunci,
+  /// belum ada PIN, Intro belum dilewati) → router mengalihkan ke Intro.
+  void resetForFreshInstall() {
+    _hasPin = false;
+    _introDone = false;
+    _locked = true;
+    _returnTo = null;
+    _backgroundAt = null;
+    notifyListeners();
+  }
+
   /// Kunci sekarang (mis. auto-lock, atau nanti tombol "Kunci aplikasi").
   void lock() {
     if (_locked) return;

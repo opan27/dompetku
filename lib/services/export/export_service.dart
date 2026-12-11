@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../backup_gateways.dart';
+import '../temp_files.dart';
 import 'export_builders.dart';
 import 'export_models.dart';
 
@@ -19,7 +20,8 @@ abstract interface class ExportService {
   Future<File> toExcel(ExportRequest req);
   Future<File> toPdf(ExportRequest req);
 
-  /// Buka share sheet sistem untuk [file] (simpan ke Files/Drive/WA — dipilih user).
+  /// Buka share sheet sistem untuk [file] (simpan ke Files/Drive/WA — dipilih
+  /// user). Setelah share sheet selesai, [file] (sementara, di cache) dihapus.
   Future<ShareOutcome> share(File file);
 }
 
@@ -68,9 +70,15 @@ class FileExportService implements ExportService {
   }
 
   @override
-  Future<ShareOutcome> share(File file) {
+  Future<ShareOutcome> share(File file) async {
     final name = file.uri.pathSegments.last;
-    return _share.shareFile(file.path, mimeType: exportMimeType(name), subject: name);
+    try {
+      return await _share.shareFile(file.path, mimeType: exportMimeType(name), subject: name);
+    } finally {
+      // Android menyalin file ke cache share_plus sebelum dibagikan, jadi
+      // aslinya aman dihapus begitu share sheet selesai.
+      await deleteTempQuietly(file.path);
+    }
   }
 }
 

@@ -34,6 +34,7 @@ void main() {
     TxType type = TxType.expense,
     int amount = 25000,
     String? cp = 'WARUNG BU SRI',
+    String? key,
   }) =>
       repo.addDraft(
           packageName: pkg,
@@ -42,7 +43,8 @@ void main() {
           postedAt: at ?? posted,
           type: type,
           amount: amount,
-          counterparty: cp);
+          counterparty: cp,
+          key: key);
 
   Future<NotifDraft> draftRow(int id) =>
       (db.select(db.notifDrafts)..where((d) => d.id.equals(id))).getSingle();
@@ -102,20 +104,97 @@ void main() {
       expect(d.amount, 25000);
       expect(d.counterparty, 'WARUNG BU SRI');
       expect(d.dedupeKey,
-          '$bcaPkg|${posted.millisecondsSinceEpoch}|Pembayaran Rp25.000 ke WARUNG BU SRI');
+          'v2|0:|$bcaPkg|${posted.millisecondsSinceEpoch}|25000|Pembayaran Rp25.000 ke WARUNG BU SRI');
+    });
+
+    test('key Android terbaca lagi dari dedupeKey', () {
+      final k = NotifRepository.dedupeKeyOf(
+          packageName: bcaPkg, postedAt: posted, amount: 1, body: 'x', key: '0|a|1|tag|b|10');
+      expect(NotifRepository.dedupeNotifKeyOf(k), '0|a|1|tag|b|10');
+      expect(NotifRepository.dedupeNotifKeyOf(NotifRepository.dedupeKeyOf(
+          packageName: bcaPkg, postedAt: posted, amount: 1, body: 'x')), isNull);
+      expect(NotifRepository.dedupeNotifKeyOf('$bcaPkg|1|isi lama'), isNull);
     });
 
     test('notifikasi sama tidak dibuat draft dua kali', () async {
       expect(await draft(), isNotNull);
       expect(await draft(), isNull);
-      // Beda waktu atau isi → draft baru.
-      expect(await draft(at: posted.add(const Duration(seconds: 1))),
-          isNotNull);
+      // Isi sama (beda spasi/huruf) dalam 10 menit → tetap dianggap sama.
+      expect(await draft(at: posted.add(const Duration(minutes: 9)), body: ' pembayaran  Rp25.000 ke warung bu sri'),
+          isNull);
+      // Isi sama tapi > 10 menit kemudian → transaksi baru.
+      expect(await draft(at: posted.add(const Duration(minutes: 11))), isNotNull);
       expect(await draft(body: 'lain'), isNotNull);
       // Yang sudah diabaikan pun tidak muncul lagi.
       final id = await draft(body: 'abaikan');
       await repo.dismissDraft(id!);
       expect(await draft(body: 'abaikan'), isNull);
+      expect(await db.select(db.notifDrafts).get(), hasLength(4));
+    });
+
+    test('Q3-1: update notifikasi (key sama, postTime & isi beda) → 1 draft', () async {
+      const k = '0|com.bca.mybca|7|null|10123';
+      // "Diproses" (lawan transaksi belum ada) → "berhasil ke X".
+      expect(await draft(key: k, body: 'Pembayaran Rp25.000 sedang diproses', cp: null), isNotNull);
+      expect(
+          await draft(
+              key: k,
+              at: posted.add(const Duration(minutes: 3)),
+              body: 'Pembayaran Rp25.000 ke WARUNG BU SRI berhasil'),
+          isNull);
+      // Post ulang persis (key & waktu sama).
+      expect(await draft(key: k, body: 'Pembayaran Rp25.000 sedang diproses', cp: null), isNull);
+      // Lawan transaksi sama beda huruf → tetap sama.
+      expect(await draft(key: k, at: posted.add(const Duration(minutes: 10)), body: 'isi lain', cp: 'warung bu sri'),
+          isNull);
+      expect(await db.select(db.notifDrafts).get(), hasLength(1));
+    });
+
+    test('H-1: key sama, nominal sama, lawan transaksi beda, jarak 40 menit → 2 draft', () async {
+      const k = '0|com.ewallet|1|null|10123'; // app ber-id notifikasi tetap
+      expect(await draft(key: k, amount: 15000, body: 'Bayar Rp15.000 ke KOPI A', cp: 'KOPI A'), isNotNull);
+      expect(
+          await draft(
+              key: k,
+              amount: 15000,
+              at: posted.add(const Duration(minutes: 40)),
+              body: 'Bayar Rp15.000 ke PARKIR B',
+              cp: 'PARKIR B'),
+          isNotNull);
+      // Lawan beda walau dalam jendela 15 menit → tetap transaksi lain.
+      expect(
+          await draft(
+              key: k,
+              amount: 15000,
+              at: posted.add(const Duration(minutes: 45)),
+              body: 'Bayar Rp15.000 ke PARKIR C',
+              cp: 'PARKIR C'),
+          isNotNull);
+      // Key sama, lawan sama, tapi > 15 menit & isi beda → transaksi baru.
+      expect(
+          await draft(
+              key: k,
+              amount: 15000,
+              at: posted.add(const Duration(minutes: 20)),
+              body: 'Bayar Rp15.000 ke KOPI A lagi',
+              cp: 'KOPI A'),
+          isNotNull);
+      expect(await db.select(db.notifDrafts).get(), hasLength(4));
+    });
+
+    test('Q3-1: post ulang dengan key baru & isi sama dalam 10 menit → 1 draft', () async {
+      expect(await draft(key: 'k1'), isNotNull);
+      expect(await draft(key: 'k2', at: posted.add(const Duration(minutes: 5))), isNull);
+      expect(await db.select(db.notifDrafts).get(), hasLength(1));
+    });
+
+    test('Q3-1: dua transaksi asli nominal sama, key beda, waktu jauh → 2 draft', () async {
+      expect(await draft(key: 'k1'), isNotNull);
+      expect(await draft(key: 'k2', at: posted.add(const Duration(hours: 3))), isNotNull);
+      // Key sama tapi nominal beda → transaksi lain.
+      expect(await draft(key: 'k1', amount: 30000, body: 'Pembayaran Rp30.000 ke WARUNG BU SRI'), isNotNull);
+      // Key sama tapi jauh di luar jendela (app pakai id notifikasi tetap).
+      expect(await draft(key: 'k1', at: posted.add(const Duration(days: 1))), isNotNull);
       expect(await db.select(db.notifDrafts).get(), hasLength(4));
     });
 
@@ -373,6 +452,14 @@ void main() {
       }
       final rows = await db.select(db.notifRecords).get();
       expect(rows.map((r) => r.title), unorderedEquals(['t3', 't4', 't5']));
+    });
+
+    test('rekaman identik tidak disimpan dua kali (antrean diproses ulang)', () async {
+      Future<int> add() => repo.addRecord(
+          packageName: bcaPkg, title: 'T', body: 'B', postedAt: DateTime(2026, 12, 1, 8));
+      final a = await add();
+      expect(await add(), a);
+      expect(await repo.watchRecordCount().first, 1);
     });
   });
 

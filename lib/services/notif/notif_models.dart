@@ -11,16 +11,21 @@ class RawNotif {
     required this.body,
     required this.postedAt,
     this.key,
+    this.queueId,
   });
 
-  /// Dari map hasil `drainQueue` (MethodChannel).
-  factory RawNotif.fromMap(Map<Object?, Object?> m) => RawNotif(
-        packageName: m['packageName'] as String? ?? '',
-        title: m['title'] as String? ?? '',
-        body: m['body'] as String? ?? '',
-        postedAt: DateTime.fromMillisecondsSinceEpoch((m['postedAt'] as num?)?.toInt() ?? 0),
-        key: m['key'] as String?,
-      );
+  /// Dari map hasil `peekQueue` (MethodChannel). Key kosong → null.
+  factory RawNotif.fromMap(Map<Object?, Object?> m) {
+    final key = m['key'] as String?;
+    return RawNotif(
+      packageName: m['packageName'] as String? ?? '',
+      title: m['title'] as String? ?? '',
+      body: m['body'] as String? ?? '',
+      postedAt: DateTime.fromMillisecondsSinceEpoch((m['postedAt'] as num?)?.toInt() ?? 0),
+      key: key == null || key.isEmpty ? null : key,
+      queueId: (m['id'] as num?)?.toInt(),
+    );
+  }
 
   final String packageName;
   final String title;
@@ -32,6 +37,9 @@ class RawNotif {
   /// `StatusBarNotification.key` Android (opsional) — boleh dipakai bantu
   /// dedupe; notifikasi yang di-update bisa punya key sama dengan isi beda.
   final String? key;
+
+  /// Id entri di antrean native; dipakai untuk `ackQueue` setelah tersimpan.
+  final int? queueId;
 
   @override
   String toString() => 'RawNotif($packageName, "$title", "$body", $postedAt)';

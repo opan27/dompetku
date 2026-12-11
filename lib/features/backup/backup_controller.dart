@@ -5,6 +5,7 @@ import '../../data/providers.dart';
 import '../../services/backup_format.dart';
 import '../../services/backup_gateways.dart';
 import '../../services/backup_service.dart';
+import '../../services/temp_files.dart';
 
 /// Waktu backup terakhir yang berhasil dibagikan; null = belum pernah.
 final lastBackupProvider = StreamProvider.autoDispose<DateTime?>((ref) => ref
@@ -65,11 +66,17 @@ class BackupController extends AutoDisposeNotifier<BackupState> {
     state = const BackupState(busy: BackupBusy.creating);
     try {
       final file = await _service.createBackup(password: password);
-      final outcome = await ref.read(shareGatewayProvider).shareFile(
-            file.path,
-            mimeType: BackupFormat.mimeType,
-            subject: 'Backup Dompetku',
-          );
+      final ShareOutcome outcome;
+      try {
+        outcome = await ref.read(shareGatewayProvider).shareFile(
+              file.path,
+              mimeType: BackupFormat.mimeType,
+              subject: 'Backup Dompetku',
+            );
+      } finally {
+        // File di cache app; salinan yang disimpan user ada di tujuan share.
+        await ref.read(tempFilesProvider).delete(file.path);
+      }
       if (outcome == ShareOutcome.dismissed) {
         state = const BackupState(status: BackupStatus(BackupStatusKind.info, dismissedCreate));
         return;

@@ -465,7 +465,7 @@ class AppDatabase extends _$AppDatabase {
   /// Atomik. PIN di secure storage tidak tersentuh (urusan services).
   Future<void> resetAllData() => transaction(() async {
         // Anak dulu supaya FK tidak dilanggar.
-        for (final TableInfo t in [
+        final ordered = <TableInfo>[
           notifDrafts,
           notifRecords,
           notifSources,
@@ -479,7 +479,14 @@ class AppDatabase extends _$AppDatabase {
           categories,
           wallets,
           settings,
-        ]) {
+        ];
+        // Tabel baru wajib ikut dikosongkan: daftar di atas harus lengkap.
+        final missing = {for (final t in allTables) t.actualTableName}
+            .difference({for (final t in ordered) t.actualTableName});
+        if (missing.isNotEmpty) {
+          throw StateError('resetAllData belum mengosongkan: $missing');
+        }
+        for (final t in ordered) {
           await delete(t).go();
         }
         if (await _exists('table', 'sqlite_sequence')) {

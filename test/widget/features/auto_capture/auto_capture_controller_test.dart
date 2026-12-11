@@ -70,9 +70,61 @@ void main() {
       expect(msg, 'Rekaman berhasil dibagikan.');
       final path = share.shared.single;
       expect(path, endsWith('dompetku_rekaman_notif_20261208_0905.txt'));
-      final text = await File(path).readAsString();
+      final text = share.contents[path]!;
       expect(text, contains('Paket: id.dana'));
       expect(text, contains('Kamu dapat Rp 1.000 #1'));
+      // Q3-14: file sementara tidak tertinggal di cache.
+      expect(File(path).existsSync(), isFalse);
+    });
+
+    test('share gagal → file sementara tetap dihapus', () async {
+      await addRecords(c, 1);
+      final failing = _ThrowingShare();
+      final c2 = ProviderContainer(overrides: [
+        dbProvider.overrideWithValue(db),
+        clockProvider.overrideWithValue(() => DateTime(2026, 12, 8, 9, 5)),
+        shareGatewayProvider.overrideWithValue(failing),
+        notifTempDirProvider.overrideWithValue(() async => dir),
+      ]);
+      addTearDown(c2.dispose);
+      final msg = await c2.read(autoCaptureControllerProvider).exportRecords();
+      expect(msg, contains('gagal'));
+      expect(failing.path, isNotNull);
+      expect(File(failing.path!).existsSync(), isFalse);
+    });
+
+    // Q3-3: aplikasi yang sudah ada di daftar tidak ditimpa.
+    test('addSource: sumber baru → dompet ditebak', () async {
+      final wallets = [_w(2, 'BCA')];
+      final msg = await c
+          .read(autoCaptureControllerProvider)
+          .addSource(const InstalledApp(packageName: 'com.bca', label: 'myBCA'), wallets);
+      expect(msg, 'myBCA ditambah.');
+      final row = await (db.select(db.notifSources)..where((x) => x.packageName.equals('com.bca'))).getSingle();
+      expect(row.walletId, 2);
+      expect(row.enabled, isTrue);
+    });
+
+    test('addSource: sumber sudah ada → dompet & sakelar user tetap', () async {
+      final repo = c.read(notifRepositoryProvider);
+      await repo.upsertSource(packageName: 'com.bca', appLabel: 'myBCA', walletId: 3);
+      await repo.setSourceEnabled('com.bca', false);
+      // Tebakan (BCA = 2) tidak boleh menimpa pilihan user (GoPay = 3).
+      final msg = await c
+          .read(autoCaptureControllerProvider)
+          .addSource(const InstalledApp(packageName: 'com.bca', label: 'myBCA'), [_w(2, 'BCA')]);
+      expect(msg, 'myBCA udah ada di daftar.');
+      final row = await (db.select(db.notifSources)..where((x) => x.packageName.equals('com.bca'))).getSingle();
+      expect(row.walletId, 3);
+      expect(row.enabled, isFalse);
+
+      // Tanpa tebakan (null) juga tidak menghapus pemetaan.
+      await c
+          .read(autoCaptureControllerProvider)
+          .addSource(const InstalledApp(packageName: 'com.bca', label: 'myBCA'), const []);
+      final again = await (db.select(db.notifSources)..where((x) => x.packageName.equals('com.bca'))).getSingle();
+      expect(again.walletId, 3);
+      expect(again.enabled, isFalse);
     });
 
     test('restoreSource: dompet terhapus → kembali tanpa pemetaan', () async {
@@ -84,4 +136,17 @@ void main() {
       expect(row.appLabel, 'DANA');
     });
   });
+}
+
+class _ThrowingShare implements ShareGateway {
+  String? path;
+
+  @override
+  bool get isAvailable => true;
+
+  @override
+  Future<ShareOutcome> shareFile(String path, {required String mimeType, String? subject, String? text}) async {
+    this.path = path;
+    throw StateError('share sheet error');
+  }
 }

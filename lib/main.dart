@@ -9,6 +9,7 @@ import 'data/providers.dart';
 import 'features/lock/app_lock_controller.dart';
 import 'services/notif/notif_ingest.dart';
 import 'services/reminders/reminder_sync.dart';
+import 'services/temp_files.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,7 +22,8 @@ Future<void> main() async {
 ///   Timer tengah malam bisa terlewat selama app di background;
 /// - auto-lock: di background ≥ 60 dtk → kunci lagi ([AppLockController]);
 /// - sinkron pengingat tagihan & pipa notifikasi → draft berjalan selama app
-///   hidup; saat resumed, antrean notifikasi dikuras.
+///   hidup; saat resumed, antrean notifikasi dikuras;
+/// - saat dibuka, file sementara milik app di cache disapu.
 class DompetkuApp extends ConsumerStatefulWidget {
   const DompetkuApp({super.key});
 
@@ -37,6 +39,9 @@ class _DompetkuAppState extends ConsumerState<DompetkuApp> with WidgetsBindingOb
     // Penggerak latar: pengingat jatuh tempo (T-31) & catat otomatis (T-33).
     ref.listenManual(reminderSyncRunnerProvider, (_, __) {});
     ref.listenManual(notifIngestRunnerProvider, (_, __) {});
+    // Cadangan: sisa file export/backup/rekaman dari sesi yang mati sebelum
+    // sempat dihapus.
+    ref.read(tempFilesProvider).sweep();
   }
 
   @override

@@ -19,7 +19,7 @@ import java.util.concurrent.Executors
 /**
  * MethodChannel `dompetku/notif` + EventChannel `dompetku/notif/events`.
  * Event hanya "ping" (ada notifikasi baru); isinya diambil Dart lewat
- * `drainQueue` supaya satu jalur saja yang menghapus antrean.
+ * `peekQueue` lalu dihapus dengan `ackQueue` setelah tersimpan di DB.
  */
 object NotifBridge {
     private const val METHODS = "dompetku/notif"
@@ -73,7 +73,12 @@ object NotifBridge {
                 NotifStore.setEnabled(ctx, call.argument<Boolean>("enabled") ?: false)
                 result.success(null)
             }
-            "drainQueue" -> background(result) { NotifStore.drain(ctx) }
+            "peekQueue" -> background(result) { NotifStore.peek(ctx) }
+            "ackQueue" -> {
+                val ids = (call.argument<List<Any?>>("ids") ?: emptyList()).mapNotNull { (it as? Number)?.toLong() }
+                background(result) { NotifStore.ack(ctx, ids); null }
+            }
+            "clearAll" -> background(result) { NotifStore.clearAll(ctx); null }
             "getInstalledApps" -> background(result) { installedApps(ctx) }
             "getAppIcon" -> {
                 val pkg = call.argument<String>("packageName")

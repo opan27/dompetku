@@ -8,6 +8,9 @@ abstract interface class SecureStore {
   Future<String?> read(String key);
   Future<void> write(String key, String value);
   Future<void> delete(String key);
+
+  /// Hapus semua isi (dipakai "Hapus semua data").
+  Future<void> deleteAll();
 }
 
 /// Implementasi asli memakai `flutter_secure_storage`.
@@ -33,6 +36,9 @@ class FlutterSecureStore implements SecureStore {
 
   @override
   Future<void> delete(String key) => _storage.delete(key: key);
+
+  @override
+  Future<void> deleteAll() => _storage.deleteAll();
 }
 
 /// Override di test dengan store in-memory.

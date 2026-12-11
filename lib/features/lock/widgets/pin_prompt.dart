@@ -32,19 +32,34 @@ class PinPrompt extends StatelessWidget {
   }
 
   @override
+  Widget build(BuildContext context) => PinPromptText(
+        title: titleFor(state),
+        sub: subFor(state),
+        error: state.isError && (state.message != null || state.isLocked),
+      );
+}
+
+/// Tampilan judul + sub layar PIN (dipakai juga Ubah PIN). [error] = sub merah.
+class PinPromptText extends StatelessWidget {
+  const PinPromptText({super.key, required this.title, required this.sub, this.error = false});
+
+  final String title;
+  final String sub;
+  final bool error;
+
+  @override
   Widget build(BuildContext context) {
-    final error = state.isError && (state.message != null || state.isLocked);
     return Column(
       children: [
         Semantics(
           header: true,
-          child: Text(titleFor(state), style: AppText.titleLarge, textAlign: TextAlign.center),
+          child: Text(title, style: AppText.titleLarge, textAlign: TextAlign.center),
         ),
         const SizedBox(height: AppSpace.sm),
         Semantics(
           liveRegion: true,
           child: Text(
-            subFor(state),
+            sub,
             style: AppText.bodyMed.copyWith(color: error ? AppColors.redText : AppColors.ink),
             textAlign: TextAlign.center,
           ),

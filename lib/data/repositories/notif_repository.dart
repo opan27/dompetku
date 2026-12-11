@@ -95,12 +95,91 @@ class NotifRepository {
 
   // ─── Draft ─────────────────────────────────────────────────────────────
 
-  /// Kunci anti-dobel: notifikasi yang sama tidak dibuat draft dua kali.
-  static String dedupeKeyOf(String packageName, DateTime postedAt, String body) =>
-      '$packageName|${postedAt.millisecondsSinceEpoch}|$body';
+  /// Jendela anti-dobel untuk notifikasi dengan `key` Android sama (update
+  /// / post ulang notifikasi yang sama, postTime bisa berubah). Pendek
+  /// karena banyak app memakai id notifikasi tetap untuk semua transaksi.
+  static const dedupeKeyWindow = Duration(minutes: 15);
+
+  /// Jendela anti-dobel untuk isi sama tanpa key sama (app bank memasang
+  /// ulang notifikasi dengan id baru).
+  static const dedupeBodyWindow = Duration(minutes: 10);
+
+  /// Isi kolom unik `dedupeKey` (format v2): memuat key Android supaya bisa
+  /// dibaca lagi oleh [dedupeNotifKeyOf]. Pencegah dobel sebenarnya ada di
+  /// [addDraft] (aturan key/isi + jendela waktu).
+  static String dedupeKeyOf({
+    required String packageName,
+    required DateTime postedAt,
+    required int amount,
+    required String body,
+    String? key,
+  }) {
+    final k = key ?? '';
+    return 'v2|${k.length}:$k|$packageName|${postedAt.millisecondsSinceEpoch}|$amount|$body';
+  }
+
+  /// Key Android dari [dedupeKeyOf]; null untuk format lama / tanpa key.
+  static String? dedupeNotifKeyOf(String dedupeKey) {
+    final m = RegExp(r'^v2\|(\d+):').firstMatch(dedupeKey);
+    if (m == null) return null;
+    final len = int.parse(m.group(1)!);
+    if (len == 0 || m.end + len > dedupeKey.length) return null;
+    return dedupeKey.substring(m.end, m.end + len);
+  }
+
+  /// Isi ternormalisasi untuk perbandingan: huruf kecil, spasi dirapikan.
+  static String normalizeBody(String body) => body.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+  /// Apakah notifikasi ini sama dengan draft yang sudah ada (status apa pun,
+  /// termasuk diabaikan)? Sama jika paket & nominal sama DAN
+  /// - `key` Android sama, selisih waktu ≤ [dedupeKeyWindow], dan lawan
+  ///   transaksi sama (tanpa beda huruf besar/kecil) atau salah satunya
+  ///   null ("sedang diproses" → "berhasil ke X" tetap satu draft); atau
+  /// - isi ternormalisasi sama dengan selisih waktu ≤ [dedupeBodyWindow]
+  ///   (kompromi disengaja: 2× isi identik dalam 10 menit = satu draft).
+  /// Key sama tapi lawan transaksi beda (app ber-id notifikasi tetap) atau
+  /// key beda & waktu berjauhan tetap jadi dua draft.
+  Future<bool> isDuplicateDraft({
+    required String packageName,
+    required DateTime postedAt,
+    required int amount,
+    required String body,
+    String? key,
+    String? counterparty,
+  }) async {
+    final widest = dedupeKeyWindow > dedupeBodyWindow ? dedupeKeyWindow : dedupeBodyWindow;
+    // postedAt disimpan per detik → beri kelonggaran 1 detik.
+    const slack = Duration(seconds: 1);
+    final candidates = await (_db.select(_db.notifDrafts)
+          ..where((d) =>
+              d.packageName.equals(packageName) &
+              d.amount.equals(amount) &
+              d.postedAt.isBetweenValues(postedAt.subtract(widest + slack), postedAt.add(widest + slack))))
+        .get();
+    final norm = normalizeBody(body);
+    String? cpOf(String? v) {
+      final t = v?.trim().toLowerCase();
+      return t == null || t.isEmpty ? null : t;
+    }
+
+    final cp = cpOf(counterparty);
+    for (final c in candidates) {
+      final dt = c.postedAt.difference(postedAt).abs();
+      if (key != null &&
+          key.isNotEmpty &&
+          dt <= dedupeKeyWindow + slack &&
+          dedupeNotifKeyOf(c.dedupeKey) == key) {
+        final other = cpOf(c.counterparty);
+        if (cp == null || other == null || cp == other) return true;
+      }
+      if (dt <= dedupeBodyWindow + slack && normalizeBody(c.body) == norm) return true;
+    }
+    return false;
+  }
 
   /// Simpan hasil parse sebagai draft `pending`. Dompet dari pemetaan
-  /// sumber, kategori dari [guessCategory].
+  /// sumber, kategori dari [guessCategory]. [key] = `StatusBarNotification.key`
+  /// (opsional) untuk anti-dobel (lihat [isDuplicateDraft]).
   ///
   /// Mengembalikan id draft, atau null jika duplikat atau sumbernya tidak
   /// terdaftar/nonaktif. Lempar [InvalidInputException] untuk transfer atau
@@ -113,6 +192,7 @@ class NotifRepository {
     required TxType type,
     required int amount,
     String? counterparty,
+    String? key,
   }) {
     if (type == TxType.transfer) {
       throw const InvalidInputException(
@@ -121,19 +201,24 @@ class NotifRepository {
     if (amount <= 0) {
       throw const InvalidInputException('Nominal notifikasinya nggak valid.');
     }
+    final notifKey = key == null || key.isEmpty ? null : key;
     return _db.transaction(() async {
       final source = await (_db.select(_db.notifSources)
             ..where((s) => s.packageName.equals(packageName)))
           .getSingleOrNull();
       if (source == null || !source.enabled) return null;
 
-      final key = dedupeKeyOf(packageName, postedAt, body);
-      final dup = await (_db.selectOnly(_db.notifDrafts)
-            ..addColumns([_db.notifDrafts.id])
-            ..where(_db.notifDrafts.dedupeKey.equals(key))
-            ..limit(1))
-          .getSingleOrNull();
-      if (dup != null) return null;
+      if (await isDuplicateDraft(
+          packageName: packageName,
+          postedAt: postedAt,
+          amount: amount,
+          body: body,
+          key: notifKey,
+          counterparty: counterparty)) {
+        return null;
+      }
+      final dedupe = dedupeKeyOf(
+          packageName: packageName, postedAt: postedAt, amount: amount, body: body, key: notifKey);
 
       final cp = counterparty?.trim();
       final categoryId = await guessCategory(
@@ -148,7 +233,7 @@ class NotifRepository {
             counterparty: Value(cp == null || cp.isEmpty ? null : cp),
             walletId: Value(source.walletId),
             categoryId: Value(categoryId),
-            dedupeKey: key,
+            dedupeKey: dedupe,
           ));
     });
   }
@@ -324,6 +409,8 @@ class NotifRepository {
 
   /// Simpan teks mentah satu notifikasi; hanya [maxRecords] terbaru yang
   /// disimpan. Pemanggil yang mengecek setting `notifRecordEnabled`.
+  /// Idempoten: rekaman identik (paket, judul, isi, waktu) tidak disimpan
+  /// dua kali — aman saat antrean diproses ulang. Mengembalikan id rekaman.
   Future<int> addRecord({
     required String packageName,
     required String title,
@@ -331,6 +418,15 @@ class NotifRepository {
     required DateTime postedAt,
   }) =>
       _db.transaction(() async {
+        final existing = await (_db.select(_db.notifRecords)
+              ..where((r) =>
+                  r.packageName.equals(packageName) &
+                  r.title.equals(title) &
+                  r.body.equals(body) &
+                  r.postedAt.equals(postedAt))
+              ..limit(1))
+            .getSingleOrNull();
+        if (existing != null) return existing.id;
         final id = await _db.into(_db.notifRecords).insert(
             NotifRecordsCompanion.insert(
                 packageName: packageName,

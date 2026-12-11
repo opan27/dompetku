@@ -14,6 +14,7 @@ import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../../services/backup_gateways.dart';
 import '../../services/notif/notif_listener_service.dart';
+import '../../services/temp_files.dart';
 
 // ─── Provider ────────────────────────────────────────────────────────────
 
@@ -128,14 +129,24 @@ class AutoCaptureController {
   Future<void> setRecord(bool on) => _settings.setBool(SettingKeys.notifRecordEnabled, on);
 
   /// Tambah aplikasi ke daftar (dompet ditebak dari nama). Pesan snackbar.
+  /// Sudah ada di daftar → tidak diubah sama sekali (pemetaan dompet & sakelar
+  /// pilihan user tetap).
   Future<String> addSource(InstalledApp app, List<WalletWithBalance> wallets) async {
     try {
+      if (await _sourceExists(app.packageName)) return '${app.label} udah ada di daftar.';
       await _repo.upsertSource(
           packageName: app.packageName, appLabel: app.label, walletId: guessWalletFor(app.label, wallets));
       return '${app.label} ditambah.';
     } on DataException catch (e) {
       return e.message;
     }
+  }
+
+  Future<bool> _sourceExists(String packageName) async {
+    final db = _ref.read(dbProvider);
+    final row = await (db.select(db.notifSources)..where((s) => s.packageName.equals(packageName.trim())))
+        .getSingleOrNull();
+    return row != null;
   }
 
   /// Petakan sumber ke dompet. Pesan error atau null.
@@ -174,10 +185,15 @@ class AutoCaptureController {
       String two(int v) => v.toString().padLeft(2, '0');
       final name = 'dompetku_rekaman_notif_${now.year}${two(now.month)}${two(now.day)}_${two(now.hour)}${two(now.minute)}.txt';
       final file = File('${dir.path}${Platform.pathSeparator}$name');
-      await file.writeAsString(text, flush: true);
-      final outcome =
-          await _ref.read(shareGatewayProvider).shareFile(file.path, mimeType: 'text/plain', subject: name);
-      return outcome == ShareOutcome.shared ? 'Rekaman berhasil dibagikan.' : null;
+      try {
+        await file.writeAsString(text, flush: true);
+        final outcome =
+            await _ref.read(shareGatewayProvider).shareFile(file.path, mimeType: 'text/plain', subject: name);
+        return outcome == ShareOutcome.shared ? 'Rekaman berhasil dibagikan.' : null;
+      } finally {
+        // Rekaman berisi isi notifikasi: jangan tertinggal di cache.
+        await _ref.read(tempFilesProvider).delete(file.path);
+      }
     } catch (e) {
       debugPrint('Export rekaman gagal: $e');
       return 'Waduh, export rekaman gagal. Coba lagi ya.';

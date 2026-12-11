@@ -31,6 +31,7 @@ import 'package:dompetku/data/database.dart';
 import 'package:dompetku/data/providers.dart';
 import 'package:dompetku/features/lock/app_lock_controller.dart';
 import 'package:dompetku/main.dart';
+import 'package:dompetku/services/temp_files.dart';
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -121,7 +122,28 @@ List<Override> testOverrides({AppDatabase? db, DateTime Function()? clock}) => [
       dbProvider.overrideWithValue(db ?? createTestDb()),
       clockProvider.overrideWithValue(clock ?? TestClock().call),
       todayProvider.overrideWith(TestTodayNotifier.new),
+      // Jangan sentuh folder sementara asli saat app dipompa.
+      tempFilesProvider.overrideWith((_) => NoopTempFiles()),
     ];
+
+/// [TempFiles] yang tidak menyapu apa pun (test yang tidak peduli file).
+class NoopTempFiles extends TempFiles {
+  int sweeps = 0;
+
+  @override
+  Future<int> sweep() async {
+    sweeps++;
+    return 0;
+  }
+
+  @override
+  Future<void> deleteRestoreLeftovers() async {}
+
+  final deleted = <String>[];
+
+  @override
+  Future<void> delete(String path) async => deleted.add(path);
+}
 
 /// Bungkus [child] dengan ProviderScope ber-[testOverrides] (+ [overrides]).
 Widget wrapWithProviders(

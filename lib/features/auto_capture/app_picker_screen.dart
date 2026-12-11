@@ -10,7 +10,8 @@ import 'widgets/app_icon.dart';
 
 /// Pilih aplikasi dari daftar aplikasi terpasang (berikon peluncur), dengan
 /// pencarian. List dibangun malas, jadi ikon hanya dimuat untuk baris yang
-/// tampil. Pop dengan [InstalledApp] terpilih.
+/// tampil. Pop dengan [InstalledApp] terpilih; aplikasi yang sudah ada di
+/// daftar cukup menutup picker (pop tanpa hasil).
 class AppPickerScreen extends ConsumerWidget {
   const AppPickerScreen({super.key});
 
@@ -73,13 +74,15 @@ class _AppRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    void pick() => Navigator.of(context).pop(app);
+    // Sudah dipilih → cukup tutup picker, sumbernya tidak ditimpa.
+    void pick() => chosen ? Navigator.of(context).pop() : Navigator.of(context).pop(app);
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.md),
       child: Semantics(
         container: true,
         button: true,
         label: chosen ? '${app.label}, sudah dipilih' : app.label,
+        hint: chosen ? 'Ketuk untuk kembali' : null,
         excludeSemantics: true,
         onTap: pick,
         child: GestureDetector(

@@ -1,5 +1,6 @@
 // Helper bersama test layar Catat otomatis.
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dompetku/core/widgets/widgets.dart';
@@ -37,7 +38,13 @@ class FakeNotifListener implements NotifListenerService {
   Future<void> setEnabled(bool enabled) async {}
 
   @override
-  Future<List<RawNotif>> drainQueue() async => const [];
+  Future<List<RawNotif>> peekQueue() async => const [];
+
+  @override
+  Future<void> ackQueue(List<int> ids) async {}
+
+  @override
+  Future<void> clearAll() async {}
 
   @override
   Future<List<InstalledApp>> getInstalledApps() async => apps;
@@ -49,7 +56,7 @@ class FakeNotifListener implements NotifListenerService {
   }
 
   @override
-  Stream<List<RawNotif>> get onNewNotifications => const Stream.empty();
+  Stream<void> get onQueueChanged => const Stream.empty();
 }
 
 const defaultApps = [
@@ -64,9 +71,14 @@ class FakeShare implements ShareGateway {
   bool get isAvailable => true;
   final shared = <String>[];
 
+  /// Isi file saat dibagikan (file sementara dihapus setelah share).
+  final contents = <String, String>{};
+
   @override
   Future<ShareOutcome> shareFile(String path, {required String mimeType, String? subject, String? text}) async {
     shared.add(path);
+    final f = File(path);
+    if (f.existsSync()) contents[path] = f.readAsStringSync();
     return ShareOutcome.shared;
   }
 }

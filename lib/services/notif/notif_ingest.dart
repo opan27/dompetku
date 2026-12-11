@@ -1,6 +1,7 @@
 // Pipa notifikasi → rekaman & draft (T-33, PRD §7.1). Listener native
-// menampung notifikasi aplikasi terpilih di antrean; di sini antrean dikuras
-// (saat app jalan, kembali dibuka, dan ada notifikasi baru), lalu:
+// menampung notifikasi aplikasi terpilih di antrean persisten (teks mentah);
+// di sini antrean diambil (saat app jalan, kembali dibuka, dan ada
+// notifikasi baru), diproses, lalu item yang selesai di-ack (Q3-2):
 // - "Rekam notifikasi" nyala → teks mentah disimpan ke notif_records;
 // - "Catat otomatis" nyala & terbaca parser → draft (anti-dobel di repo).
 // Notifikasi tak terbaca tidak membuat draft maupun transaksi.
@@ -16,12 +17,19 @@ import 'notif_parser.dart';
 
 /// Hasil satu kali proses antrean.
 class IngestResult {
-  const IngestResult({this.records = 0, this.drafts = 0});
+  const IngestResult({this.records = 0, this.drafts = 0, this.failed = 0, this.doneIds = const []});
   final int records;
   final int drafts;
 
+  /// Item yang gagal diproses (tidak di-ack → dicoba lagi lain kali).
+  final int failed;
+
+  /// `queueId` item yang selesai (berhasil disimpan, dilewati, atau
+  /// duplikat) → boleh dihapus dari antrean native.
+  final List<int> doneIds;
+
   @override
-  String toString() => 'IngestResult(rekaman $records, draft $drafts)';
+  String toString() => 'IngestResult(rekaman $records, draft $drafts, gagal $failed)';
 }
 
 /// Pengaturan listener native: paket yang dibaca + sakelar utama.
@@ -64,29 +72,55 @@ class NotifIngest {
 
   bool get isSupported => listener.isSupported;
 
-  /// Kuras antrean native lalu proses.
-  Future<IngestResult> drain() async {
-    if (!isSupported) return const IngestResult();
-    final List<RawNotif> list;
-    try {
-      list = await listener.drainQueue();
-    } catch (e) {
-      debugPrint('Kuras antrean notifikasi gagal: $e');
-      return const IngestResult();
-    }
-    return process(list);
+  /// Ambil antrean native (tanpa menghapus), proses, lalu ack item yang
+  /// selesai. Item gagal / app mati sebelum ack → tetap di antrean dan
+  /// diproses lagi berikutnya (anti-dobel di repository; native membuang
+  /// item setelah 5 kali percobaan). Berurutan dengan [process].
+  Future<IngestResult> drain() {
+    if (!isSupported) return Future.value(const IngestResult());
+    return _serial(() async {
+      final List<RawNotif> list;
+      try {
+        list = await listener.peekQueue();
+      } catch (e) {
+        debugPrint('Ambil antrean notifikasi gagal: $e');
+        return const IngestResult();
+      }
+      final r = await _process(list);
+      try {
+        await listener.ackQueue(r.doneIds);
+      } catch (e) {
+        // Tidak di-ack → diproses ulang nanti tanpa dobel.
+        debugPrint('Ack antrean notifikasi gagal: $e');
+      }
+      return r;
+    });
   }
 
-  /// Simpan rekaman & draft dari [list]. Diproses berurutan (antre) supaya
-  /// panggilan dari resume dan event tidak saling tumpuk.
-  Future<IngestResult> process(List<RawNotif> list) {
-    final done = Completer<IngestResult>();
+  /// Simpan rekaman & draft dari [list] (tanpa ack). Diproses berurutan
+  /// (antre) supaya panggilan dari resume dan event tidak saling tumpuk.
+  Future<IngestResult> process(List<RawNotif> list) => _serial(() => _process(list));
+
+  /// Untuk "Hapus semua data": listener native dimatikan & dibersihkan
+  /// (sakelar mati, paket kosong, prefs & antrean dihapus) lalu rekaman
+  /// teks mentah di DB dihapus. Setting catat/rekam di DB tetap urusan
+  /// pemanggil (kalau masih nyala, runner akan menyalakan listener lagi).
+  Future<void> clearAll() => _serial(() async {
+        try {
+          await listener.clearAll();
+        } catch (e) {
+          debugPrint('Bersihkan listener notifikasi gagal: $e');
+        }
+        await _notifs.clearRecords();
+      });
+
+  Future<T> _serial<T>(Future<T> Function() work) {
+    final done = Completer<T>();
     _queue = _queue.then((_) async {
       try {
-        done.complete(await _process(list));
-      } catch (e) {
-        debugPrint('Proses notifikasi gagal: $e');
-        done.complete(const IngestResult());
+        done.complete(await work());
+      } catch (e, st) {
+        done.completeError(e, st);
       }
     });
     return done.future;
@@ -94,33 +128,52 @@ class NotifIngest {
 
   Future<IngestResult> _process(List<RawNotif> list) async {
     if (list.isEmpty) return const IngestResult();
-    final record = await _settings.getBool(SettingKeys.notifRecordEnabled) ?? false;
-    final auto = await _settings.getBool(SettingKeys.autoCaptureEnabled) ?? false;
-    var records = 0, drafts = 0;
+    final bool record;
+    final bool auto;
+    try {
+      record = await _settings.getBool(SettingKeys.notifRecordEnabled) ?? false;
+      auto = await _settings.getBool(SettingKeys.autoCaptureEnabled) ?? false;
+    } catch (e) {
+      debugPrint('Baca pengaturan notifikasi gagal: $e');
+      return IngestResult(failed: list.length);
+    }
+    var records = 0, drafts = 0, failed = 0;
+    final done = <int>[];
     for (final n in list) {
-      if (record) {
-        await _notifs.addRecord(packageName: n.packageName, title: n.title, body: n.body, postedAt: n.postedAt);
-        records++;
-      }
-      if (!auto) continue;
-      final parsed = parseNotification(n);
-      if (parsed == null) continue;
+      // try/catch per item: satu item gagal tidak menghentikan sisanya.
       try {
-        final id = await _notifs.addDraft(
-          packageName: n.packageName,
-          title: n.title,
-          body: n.body,
-          postedAt: n.postedAt,
-          type: parsed.type,
-          amount: parsed.amount,
-          counterparty: parsed.counterparty,
-        );
-        if (id != null) drafts++;
-      } on DataException catch (e) {
-        debugPrint('Draft notifikasi dilewati: ${e.message}');
+        if (record) {
+          await _notifs.addRecord(packageName: n.packageName, title: n.title, body: n.body, postedAt: n.postedAt);
+          records++;
+        }
+        if (auto) {
+          final parsed = parseNotification(n);
+          if (parsed != null) {
+            try {
+              final id = await _notifs.addDraft(
+                packageName: n.packageName,
+                title: n.title,
+                body: n.body,
+                postedAt: n.postedAt,
+                type: parsed.type,
+                amount: parsed.amount,
+                counterparty: parsed.counterparty,
+                key: n.key,
+              );
+              if (id != null) drafts++;
+            } on DataException catch (e) {
+              // Data tidak valid → tidak akan berhasil walau diulang.
+              debugPrint('Draft notifikasi dilewati: ${e.message}');
+            }
+          }
+        }
+        if (n.queueId != null) done.add(n.queueId!);
+      } catch (e) {
+        failed++;
+        debugPrint('Proses notifikasi gagal (dicoba lagi nanti): $e');
       }
     }
-    return IngestResult(records: records, drafts: drafts);
+    return IngestResult(records: records, drafts: drafts, failed: failed, doneIds: done);
   }
 
   /// Kirim paket & sakelar ke listener native.
@@ -158,8 +211,8 @@ final notifListenerConfigProvider = Provider<NotifListenerConfig?>((ref) {
 final notifIngestRunnerProvider = Provider<void>((ref) {
   final ingest = ref.watch(notifIngestProvider);
   if (!ingest.isSupported) return;
-  final sub = ingest.listener.onNewNotifications.listen(
-    ingest.process,
+  final sub = ingest.listener.onQueueChanged.listen(
+    (_) => ingest.drain(),
     onError: (Object e) => debugPrint('Event notifikasi gagal: $e'),
   );
   ref.onDispose(sub.cancel);

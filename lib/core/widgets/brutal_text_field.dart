@@ -24,6 +24,8 @@ class BrutalTextField extends StatelessWidget {
     this.height = AppSize.field,
     this.autofocus = false,
     this.enabled = true,
+    this.textCapitalization = TextCapitalization.none,
+    this.autocorrect = true,
   });
 
   final String? label;
@@ -48,6 +50,10 @@ class BrutalTextField extends StatelessWidget {
   final double height;
   final bool autofocus;
   final bool enabled;
+
+  /// Mis. [TextCapitalization.characters] untuk kata konfirmasi "HAPUS".
+  final TextCapitalization textCapitalization;
+  final bool autocorrect;
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +85,8 @@ class BrutalTextField extends StatelessWidget {
               maxLength: maxLength,
               autofocus: autofocus,
               enabled: enabled,
+              textCapitalization: textCapitalization,
+              autocorrect: autocorrect,
               cursorColor: AppColors.ink,
               style: AppText.input,
               decoration: InputDecoration.collapsed(

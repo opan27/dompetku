@@ -142,7 +142,7 @@ Semua perhitungan budget, "sisa per hari", ringkasan masuk/keluar Beranda, dan s
 Aturan tambahan:
 - Setiap periode punya **bulan kunci** `yyyy-MM` (bulan yang memuat tanggal mulai + 15 hari); limit budget di tabel `budgets` disimpan per bulan kunci ini.
 - Label periode ditampilkan di Beranda, Budget, dan Statistik, mis. **"Periode 28 Nov – 30 Des"** (akhir yang masih perkiraan diberi tanda "±" di depan tanggal akhir pada layar Budget).
-- Libur nasional tidak dideteksi (offline); mode 3 otomatis menangani gaji yang maju karena libur.
+- Libur nasional tidak dideteksi (offline). Mode 3 hanya mengenali gaji di jendela tanggal 25 bulan M−1 s.d. tanggal 3 bulan M; gaji yang maju **sebelum tanggal 25** (mis. 23–24 Des karena Natal, atau sebelum Lebaran) tidak memulai periode baru — periode berjalan sampai akhir bulan dan bulan berikutnya mulai dari cadangan tanggal 1. User yang sering mengalami ini bisa memakai mode 1 atau 2. *(Diputuskan 11 Des 2026, Q3-9: jendela tetap mulai tanggal 25.)*
 - Kategori "Gaji" dikenali dari nama kategori pemasukan "Gaji" (tanpa beda huruf besar/kecil).
 
 ### Paylater
@@ -270,7 +270,7 @@ Prioritas: **P0** = wajib MVP · **P1** = penting · **P2** = nanti.
   - SeaBank, judul "Transfer Masuk": `Kamu baru menerima transfer dana senilai Rp150.000 dari GOOGLE IRELAND LTD pada 23 Jun 2025 10:09` → masuk, 150000, lawan "GOOGLE IRELAND LTD".
 - **Hasil selalu draft** → kartu konfirmasi 1 ketukan di Beranda (bisa ubah nominal/kategori/dompet sebelum simpan). Transaksi tersimpan bersumber `auto` (label AUTO) dengan catatan = lawan transaksi.
 - **Tebak kategori**: kategori transaksi terakhir dengan lawan transaksi yang sama (tipe sama); jika tidak ada dan pemasukan ≥ Rp 1.000.000 di tanggal ≥ 25 → "Gaji".
-- **Notifikasi yang tidak terbaca** (tanpa nominal atau tanpa jenis) **tidak membuat draft maupun transaksi apa pun**. Notifikasi yang sama tidak dibuat draft dua kali (`dedupeKey`).
+- **Notifikasi yang tidak terbaca** (tanpa nominal atau tanpa jenis) **tidak membuat draft maupun transaksi apa pun**. Notifikasi yang sama tidak dibuat draft dua kali (`dedupeKey`). Dua notifikasi dengan isi identik dalam 10 menit (mis. 2× "Pembayaran QRIS Rp5.000 berhasil" di merchant yang sama) sengaja dianggap satu draft — kompromi supaya notifikasi yang dipasang ulang aplikasi tidak dobel; transaksi kedua bisa dicatat manual.
 - **Rekam notifikasi** (Pengaturan): menyimpan teks mentah notifikasi dari aplikasi terpilih **hanya di HP** (tabel `notif_records`), bisa di-export ke file `.txt` via share sheet untuk membuat parser khusus, dan bisa dihapus kapan saja.
 - Disembunyikan di iOS.
 

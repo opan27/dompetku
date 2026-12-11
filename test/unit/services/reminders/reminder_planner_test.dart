@@ -1,4 +1,5 @@
 import 'package:dompetku/services/reminders/reminder_service.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 DueItem item(DateTime due, {String key = 'bill:1', DueKind kind = DueKind.bill, int amount = 250000}) =>
@@ -111,5 +112,11 @@ void main() {
     await s.syncAll([item(DateTime(2026, 12, 20))]);
     await s.cancelAll();
     expect(await s.requestPermission(), isFalse);
+  });
+
+  test('Q3-12: pengingat tidak tampil di layar kunci aman (nominal tersembunyi)', () {
+    final android = LocalNotificationReminderService.notificationDetails.android!;
+    expect(android.visibility, NotificationVisibility.secret);
+    expect(android.channelId, 'pengingat_tagihan');
   });
 }

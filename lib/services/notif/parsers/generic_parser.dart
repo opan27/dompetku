@@ -3,19 +3,55 @@
 import '../../amount_text.dart';
 import '../notif_models.dart';
 
-/// Kata kunci pemasukan (huruf kecil).
-const incomeKeywords = ['pemasukan', 'diterima', 'transfer masuk', 'menerima'];
+/// Kata kunci pemasukan (huruf kecil). "cashback" hanya lolos kalau ada
+/// penanda sukses (lihat [softIgnorePatterns]), mis. "Cashback Rp5.000 masuk".
+const incomeKeywords = ['pemasukan', 'diterima', 'transfer masuk', 'menerima', 'cashback'];
 
 /// Kata kunci pengeluaran (huruf kecil).
 const expenseKeywords = ['pembayaran', 'berhasil bayar', 'transfer ke', 'pembelian', 'paylater'];
 
-/// Notifikasi yang memuat kata ini tidak pernah jadi transaksi (promo, OTP),
-/// walau ada nominal + kata kunci, mis. "Dapatkan cashback Rp10.000 untuk
-/// pembelian pertama".
-/// Dicocokkan di awal kata ("promosi" ikut, "gotpay" tidak).
-const ignoreKeywords = ['promo', 'dapatkan', 'otp', 'kode verifikasi'];
+/// Notifikasi yang cocok pola ini TIDAK PERNAH jadi transaksi, walau ada
+/// nominal + kata kunci (Q3-7). Dicocokkan di awal kata, tanpa beda huruf
+/// besar/kecil ("promosi" ikut, "gotpay" tidak kena "otp").
+const ignorePatterns = [
+  // Promo / penawaran.
+  r'promo', r'dapatkan', r'voucher', r'kupon', r'penawaran', r'flash\s*sale',
+  // OTP / kode rahasia.
+  r'otp', r'kode\s+verifikasi', r'kode\s+rahasia', r'kode\s+keamanan', r'one[\s-]time\s+password',
+  r'jangan\s+(?:berikan|bagikan|sebarkan)',
+  // Transaksi tidak terjadi.
+  r'gagal', r'dibatalkan', r'ditolak', r'tidak\s+berhasil', r'belum\s+berhasil',
+  // Info limit naik.
+  r'kenaikan\s+limit', r'naik(?:kan)?\s+limit', r'limit\s+(?:\S+\s+){0,3}(?:naik|bertambah|meningkat)',
+  r'limit\s+baru',
+];
 
-final _ignoreRe = RegExp('(?<![\\p{L}])(?:${ignoreKeywords.join('|')})', caseSensitive: false, unicode: true);
+/// Pola yang biasanya bukan transaksi (pengingat tagihan, iklan diskon/
+/// cashback), KECUALI isi/judul memuat penanda sukses [successPattern] —
+/// mis. "Pembayaran tagihan Rp500.000 berhasil. Jatuh tempo berikutnya …"
+/// atau "Cashback Rp5.000 masuk" tetap transaksi.
+const softIgnorePatterns = [
+  r'jatuh\s+tempo', r'pengingat', r'segera\s+bayar', r'belum\s+(?:dibayar|bayar)', r'jangan\s+lupa\s+bayar',
+  r'diskon', r'cashback', r'hingga\s+(?:rp|idr)', r's\.?\s?d\.?\s+(?:rp|idr)', r's/d',
+];
+
+/// Penanda transaksi benar-benar terjadi.
+const successPattern = r'berhasil|sukses|masuk|diterima|telah\s+(?:dibayar|diterima|ditambahkan|dikreditkan)|lunas';
+
+RegExp _wordStart(String alt) =>
+    RegExp('(?<![\\p{L}\\p{N}])(?:$alt)', caseSensitive: false, unicode: true);
+
+final _ignoreRe = _wordStart(ignorePatterns.join('|'));
+final _softIgnoreRe = _wordStart(softIgnorePatterns.join('|'));
+// Kata utuh: "masukkan kode" bukan penanda sukses.
+final _successRe = RegExp('(?<![\\p{L}\\p{N}])(?:$successPattern)(?![\\p{L}])', caseSensitive: false, unicode: true);
+
+/// Notifikasi bukan transaksi (promo, OTP, gagal, limit naik, pengingat)?
+bool isNonTransaction(String title, String body) {
+  final text = '$title\n$body';
+  if (_ignoreRe.hasMatch(text)) return true;
+  return _softIgnoreRe.hasMatch(text) && !_successRe.hasMatch(text);
+}
 
 /// Nominal wajib diawali `Rp`/`Rp.`/`IDR` (spasi opsional) supaya kode OTP,
 /// nomor rekening, dan tanggal tidak terbaca sebagai uang.
@@ -55,7 +91,7 @@ const _abbreviations = {'pt', 'cv', 'tbk', 'ud', 'jl', 'no', 'dr', 'ir', 'hj', '
 ParsedNotif? parseGenericNotification(RawNotif n) {
   final body = n.body.trim();
   final title = n.title.trim();
-  if (_ignoreRe.hasMatch(title) || _ignoreRe.hasMatch(body)) return null;
+  if (isNonTransaction(title, body)) return null;
 
   final amountMatch = _amountRe.firstMatch(body);
   final m = amountMatch ?? _amountRe.firstMatch(title);

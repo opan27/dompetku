@@ -26,7 +26,7 @@ void main() {
     expect(find.text('0 hari beruntun · 4 dompet'), findsOneWidget);
   });
 
-  testWidgets('semua grup & menu tampil; ubah PIN & mode gelap "segera"', (tester) async {
+  testWidgets('semua grup & menu tampil; mode gelap "segera"', (tester) async {
     await pumpAccount(tester);
     for (final title in ['OTOMATIS', 'KEAMANAN & TAMPILAN', 'DATA', 'KELOLA']) {
       await tester.scrollUntilVisible(find.text(title), 150, scrollable: accountScrollable);
@@ -44,13 +44,17 @@ void main() {
       'Kelola kategori',
       'Tagihan rutin',
       'Utang & piutang',
+      'Hapus semua data',
       'Dompet',
       'Riwayat',
     ]) {
       await tester.scrollUntilVisible(menuRow(label), 150, scrollable: accountScrollable);
       expect(menuRow(label), findsOneWidget, reason: label);
     }
-    expect(find.text('SEGERA'), findsNWidgets(2));
+    // Hanya Mode gelap yang masih "segera"; Ubah PIN sudah bisa diketuk.
+    await tester.scrollUntilVisible(menuRow('Mode gelap'), -150, scrollable: accountScrollable);
+    expect(find.descendant(of: menuRow('Mode gelap'), matching: find.text('SEGERA')), findsOneWidget);
+    expect(find.descendant(of: menuRow('Ubah PIN'), matching: find.text('SEGERA')), findsNothing);
   });
 
   testWidgets('catat otomatis tersembunyi di non-Android', (tester) async {

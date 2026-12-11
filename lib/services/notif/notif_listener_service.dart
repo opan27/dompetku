@@ -28,9 +28,18 @@ abstract interface class NotifListenerService {
   /// Sakelar utama catat otomatis; false = listener tidak menyimpan apa pun.
   Future<void> setEnabled(bool enabled);
 
-  /// Ambil semua notifikasi yang tertangkap (juga saat app tertutup) lalu
-  /// kosongkan antrean. Urut dari yang terlama.
-  Future<List<RawNotif>> drainQueue();
+  /// Ambil notifikasi yang tertangkap (juga saat app tertutup) TANPA
+  /// menghapusnya; urut dari yang terlama, tiap item punya
+  /// [RawNotif.queueId]. Hapus dengan [ackQueue] setelah tersimpan di DB.
+  /// Item yang sudah 5 kali diambil tanpa di-ack dibuang native.
+  Future<List<RawNotif>> peekQueue();
+
+  /// Hapus item antrean yang sudah selesai diproses.
+  Future<void> ackQueue(List<int> ids);
+
+  /// Untuk "Hapus semua data": sakelar mati, daftar paket kosong,
+  /// SharedPreferences `dompetku_notif` & file `notif_queue.jsonl` dihapus.
+  Future<void> clearAll();
 
   /// Aplikasi terpasang yang punya ikon peluncur, urut nama.
   Future<List<InstalledApp>> getInstalledApps();
@@ -38,8 +47,9 @@ abstract interface class NotifListenerService {
   /// Ikon aplikasi PNG 96 px; null kalau tidak ada.
   Future<Uint8List?> getAppIcon(String packageName);
 
-  /// Notifikasi baru selagi app hidup (antrean langsung dikuras).
-  Stream<List<RawNotif>> get onNewNotifications;
+  /// "Ping" ada notifikasi baru di antrean selagi app hidup; isinya diambil
+  /// lewat [peekQueue].
+  Stream<void> get onQueueChanged;
 }
 
 class MethodChannelNotifListenerService implements NotifListenerService {
@@ -49,7 +59,7 @@ class MethodChannelNotifListenerService implements NotifListenerService {
 
   final MethodChannel _channel;
   final EventChannel _events;
-  Stream<List<RawNotif>>? _stream;
+  Stream<void>? _stream;
 
   @override
   bool get isSupported => true;
@@ -68,10 +78,19 @@ class MethodChannelNotifListenerService implements NotifListenerService {
   Future<void> setEnabled(bool enabled) => _channel.invokeMethod<void>('setEnabled', {'enabled': enabled});
 
   @override
-  Future<List<RawNotif>> drainQueue() async {
-    final list = await _channel.invokeListMethod<Map<Object?, Object?>>('drainQueue') ?? const [];
+  Future<List<RawNotif>> peekQueue() async {
+    final list = await _channel.invokeListMethod<Map<Object?, Object?>>('peekQueue') ?? const [];
     return [for (final m in list) RawNotif.fromMap(m)];
   }
+
+  @override
+  Future<void> ackQueue(List<int> ids) async {
+    if (ids.isEmpty) return;
+    await _channel.invokeMethod<void>('ackQueue', {'ids': ids});
+  }
+
+  @override
+  Future<void> clearAll() => _channel.invokeMethod<void>('clearAll');
 
   @override
   Future<List<InstalledApp>> getInstalledApps() async {
@@ -84,12 +103,8 @@ class MethodChannelNotifListenerService implements NotifListenerService {
       _channel.invokeMethod<Uint8List>('getAppIcon', {'packageName': packageName});
 
   @override
-  Stream<List<RawNotif>> get onNewNotifications => _stream ??= _events
-      .receiveBroadcastStream()
-      // Event hanya "ping"; isi diambil dari antrean persisten.
-      .asyncMap((_) => drainQueue())
-      .where((l) => l.isNotEmpty)
-      .asBroadcastStream();
+  // Event hanya "ping"; isi diambil dari antrean persisten.
+  Stream<void> get onQueueChanged => _stream ??= _events.receiveBroadcastStream().map<void>((_) {}).asBroadcastStream();
 }
 
 /// Non-Android: tidak melakukan apa-apa.
@@ -112,7 +127,13 @@ class NoopNotifListenerService implements NotifListenerService {
   Future<void> setEnabled(bool enabled) async {}
 
   @override
-  Future<List<RawNotif>> drainQueue() async => const [];
+  Future<List<RawNotif>> peekQueue() async => const [];
+
+  @override
+  Future<void> ackQueue(List<int> ids) async {}
+
+  @override
+  Future<void> clearAll() async {}
 
   @override
   Future<List<InstalledApp>> getInstalledApps() async => const [];
@@ -121,7 +142,7 @@ class NoopNotifListenerService implements NotifListenerService {
   Future<Uint8List?> getAppIcon(String packageName) async => null;
 
   @override
-  Stream<List<RawNotif>> get onNewNotifications => const Stream.empty();
+  Stream<void> get onQueueChanged => const Stream.empty();
 }
 
 /// Android asli → MethodChannel; selain itu no-op. Override di test.

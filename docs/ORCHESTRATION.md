@@ -74,7 +74,7 @@ Keputusan 10 Des 2026 (PRD v1.1): periode budget 3 mode (§5), dompet paylater (
 | T-34 | Kartu konfirmasi catat otomatis + tebak kategori dari lawan transaksi (+ saran "Gaji") | flutter-ui | T-33 | T-32 |
 | T-35 | Export Excel/CSV/PDF rentang tanggal | platform-integrations → flutter-ui | M2 | T-30 |
 | T-36 | Layar Akun lengkap (semua sakelar & menu PRD §6.11, termasuk periode budget & catat otomatis) | flutter-ui | T-31–T-35, T-37 | — |
-| [ ] | **QA M3** | qa-reviewer | T-30–T-38 | — |
+| [x] | **QA M3** — LULUS 2026-12-11 (Q3-1..Q3-3, Q3-5, Q3-6 + Q3-7, Q3-12, Q3-14 diperbaiki; Q3-9 PRD dikoreksi; sisa di docs/BACKLOG.md) | qa-reviewer | T-30–T-38 | — |
 
 ## M4 — Poles
 

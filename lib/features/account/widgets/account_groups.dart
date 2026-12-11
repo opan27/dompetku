@@ -11,6 +11,7 @@ import '../../bills/widgets/reminder_toggle_row.dart';
 import '../account_controller.dart';
 import 'biometric_toggle_row.dart';
 import 'budget_period_sheet.dart';
+import 'wipe_data_sheet.dart';
 
 /// Grup KELOLA: dompet & riwayat transaksi.
 class ManageGroup extends StatelessWidget {
@@ -73,7 +74,7 @@ class AutomationGroup extends ConsumerWidget {
   }
 }
 
-/// Grup KEAMANAN & TAMPILAN: sidik jari (kalau ada), ubah PIN & mode gelap
+/// Grup KEAMANAN & TAMPILAN: sidik jari (kalau ada), ubah PIN, mode gelap
 /// (segera hadir).
 class SecurityGroup extends ConsumerWidget {
   const SecurityGroup({super.key});
@@ -83,13 +84,27 @@ class SecurityGroup extends ConsumerWidget {
         title: 'KEAMANAN & TAMPILAN',
         children: [
           if (BiometricToggleRow.visible(ref)) const BiometricToggleRow(),
-          const _SoonRow(icon: BrutalIcons.lock, color: AppColors.lilac, label: 'Ubah PIN', sub: '6 digit'),
+          BrutalMenuRow(
+            key: const Key('account-change-pin'),
+            icon: BrutalIcons.lock,
+            iconColor: AppColors.lilac,
+            label: 'Ubah PIN',
+            sub: '6 digit',
+            onTap: () => _changePin(context),
+          ),
           const _SoonRow(icon: BrutalIcons.moon, color: AppColors.sky, label: 'Mode gelap', sub: 'Ikuti tema HP'),
         ],
       );
 }
 
-/// Grup DATA: backup, export, kategori, tagihan rutin, utang & piutang.
+/// Buka Ubah PIN; berhasil → snackbar.
+Future<void> _changePin(BuildContext context) async {
+  final message = await context.push<String>(AppRoutes.changePin);
+  if (message != null && context.mounted) showBrutalSnack(context, message);
+}
+
+/// Grup DATA: backup, export, kategori, tagihan rutin, utang & piutang,
+/// hapus semua data.
 class DataGroup extends ConsumerWidget {
   const DataGroup({super.key});
 
@@ -134,6 +149,14 @@ class DataGroup extends ConsumerWidget {
           label: 'Utang & piutang',
           sub: 'Catat & ingatkan pinjaman',
           onTap: () => open(AppRoutes.debts),
+        ),
+        BrutalMenuRow(
+          key: const Key('account-wipe'),
+          icon: BrutalIcons.trash,
+          iconColor: AppColors.peach,
+          label: 'Hapus semua data',
+          sub: 'Mulai dari nol, nggak bisa dibatalkan',
+          onTap: () => openWipeDataSheet(context),
         ),
       ],
     );

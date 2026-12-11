@@ -25,7 +25,9 @@ abstract interface class ReminderService {
   /// berubah dan saat app dibuka.
   Future<void> syncAll(List<DueItem> items);
 
-  /// Batalkan semua pengingat terjadwal (mis. sakelar pengingat dimatikan).
+  /// Batalkan semua pengingat terjadwal (mis. sakelar pengingat dimatikan,
+  /// atau "Hapus semua data"), termasuk pengingat yang sedang tampil di
+  /// panel notifikasi.
   Future<void> cancelAll();
 }
 
@@ -43,7 +45,15 @@ class LocalNotificationReminderService implements ReminderService {
   Future<void>? _init;
 
   static const _channelId = 'pengingat_tagihan';
-  static const _details = NotificationDetails(
+
+  /// Detail notifikasi pengingat (Q3-12). Isi memuat nominal, jadi di
+  /// Android dipakai `secret`: tidak tampil sama sekali di layar kunci yang
+  /// aman (PIN/pola/sidik jari) — baru terlihat setelah HP dibuka.
+  /// `private` tidak dipakai karena tanpa `publicVersion` (belum didukung
+  /// plugin) isinya tetap tampil bila user mengizinkan "konten sensitif"
+  /// di layar kunci. iOS: pratinjau di layar kunci mengikuti setelan
+  /// "Tampilkan Pratinjau" milik user.
+  static const notificationDetails = NotificationDetails(
     android: AndroidNotificationDetails(
       _channelId,
       'Pengingat tagihan',
@@ -51,6 +61,7 @@ class LocalNotificationReminderService implements ReminderService {
       importance: Importance.high,
       priority: Priority.high,
       icon: 'ic_stat_dompi',
+      visibility: NotificationVisibility.secret,
     ),
     iOS: DarwinNotificationDetails(),
   );
@@ -101,7 +112,7 @@ class LocalNotificationReminderService implements ReminderService {
       await _plugin.zonedSchedule(
         id: p.id,
         scheduledDate: tz.TZDateTime.from(p.when, tz.UTC),
-        notificationDetails: _details,
+        notificationDetails: notificationDetails,
         // Tidak perlu izin exact alarm; boleh meleset beberapa menit.
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         title: p.title,
@@ -113,7 +124,8 @@ class LocalNotificationReminderService implements ReminderService {
   @override
   Future<void> cancelAll() async {
     await initialize();
-    await _plugin.cancelAllPendingNotifications();
+    // Terjadwal + yang sudah tampil (isinya memuat nominal).
+    await _plugin.cancelAll();
   }
 }
 

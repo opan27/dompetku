@@ -147,6 +147,7 @@ abstract final class AppSize {
   static const iconButton = 44.0;
   static const keyAmount = 48.0; // keypad di Catat
   static const keyPin = 58.0; // keypad di PIN
+  static const pinCompactHeight = 700.0; // tinggi layar PIN di bawah ini → tanpa Dompi
   static const tabs = 44.0;
   static const field = 56.0;
   static const fieldSearch = 50.0; // kolom cari Riwayat

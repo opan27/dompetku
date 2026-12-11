@@ -79,6 +79,8 @@ di manifest `debug`/`profile` bawaan Flutter untuk hot reload, tidak ikut ke APK
 | `app/src/main/AndroidManifest.xml` | `<queries>` intent `MAIN` + `LAUNCHER` | Daftar aplikasi terpasang berikon peluncur untuk "Pilih aplikasi" (Android 11+ package visibility). Sengaja **bukan** `QUERY_ALL_PACKAGES` | T-33 |
 | `app/src/main/kotlin/.../MainActivity.kt` | `configureFlutterEngine` mendaftarkan `NotifBridge` | MethodChannel `dompetku/notif` + EventChannel `dompetku/notif/events` | T-33 |
 | `app/src/main/kotlin/.../notif/` | `DompiNotificationListener.kt`, `NotifStore.kt`, `NotifBridge.kt` | Listener ditulis sendiri tanpa plugin. Data: SharedPreferences `dompetku_notif` (sakelar + paket terpilih) dan antrean `filesDir/notif_queue.jsonl` (maks 500 entri, terlama dibuang) — hanya di HP | T-33 |
+| `app/src/main/kotlin/.../notif/NotifStore.kt`, `NotifBridge.kt` | `drainQueue` diganti `peekQueue` + `ackQueue(ids)` (entri punya `id` & `attempts`, dibuang setelah 5× diambil tanpa ack) + `clearAll` (hapus prefs `dompetku_notif` + antrean). Bukan perubahan izin/manifest | Notifikasi tidak hilang bila app mati di tengah proses (Q3-2); "Hapus semua data" | Q3-2 |
+| — (Dart) | Pengingat pakai `NotificationVisibility.secret`. Bukan perubahan izin/manifest | Nominal tagihan tidak tampil di layar kunci aman (Q3-12) | Q3-12 |
 
 Secure storage Android memakai `encryptedSharedPreferences: true`; data starter lama
 dimigrasi otomatis oleh plugin.

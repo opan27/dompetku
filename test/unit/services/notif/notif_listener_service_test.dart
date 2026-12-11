@@ -19,10 +19,15 @@ void main() {
       switch (call.method) {
         case 'isPermissionGranted':
           return true;
-        case 'drainQueue':
-          final out = [...queue];
+        case 'peekQueue':
+          return [...queue];
+        case 'ackQueue':
+          final ids = (call.arguments as Map)['ids'] as List;
+          queue.removeWhere((m) => ids.contains(m['id']));
+          return null;
+        case 'clearAll':
           queue.clear();
-          return out;
+          return null;
         case 'getInstalledApps':
           return [
             {'packageName': 'com.bca.mybca.omni.android', 'label': 'myBCA'},
@@ -58,39 +63,52 @@ void main() {
     expect(await s.getAppIcon('x'), [1, 2, 3]);
   });
 
-  test('drainQueue mengubah map jadi RawNotif lalu antrean kosong', () async {
-    queue.add({'packageName': 'p', 'title': 'T', 'body': 'B', 'postedAt': 1000, 'key': 'k'});
+  test('peekQueue tidak menghapus; ackQueue menghapus per id', () async {
+    queue.add({'id': 7, 'packageName': 'p', 'title': 'T', 'body': 'B', 'postedAt': 1000, 'key': 'k'});
+    queue.add({'id': 8, 'packageName': 'p', 'title': 'T2', 'body': 'B2', 'postedAt': 2000, 'key': ''});
     final s = MethodChannelNotifListenerService();
-    final got = await s.drainQueue();
-    expect(got.single.body, 'B');
-    expect(got.single.postedAt, DateTime.fromMillisecondsSinceEpoch(1000));
-    expect(await s.drainQueue(), isEmpty);
+    final got = await s.peekQueue();
+    expect(got.first.body, 'B');
+    expect(got.first.queueId, 7);
+    expect(got.first.key, 'k');
+    expect(got.last.key, isNull, reason: 'key kosong → null');
+    expect(got.first.postedAt, DateTime.fromMillisecondsSinceEpoch(1000));
+    expect(await s.peekQueue(), hasLength(2));
+
+    await s.ackQueue([7]);
+    expect(calls.last.arguments, {
+      'ids': [7]
+    });
+    expect((await s.peekQueue()).single.queueId, 8);
+    calls.clear();
+    await s.ackQueue(const []);
+    expect(calls, isEmpty, reason: 'ack kosong tidak memanggil native');
+
+    await s.clearAll();
+    expect(calls.single.method, 'clearAll');
+    expect(await s.peekQueue(), isEmpty);
   });
 
-  test('ping event → antrean dikuras sekali, semua pendengar dapat', () async {
+  test('ping event diteruskan ke semua pendengar tanpa mengambil antrean', () async {
     late MockStreamHandlerEventSink sink;
     messenger.setMockStreamHandler(
       events,
       MockStreamHandler.inline(onListen: (args, s) => sink = s),
     );
     final s = MethodChannelNotifListenerService();
-    final a = <List<RawNotif>>[];
-    final b = <List<RawNotif>>[];
-    final subA = s.onNewNotifications.listen(a.add);
-    final subB = s.onNewNotifications.listen(b.add);
+    var a = 0, b = 0;
+    final subA = s.onQueueChanged.listen((_) => a++);
+    final subB = s.onQueueChanged.listen((_) => b++);
     await pumpEventQueue();
 
-    queue.add({'packageName': 'p', 'title': 'T', 'body': 'Pembayaran Rp 1.000', 'postedAt': 1});
     sink.success(1);
     await pumpEventQueue();
-    // Ping tanpa isi baru tidak memancarkan list kosong.
     sink.success(2);
     await pumpEventQueue();
 
-    expect(a.length, 1);
-    expect(b.length, 1);
-    expect(a.single.single.body, 'Pembayaran Rp 1.000');
-    expect(calls.where((c) => c.method == 'drainQueue').length, 2);
+    expect(a, 2);
+    expect(b, 2);
+    expect(calls.where((c) => c.method == 'peekQueue'), isEmpty);
     await subA.cancel();
     await subB.cancel();
   });
@@ -102,9 +120,11 @@ void main() {
     await s.setEnabled(true);
     await s.setWatchedPackages(const []);
     await s.openPermissionSettings();
-    expect(await s.drainQueue(), isEmpty);
+    expect(await s.peekQueue(), isEmpty);
+    await s.ackQueue(const [1]);
+    await s.clearAll();
     expect(await s.getInstalledApps(), isEmpty);
     expect(await s.getAppIcon('x'), isNull);
-    expect(await s.onNewNotifications.isEmpty, isTrue);
+    expect(await s.onQueueChanged.isEmpty, isTrue);
   });
 }

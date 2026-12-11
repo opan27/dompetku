@@ -192,6 +192,15 @@ void main() {
       final f = await svc.toCsv(req);
       expect(await svc.share(f), ShareOutcome.shared);
       expect(share.shared, [f.path]);
+      // Q3-14: file sementara dihapus setelah share sheet selesai.
+      expect(f.existsSync(), isFalse);
+    });
+
+    test('share ditutup → file sementara tetap dihapus', () async {
+      share.outcome = ShareOutcome.dismissed;
+      final f = await svc.toPdf(req);
+      expect(await svc.share(f), ShareOutcome.dismissed);
+      expect(f.existsSync(), isFalse);
     });
   });
 }

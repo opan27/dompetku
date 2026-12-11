@@ -20,6 +20,7 @@ import 'features/home/home_screen.dart';
 import 'features/intro/intro_screen.dart';
 import 'features/intro/nickname_screen.dart';
 import 'features/lock/app_lock_controller.dart';
+import 'features/lock/change_pin_screen.dart';
 import 'features/lock/pin_screen.dart';
 import 'features/saved/saved_screen.dart';
 import 'features/shell/app_shell.dart';
@@ -50,6 +51,7 @@ import 'features/wallets/wallets_screen.dart';
 /// /bills                Tagihan rutin + pengingat
 /// /auto-capture         Catat otomatis dari notifikasi (Android)
 /// /export               Export CSV/Excel/PDF
+/// /change-pin           Ubah PIN (pop dengan pesan snackbar)
 /// /dev/gallery          Galeri komponen (hanya debug)
 /// ```
 abstract final class AppRoutes {
@@ -71,6 +73,7 @@ abstract final class AppRoutes {
   static const bills = '/bills';
   static const autoCapture = '/auto-capture';
   static const export = '/export';
+  static const changePin = '/change-pin';
   static const gallery = GalleryScreen.routePath;
 
   /// Path edit transaksi, mis. `context.push(AppRoutes.edit(12))`.
@@ -143,6 +146,7 @@ GoRouter buildRouter({String initialLocation = AppRoutes.lock, AppLockController
       _page(AppRoutes.bills, const BillsScreen()),
       _page(AppRoutes.autoCapture, const AutoCaptureScreen()),
       _page(AppRoutes.export, const ExportScreen()),
+      _page(AppRoutes.changePin, const ChangePinScreen()),
       // Galeri komponen: hanya ada di build debug, tidak ikut rilis.
       if (kDebugMode) _page(AppRoutes.gallery, const GalleryScreen()),
     ],
