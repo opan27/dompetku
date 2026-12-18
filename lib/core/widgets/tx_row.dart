@@ -11,7 +11,12 @@ import 'dashed_divider.dart';
 enum TxRowKind {
   expense('keluar'),
   income('masuk'),
-  transfer('transfer');
+  transfer('transfer'),
+
+  /// Mutasi saldo netral (utang/piutang): bukan pemasukan/pengeluaran.
+  /// Nominal bertanda `+`/`−` tapi warna netral (hitam).
+  neutralIn('saldo masuk'),
+  neutralOut('saldo keluar');
 
   const TxRowKind(this.spoken);
 
@@ -94,6 +99,8 @@ class TxRow extends StatelessWidget {
         TxRowKind.income => rupiah(amount.abs(), sign: true),
         TxRowKind.expense => rupiah(-amount.abs(), sign: true),
         TxRowKind.transfer => rupiah(amount.abs()),
+        TxRowKind.neutralIn => rupiah(amount.abs(), sign: true),
+        TxRowKind.neutralOut => rupiah(-amount.abs(), sign: true),
       };
 
   String get _spoken {

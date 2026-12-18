@@ -242,4 +242,47 @@ void main() {
     expect(historyDayLabel(DateTime(2026, 12, 5), today), 'Sabtu 5 Des');
     expect(historyDayLabel(DateTime(2025, 12, 3), today), 'Rabu 3 Des 2025');
   });
+
+  testWidgets('v6: mutasi utang ber-dompet tampil netral, tidak masuk total hari', (tester) async {
+    final db = await _seeded();
+    final debts = DebtRepository(db);
+    final id = await debts.add(
+        person: 'Andi', direction: DebtDirection.theyOweMe, amount: 100000, walletId: bca,
+        createdAt: DateTime(2026, 12, 8, 13));
+    await debts.addPayment(id, 30000, date: DateTime(2026, 12, 8, 14), walletId: cash);
+    // Tanpa dompet → tidak tampil.
+    await debts.add(person: 'Budi', direction: DebtDirection.iOwe, amount: 5000);
+    await _pump(tester, db: db);
+
+    expect(_row('Dipinjamkan ke Andi'), findsOneWidget);
+    expect(_row('Andi bayar'), findsOneWidget);
+    expect(_row('Pinjam dari Budi'), findsNothing);
+    final lent = tester.widget<TxRow>(_row('Dipinjamkan ke Andi'));
+    expect((lent.kind, lent.meta), (TxRowKind.neutralOut, 'BCA · 13.00'));
+    expect(tester.widget<TxRow>(_row('Andi bayar')).kind, TxRowKind.neutralIn);
+    // Total hari ini tetap −43.000 (hanya transaksi).
+    expect(find.text(rupiah(-43000, sign: true)), findsOneWidget);
+
+    // Chip "Keluar" (pengeluaran) menyembunyikan mutasi utang.
+    await tester.tap(find.text('Keluar'));
+    await tester.pumpAndSettle();
+    expect(_row('Dipinjamkan ke Andi'), findsNothing);
+  });
+
+  testWidgets('v6: struk tanpa jam → Riwayat tanpa jam (transaksi & piutangnya)', (tester) async {
+    final db = await _seeded();
+    await ReceiptRepository(db).saveReceipt(ReceiptDraft(
+      merchant: 'Warung',
+      purchasedAt: DateTime(2026, 12, 8),
+      hasTime: false,
+      walletId: bca,
+      items: [
+        ReceiptItemDraft(name: 'Nasi', unitPrice: 10000, categoryId: makan),
+        ReceiptItemDraft(name: 'Teh', unitPrice: 4000, personName: 'Andi'),
+      ],
+    ));
+    await _pump(tester, db: db);
+    expect(tester.widget<TxRow>(_row('Nasi')).meta, 'BCA');
+    expect(tester.widget<TxRow>(_row('Dipinjamkan ke Andi')).meta, 'BCA');
+  });
 }

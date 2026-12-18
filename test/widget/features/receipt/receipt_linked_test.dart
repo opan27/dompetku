@@ -35,7 +35,7 @@ void main() {
     expect(find.text('Hapus transaksi ini?'), findsNothing, reason: 'tanpa dialog hapus');
     expect(_linkedSnack, findsOneWidget);
     expect(await receiptTxs(db), hasLength(2), reason: 'transaksi struk tetap ada');
-    expect(find.byWidgetPredicate((w) => w is TxRow && w.receipt), findsNWidgets(2));
+    expect(find.byWidgetPredicate((w) => w is TxRow && w.receipt), findsNWidgets(3), reason: 'transaksi struk + piutang struk (v6)');
     await tester.tap(find.text('Buka struk'));
     await tester.pumpAndSettle();
     expect(find.text('Detail struk'), findsOneWidget);

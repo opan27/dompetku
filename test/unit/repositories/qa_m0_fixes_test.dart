@@ -23,20 +23,21 @@ void main() {
         (await cats.getCategories(type: type)).map((c) => c.id).toList();
 
     test('urut sortOrder lalu id; kategori baru di akhir', () async {
-      expect(await ids(), [1, 2, 3, 4, 5, 6, 7, 8]);
+      // Seed: 1–6 pengeluaran, 7–8 pemasukan, 9–10 pengeluaran bawaan v6.
+      expect(await ids(), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
       final a = await cats.add(
           name: 'Hiburan', type: TxType.expense, icon: 'game', color: '#FFF');
       final b = await cats.add(
           name: 'Bonus', type: TxType.income, icon: 'gift', color: '#FFF');
-      expect((await cats.getById(a))!.sortOrder, 9);
-      expect((await cats.getById(b))!.sortOrder, 10);
-      expect(await ids(), [1, 2, 3, 4, 5, 6, 7, 8, a, b]);
-      expect(await ids(type: TxType.expense), [1, 2, 3, 4, 5, 6, a]);
+      expect((await cats.getById(a))!.sortOrder, 11);
+      expect((await cats.getById(b))!.sortOrder, 12);
+      expect(await ids(), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, a, b]);
+      expect(await ids(type: TxType.expense), [1, 2, 3, 4, 5, 6, 9, 10, a]);
     });
 
     test('sortOrder sama → seri diurutkan id', () async {
       await db.customStatement('UPDATE categories SET sort_order = 0');
-      expect(await ids(), [1, 2, 3, 4, 5, 6, 7, 8]);
+      expect(await ids(), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     });
 
     test('reorder menyimpan urutan baru & stream ikut berubah', () async {
@@ -46,9 +47,9 @@ void main() {
           .listen((l) => emitted.add(l.map((c) => c.id).toList()));
       await pumpEventQueue();
 
-      await cats.reorder([6, 5, 4, 3, 2, 1]);
+      await cats.reorder([10, 9, 6, 5, 4, 3, 2, 1]);
       await pumpEventQueue();
-      expect(emitted.last, [6, 5, 4, 3, 2, 1]);
+      expect(emitted.last, [10, 9, 6, 5, 4, 3, 2, 1]);
       // Kategori pemasukan tidak tersentuh.
       expect(await ids(type: TxType.income), [7, 8]);
       expect((await cats.getById(7))!.sortOrder, 7);
@@ -57,17 +58,17 @@ void main() {
       // Kategori baru tetap di akhir setelah reorder.
       final id = await cats.add(
           name: 'Hiburan', type: TxType.expense, icon: 'game', color: '#FFF');
-      expect(await ids(type: TxType.expense), [6, 5, 4, 3, 2, 1, id]);
+      expect(await ids(type: TxType.expense), [10, 9, 6, 5, 4, 3, 2, 1, id]);
     });
 
     test('reorder atomik: id tak dikenal / dobel ditolak tanpa perubahan',
         () async {
       await expectLater(
           cats.reorder([2, 1, 999]), throwsA(isA<InvalidInputException>()));
-      expect(await ids(type: TxType.expense), [1, 2, 3, 4, 5, 6]);
+      expect(await ids(type: TxType.expense), [1, 2, 3, 4, 5, 6, 9, 10]);
       await expectLater(
           cats.reorder([1, 1]), throwsA(isA<InvalidInputException>()));
-      expect(await ids(type: TxType.expense), [1, 2, 3, 4, 5, 6]);
+      expect(await ids(type: TxType.expense), [1, 2, 3, 4, 5, 6, 9, 10]);
     });
 
     test('update kategori mempertahankan sortOrder', () async {

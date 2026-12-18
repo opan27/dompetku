@@ -7,6 +7,7 @@ import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../receipt/receipt_flow.dart' show openReceiptLabel, receiptOpener;
 import '../debts_controller.dart';
+import 'debt_wallet_choice.dart';
 import 'payment_history.dart';
 
 /// Bottom sheet utang: nama orang, arah, nominal, catatan, jatuh tempo
@@ -35,6 +36,7 @@ class _DebtFormSheetState extends ConsumerState<DebtFormSheet> {
   late final _note = TextEditingController(text: _existing?.note ?? '');
   late DebtDirection _direction = _existing?.direction ?? widget.direction;
   late DateTime? _due = _existing?.dueDate?.toLocal();
+  late int? _walletId = _existing?.walletId;
   String? _error;
   bool _busy = false;
 
@@ -71,6 +73,7 @@ class _DebtFormSheetState extends ConsumerState<DebtFormSheet> {
       amount: amountOf(_amount),
       note: _note.text,
       dueDate: _due,
+      walletId: _walletId,
     );
     setState(() => _busy = true);
     final error = await ref.read(debtsControllerProvider).save(draft);
@@ -90,7 +93,10 @@ class _DebtFormSheetState extends ConsumerState<DebtFormSheet> {
     final ok = await showBrutalConfirm(
       context,
       title: 'Hapus catatan ${d.person}?',
-      message: 'Riwayat cicilannya ikut kehapus dan nggak bisa dibalikin lho.',
+      message: d.walletId != null
+          ? 'Riwayat cicilannya ikut kehapus dan nggak bisa dibalikin lho. '
+              'Saldo dompetnya juga balik seperti sebelum catatan ini dibuat.'
+          : 'Riwayat cicilannya ikut kehapus dan nggak bisa dibalikin lho.',
       confirmLabel: 'Ya, hapus',
       danger: true,
     );
@@ -160,6 +166,18 @@ class _DebtFormSheetState extends ConsumerState<DebtFormSheet> {
         ]),
         const SizedBox(height: AppSpace.section),
         AmountField(label: 'Nominal utang', controller: _amount, onChanged: _clearError),
+        const SizedBox(height: AppSpace.section),
+        DebtWalletChoice(
+          key: const Key('debt-form-wallet'),
+          label: _direction == DebtDirection.theyOweMe ? 'Uang keluar dari dompet' : 'Uang masuk ke dompet',
+          selectedId: _walletId,
+          keepId: _existing?.walletId,
+          enabled: !_busy,
+          onPick: (id) => setState(() {
+            _walletId = id;
+            _error = null;
+          }),
+        ),
         const SizedBox(height: AppSpace.section),
         BrutalTextField(
           label: 'Catatan (boleh kosong)',

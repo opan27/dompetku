@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'generated/schema.dart';
 import 'generated/schema_v4.dart' as v4;
-import 'generated/schema_v5.dart' as v5;
+import 'generated/schema_v6.dart' as v6;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -139,10 +139,10 @@ void main() {
   test('v4 → v5: skema valid, tabel, kolom & index baru ada', () async {
     final schema = await seededV4();
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 5);
+    await verifier.migrateAndValidate(db, 6);
     await db.close();
 
-    expect(userVersion(schema), 5);
+    expect(userVersion(schema), 6);
     expect(names(schema, 'table'), containsAll(newTables));
     expect(names(schema, 'index'), containsAll(newIndexes));
     expect(hasColumn(schema, 'transactions', 'receipt_id'), isTrue);
@@ -153,7 +153,7 @@ void main() {
   test('v4 → v5: data lama utuh, receipt_id null, saldo sama', () async {
     final schema = await seededV4();
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 5);
+    await verifier.migrateAndValidate(db, 6);
 
     final txs = await (db.select(db.transactions)
           ..orderBy([(t) => OrderingTerm.asc(t.id)]))
@@ -207,7 +207,7 @@ void main() {
     expect(saved.amount, 12000);
     await db.close();
 
-    final newDb = v5.DatabaseAtV5(schema.newConnection());
+    final newDb = v6.DatabaseAtV6(schema.newConnection());
     expect(await newDb.select(newDb.receipts).get(), hasLength(1));
     await newDb.close();
   });
@@ -216,9 +216,9 @@ void main() {
     test('v$from → v5 sekaligus valid', () async {
       final schema = await verifier.schemaAt(from);
       final db = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(db, 5);
+      await verifier.migrateAndValidate(db, 6);
       await db.close();
-      expect(userVersion(schema), 5);
+      expect(userVersion(schema), 6);
       expect(names(schema, 'table'), containsAll(newTables));
       expect(names(schema, 'index'), containsAll(newIndexes));
     });
@@ -245,11 +245,11 @@ void main() {
         expectStillV4(schema);
 
         final db = AppDatabase(schema.newConnection());
-        await verifier.migrateAndValidate(db, 5);
+        await verifier.migrateAndValidate(db, 6);
         expect(await db.select(db.transactions).get(), hasLength(2));
         expect((await db.select(db.debts).getSingle()).paid, 20000);
         await db.close();
-        expect(userVersion(schema), 5);
+        expect(userVersion(schema), 6);
       });
     }
   });
@@ -258,7 +258,7 @@ void main() {
     Future<InitializedSchema> migratedWithReceipt() async {
       final schema = await seededV4();
       final first = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(first, 5);
+      await verifier.migrateAndValidate(first, 6);
       await ReceiptRepository(first).saveReceipt(ReceiptDraft(
         merchant: 'Alfamart',
         purchasedAt: date,
@@ -293,7 +293,7 @@ void main() {
       final schema = await migratedWithReceipt();
       schema.rawDatabase.execute('PRAGMA user_version = 4');
       final again = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(again, 5);
+      await verifier.migrateAndValidate(again, 6);
       await expectReceiptKept(again);
       await again.close();
     });
@@ -304,10 +304,10 @@ void main() {
       final schema = await migratedWithReceipt();
       schema.rawDatabase.execute('PRAGMA user_version = 2');
       final again = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(again, 5);
+      await verifier.migrateAndValidate(again, 6);
       await expectReceiptKept(again);
       await again.close();
-      expect(userVersion(schema), 5);
+      expect(userVersion(schema), 6);
     });
   });
 

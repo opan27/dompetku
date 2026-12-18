@@ -132,7 +132,7 @@ void main() {
       ]);
     });
 
-    test('backup lama (skema v4, format v1) termigrasi ke v5 saat restore', () async {
+    test('backup lama (skema v4, format v1) termigrasi ke v6 saat restore', () async {
       final file = File('${root.path}${sep}lama.sqlite');
       final old = v4.DatabaseAtV4(NativeDatabase(file));
       await old.customStatement("INSERT INTO settings (\"key\", value) VALUES ('nickname', 'Dulu')");
@@ -158,8 +158,8 @@ void main() {
       expect(info.hasPhotos, isFalse);
       await service.restore(path);
 
-      expect(host.current.schemaVersion, 5);
-      expect((await host.current.customSelect('PRAGMA user_version').getSingle()).data.values.first, 5);
+      expect(host.current.schemaVersion, 6);
+      expect((await host.current.customSelect('PRAGMA user_version').getSingle()).data.values.first, 6);
       expect(await rows('SELECT id, amount, receipt_id FROM transactions'), [
         {'id': 5, 'amount': 12000, 'receipt_id': null},
       ]);

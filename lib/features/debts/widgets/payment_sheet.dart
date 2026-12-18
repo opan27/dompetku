@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../data/database.dart' show DebtDirection;
 import '../../../data/providers.dart';
 import '../debts_controller.dart';
+import 'debt_wallet_choice.dart';
 
 /// Bottom sheet "Catat cicilan": nominal (maks sisa), pintasan "Isi semua
 /// sisanya", Simpan. Ditutup dengan pesan snackbar.
@@ -22,6 +24,17 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
   String? _error;
   bool _busy = false;
 
+  /// Pilihan dompet user; null [_picked] = belum memilih (pakai bawaan).
+  int? _walletId;
+  bool _picked = false;
+
+  /// Bawaan: dompet utangnya kalau masih aktif, selain itu tidak dari dompet.
+  int? _effectiveWallet(List<WalletWithBalance> active) {
+    if (_picked) return _walletId;
+    final id = widget.debt.debt.walletId;
+    return active.any((w) => w.id == id) ? id : null;
+  }
+
   @override
   void dispose() {
     _amount.dispose();
@@ -30,14 +43,14 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
 
   void _clearError() => _error == null ? null : setState(() => _error = null);
 
-  Future<void> _save(int remaining) async {
+  Future<void> _save(int remaining, int? walletId) async {
     final amount = amountOf(_amount);
     if (amount > remaining) {
       setState(() => _error = 'Kebanyakan, sisanya cuma ${rupiah(remaining)}.');
       return;
     }
     setState(() => _busy = true);
-    final error = await ref.read(debtsControllerProvider).addPayment(widget.debt.debt.id, amount);
+    final error = await ref.read(debtsControllerProvider).addPayment(widget.debt.debt.id, amount, walletId: walletId);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -54,6 +67,8 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
     // Pakai data terbaru (sisa bisa berubah selama sheet terbuka).
     final v = ref.watch(debtViewProvider(widget.debt.debt.id)).valueOrNull ?? widget.debt;
     final remaining = v.remaining;
+    final wallets = ref.watch(walletsProvider).valueOrNull;
+    final walletId = _effectiveWallet(wallets ?? const []);
     return BrutalSheet(
       title: 'Catat cicilan ${v.debt.person}',
       children: [
@@ -72,9 +87,24 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
             },
           ),
         ),
+        const SizedBox(height: AppSpace.section),
+        DebtWalletChoice(
+          key: const Key('payment-wallet'),
+          label: v.debt.direction == DebtDirection.theyOweMe ? 'Masuk ke dompet' : 'Bayar dari dompet',
+          selectedId: walletId,
+          enabled: !_busy,
+          onPick: (id) => setState(() {
+            _picked = true;
+            _walletId = id;
+            _error = null;
+          }),
+        ),
         SheetError(_error),
         const SizedBox(height: AppSpace.huge),
-        BrutalButton(label: 'Simpan', onPressed: _busy || remaining <= 0 ? null : () => _save(remaining)),
+        BrutalButton(
+            label: 'Simpan',
+            // Tunggu daftar dompet termuat supaya dompet bawaan tidak terlewat.
+            onPressed: _busy || remaining <= 0 || wallets == null ? null : () => _save(remaining, walletId)),
       ],
     );
   }

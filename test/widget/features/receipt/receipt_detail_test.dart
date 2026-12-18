@@ -152,11 +152,13 @@ void main() {
     final c = await pumpRouterApp(tester, initialLocation: AppRoutes.history, db: db);
     await c.read(settingsRepositoryProvider).setBool(SettingKeys.hideBalance, false);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('tx-receipt-icon')), findsNWidgets(2));
+    // 2 transaksi struk + baris netral piutang struk (v6) "Dipinjamkan ke ...".
+    expect(find.byKey(const Key('tx-receipt-icon')), findsNWidgets(3));
+    expect(find.byWidgetPredicate((w) => w is TxRow && w.kind == TxRowKind.neutralOut && w.receipt), findsOneWidget);
     final row = find.byWidgetPredicate((w) => w is TxRow && w.receipt).first;
     expect(tester.widget<TxRow>(row).semanticLabel, isNull);
     final handle = tester.ensureSemantics();
-    expect(find.bySemanticsLabel(RegExp('ada struk')), findsNWidgets(2));
+    expect(find.bySemanticsLabel(RegExp('ada struk')), findsNWidgets(3));
     handle.dispose();
     await tester.tap(row);
     await tester.pumpAndSettle();

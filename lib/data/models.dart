@@ -564,6 +564,232 @@ class DebtSummary {
   int get hashCode => Object.hash(theyOweMe, iOwe);
 }
 
+// ─── Mutasi saldo dari utang/piutang (v6) ─────────────────────────────────
+
+/// Jenis mutasi saldo dari utang/piutang ber-dompet.
+enum DebtMovementKind {
+  /// Piutang dibuat: uang keluar dari dompet ("Dipinjamkan ke Andi").
+  lent,
+
+  /// Utang dibuat: uang masuk ke dompet ("Pinjam dari Andi").
+  borrowed,
+
+  /// Cicilan piutang diterima: uang masuk ("Andi bayar").
+  repaidToMe,
+
+  /// Cicilan utang dibayar: uang keluar ("Bayar utang ke Andi").
+  iRepaid;
+
+  /// True = saldo dompet bertambah.
+  bool get isInflow => this == borrowed || this == repaidToMe;
+}
+
+/// Satu baris netral di Riwayat dari utang/piutang yang memakai dompet.
+/// BUKAN pemasukan/pengeluaran: tidak masuk statistik, budget, total
+/// masuk/keluar, streak, insight, maupun export transaksi — hanya saldo.
+class DebtMovementView {
+  const DebtMovementView({
+    required this.kind,
+    required this.person,
+    required this.amount,
+    required this.wallet,
+    required this.date,
+    required this.debtId,
+    this.paymentId,
+    this.receiptId,
+    this.note = '',
+  });
+
+  final DebtMovementKind kind;
+  final String person;
+
+  /// Rupiah, selalu positif; arah lihat [signedAmount].
+  final int amount;
+  final Wallet wallet;
+
+  /// Tanggal utang dibuat (`debts.created_at`) atau tanggal cicilan.
+  final DateTime date;
+  final int debtId;
+
+  /// Id cicilan; null = mutasi "dibuat".
+  final int? paymentId;
+
+  /// Struk asal piutang (piutang split), null jika manual.
+  final int? receiptId;
+
+  /// Catatan utang.
+  final String note;
+
+  int get walletId => wallet.id;
+  bool get isInflow => kind.isInflow;
+
+  /// +amount bila saldo bertambah, −amount bila berkurang.
+  int get signedAmount => isInflow ? amount : -amount;
+
+  /// Kunci stabil untuk daftar: `debt:<id>` atau `payment:<id>`.
+  String get key => paymentId == null ? 'debt:$debtId' : 'payment:$paymentId';
+
+  /// Judul baris Riwayat.
+  String get label => switch (kind) {
+        DebtMovementKind.lent => 'Dipinjamkan ke $person',
+        DebtMovementKind.borrowed => 'Pinjam dari $person',
+        DebtMovementKind.repaidToMe => '$person bayar',
+        DebtMovementKind.iRepaid => 'Bayar utang ke $person',
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      other is DebtMovementView &&
+      other.kind == kind &&
+      other.person == person &&
+      other.amount == amount &&
+      other.wallet == wallet &&
+      other.date == date &&
+      other.debtId == debtId &&
+      other.paymentId == paymentId &&
+      other.receiptId == receiptId &&
+      other.note == note;
+
+  @override
+  int get hashCode => Object.hash(
+      kind, person, amount, wallet, date, debtId, paymentId, receiptId, note);
+}
+
+/// Filter mutasi utang di Riwayat. Immutable + `==` (argumen `family`).
+class DebtMovementFilter {
+  const DebtMovementFilter({
+    this.query = '',
+    this.walletId,
+    this.from,
+    this.to,
+  });
+
+  /// Padanan [TxFilter] Riwayat: dompet, pencarian & periode ikut;
+  /// null jika filter itu tidak mungkin memuat mutasi utang (jenis
+  /// expense/income/transfer, sumber mis. chip "Auto", atau kategori) —
+  /// mutasi utang bukan pemasukan/pengeluaran.
+  static DebtMovementFilter? fromTxFilter(TxFilter f) {
+    if (f.type != null || f.source != null || f.categoryId != null) {
+      return null;
+    }
+    return DebtMovementFilter(
+        query: f.query, walletId: f.walletId, from: f.from, to: f.to);
+  }
+
+  /// Cari di nama orang, judul baris, catatan, nama dompet.
+  final String query;
+  final int? walletId;
+
+  /// Rentang tanggal [from, to).
+  final DateTime? from;
+  final DateTime? to;
+
+  bool matches(DebtMovementView m) {
+    if (walletId != null && m.walletId != walletId) return false;
+    if (from != null && m.date.isBefore(from!)) return false;
+    if (to != null && !m.date.isBefore(to!)) return false;
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return [m.person, m.label, m.note, m.wallet.name]
+        .any((s) => s.toLowerCase().contains(q));
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is DebtMovementFilter &&
+      other.query == query &&
+      other.walletId == walletId &&
+      other.from == from &&
+      other.to == to;
+
+  @override
+  int get hashCode => Object.hash(query, walletId, from, to);
+}
+
+/// Satu baris Riwayat: transaksi atau mutasi utang.
+sealed class HistoryEntry {
+  const HistoryEntry();
+  DateTime get date;
+}
+
+class TxHistoryEntry extends HistoryEntry {
+  const TxHistoryEntry(this.tx);
+  final TxView tx;
+  @override
+  DateTime get date => tx.tx.date;
+}
+
+class DebtMovementHistoryEntry extends HistoryEntry {
+  const DebtMovementHistoryEntry(this.movement);
+  final DebtMovementView movement;
+  @override
+  DateTime get date => movement.date;
+}
+
+/// Gabung transaksi & mutasi utang (keduanya terbaru dulu) jadi satu daftar
+/// terbaru dulu; tanggal sama → transaksi dulu. Bila [hasMoreTx] (halaman
+/// transaksi belum habis), mutasi yang lebih lama dari transaksi terakhir
+/// yang dimuat ditahan dulu supaya muncul di halaman berikutnya.
+List<HistoryEntry> mergeHistory(
+  List<TxView> txs,
+  List<DebtMovementView> movements, {
+  bool hasMoreTx = false,
+}) {
+  final cutoff = hasMoreTx && txs.isNotEmpty ? txs.last.tx.date : null;
+  final moves = [
+    for (final m in movements)
+      if (cutoff == null || !m.date.isBefore(cutoff)) m,
+  ];
+  final out = <HistoryEntry>[];
+  var i = 0, j = 0;
+  while (i < txs.length || j < moves.length) {
+    if (j >= moves.length ||
+        (i < txs.length && !txs[i].tx.date.isBefore(moves[j].date))) {
+      out.add(TxHistoryEntry(txs[i++]));
+    } else {
+      out.add(DebtMovementHistoryEntry(moves[j++]));
+    }
+  }
+  return out;
+}
+
+/// Satu hari Riwayat gabungan.
+class HistoryDayGroup {
+  const HistoryDayGroup({required this.day, required this.entries});
+
+  /// Tanggal lokal jam 00.00.
+  final DateTime day;
+  final List<HistoryEntry> entries;
+
+  /// Pemasukan − pengeluaran hari itu. Transfer & mutasi utang TIDAK
+  /// dihitung (bukan pemasukan/pengeluaran).
+  int get net {
+    var sum = 0;
+    for (final e in entries) {
+      if (e is! TxHistoryEntry) continue;
+      final t = e.tx.tx;
+      if (t.type == TxType.income) sum += t.amount;
+      if (t.type == TxType.expense) sum -= t.amount;
+    }
+    return sum;
+  }
+}
+
+/// Kelompokkan [entries] (terbaru dulu) per hari kalender lokal.
+List<HistoryDayGroup> groupHistoryByDay(List<HistoryEntry> entries) {
+  final groups = <HistoryDayGroup>[];
+  for (final e in entries) {
+    final d = e.date.toLocal();
+    final day = DateTime(d.year, d.month, d.day);
+    if (groups.isEmpty || groups.last.day != day) {
+      groups.add(HistoryDayGroup(day: day, entries: [e]));
+    } else {
+      groups.last.entries.add(e);
+    }
+  }
+  return groups;
+}
+
 // ─── Catat otomatis dari notifikasi (PRD §7.1) ───────────────────────────
 
 /// Draft notifikasi + kategori tebakan & dompet hasil pemetaan sumber

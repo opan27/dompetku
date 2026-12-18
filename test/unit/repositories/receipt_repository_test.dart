@@ -23,11 +23,11 @@ void main() {
   setUp(() async {
     db = newTestDb();
     repo = ReceiptRepository(db, clock: () => now);
-    rumahId = await CategoryRepository(db).add(
-        name: 'Kebutuhan rumah',
-        type: TxType.expense,
-        icon: 'home',
-        color: '#FFF1A8');
+    // Seed v6: "Kebutuhan rumah" (9) & "Lainnya" pengeluaran (10).
+    rumahId = (await (db.select(db.categories)
+              ..where((c) => c.name.equals('Kebutuhan rumah')))
+            .getSingle())
+        .id;
   });
   tearDown(() => db.close());
 
@@ -132,9 +132,10 @@ void main() {
       expect(items.last.included, isFalse);
       expect(items[4].personName, 'Andi');
 
-      // Saldo BCA turun sebesar bagian transaksi saja.
+      // Saldo BCA turun pas total struk (transaksi + piutang ber-dompet, v6).
+      expect(debts.single.walletId, bcaId);
       final bca = await WalletRepository(db).watchWallet(bcaId).first;
-      expect(bca!.balance, -(26696 + 39361));
+      expect(bca!.balance, -75800);
     });
 
     test('Σ transaksi + piutang == total dicatat (pajak + penyesuaian)',
@@ -451,20 +452,29 @@ void main() {
       // Kamus: sabun → Kebutuhan rumah.
       expect(await repo.suggestCategory('Sabun Lifebuoy'), rumahId);
       expect(await repo.suggestCategory('Indomie goreng'), makanId);
-      // Fallback: belum ada "Lainnya" pengeluaran (seed = pemasukan) →
-      // pengeluaran pertama menurut sortOrder.
+      // Tidak dikenal → "Lainnya" pengeluaran bawaan v6 (bukan "Lainnya"
+      // pemasukan).
+      final lainnya = (await (db.select(db.categories)
+                ..where((c) =>
+                    c.name.equals('Lainnya') &
+                    c.type.equalsValue(TxType.expense)))
+              .getSingle())
+          .id;
+      expect(await repo.suggestCategory('Barang ajaib'), lainnya);
+      // Tanpa "Lainnya" pengeluaran → pengeluaran pertama (sortOrder).
+      await CategoryRepository(db).delete(lainnya);
       expect(await repo.suggestCategory('Barang ajaib'), makanId);
-      final lainnya = await CategoryRepository(db).add(
+      final lainnya2 = await CategoryRepository(db).add(
           name: 'Lainnya',
           type: TxType.expense,
           icon: 'plus',
           color: '#FFF1A8');
-      expect(await repo.suggestCategory('Barang ajaib'), lainnya);
+      expect(await repo.suggestCategory('Barang ajaib'), lainnya2);
       // Memori mengalahkan kamus.
       await repo.rememberCategory('Sabun Lifebuoy 85g', transportId);
       expect(await repo.suggestCategory('sabun lifebuoy'), transportId);
       expect(await repo.suggestCategories(['sabun lifebuoy', 'Roti', 'zzz']),
-          [transportId, makanId, lainnya]);
+          [transportId, makanId, lainnya2]);
     });
 
     test('memori kategori yang sudah dihapus diabaikan', () async {

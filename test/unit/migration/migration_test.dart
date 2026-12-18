@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'generated/schema.dart';
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
-import 'generated/schema_v5.dart' as v5;
+import 'generated/schema_v6.dart' as v6;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -31,14 +31,14 @@ void main() {
   test('skema v4 bermigrasi ke skema terbaru (v5) yang valid', () async {
     final schema = await verifier.schemaAt(4);
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 5);
+    await verifier.migrateAndValidate(db, 6);
     await db.close();
   });
 
   test('upgrade v1 → terbaru menghasilkan skema valid', () async {
     final schema = await verifier.schemaAt(1);
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 5);
+    await verifier.migrateAndValidate(db, 6);
 
     expect(
       await namesOf(db, 'table'),
@@ -101,11 +101,11 @@ void main() {
 
     // Migrasi ke v4 (terbaru) lewat AppDatabase.
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 5);
+    await verifier.migrateAndValidate(db, 6);
     await db.close();
 
-    // Baca ulang dengan skema terbaru (v5).
-    final newDb = v5.DatabaseAtV5(schema.newConnection());
+    // Baca ulang dengan skema terbaru (v6).
+    final newDb = v6.DatabaseAtV6(schema.newConnection());
     final wallets = await newDb.select(newDb.wallets).get();
     expect(wallets.map((w) => (w.name, w.initialBalance)),
         [('Cash', 50000), ('BCA', 0)]);
@@ -120,7 +120,11 @@ void main() {
     // Tabel baru kosong setelah migrasi.
     expect(await newDb.select(newDb.goalDeposits).get(), isEmpty);
     expect(await newDb.select(newDb.settings).get(), isEmpty);
-    expect((await newDb.select(newDb.categories).getSingle()).sortOrder, 1);
+    // Kategori lama tetap urutan 1; v6 menambah 2 kategori pengeluaran.
+    final cats = await newDb.select(newDb.categories).get();
+    expect(cats.first.sortOrder, 1);
+    expect(cats.skip(1).map((c) => (c.name, c.type)),
+        [('Kebutuhan rumah', 0), ('Lainnya', 0)]);
     await newDb.close();
   });
 
@@ -185,7 +189,7 @@ void main() {
       await old.close();
 
       final db = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(db, 5);
+      await verifier.migrateAndValidate(db, 6);
       expect(
         await namesOf(db, 'index'),
         containsAll([
@@ -213,10 +217,17 @@ void main() {
       await old.close();
 
       final db = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(db, 5);
+      await verifier.migrateAndValidate(db, 6);
 
       final cats = await db.select(db.categories).get();
-      expect(cats.map((c) => (c.id, c.sortOrder)), [(3, 3), (7, 7), (12, 12)]);
+      // + kategori pengeluaran bawaan v6 di urutan paling akhir.
+      expect(cats.map((c) => (c.id, c.name, c.sortOrder)).toList(), [
+        (3, cats[0].name, 3),
+        (7, cats[1].name, 7),
+        (12, cats[2].name, 12),
+        (13, 'Kebutuhan rumah', 13),
+        (14, 'Lainnya', 14),
+      ]);
 
       final txs = await (db.select(db.transactions)
             ..orderBy([(t) => OrderingTerm.asc(t.id)]))
@@ -261,7 +272,7 @@ void main() {
       await old.close();
 
       final db = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(db, 5);
+      await verifier.migrateAndValidate(db, 6);
       final amounts =
           (await db.select(db.transactions).get()).map((t) => t.amount);
       expect(amounts, unorderedEquals([25000, 10000]));
@@ -277,14 +288,15 @@ void main() {
 
     test('onCreate tetap seed dompet & kategori', () async {
       expect(await db.select(db.wallets).get(), hasLength(4));
-      expect(await db.select(db.categories).get(), hasLength(8));
+      // 8 kategori awal + "Kebutuhan rumah" & "Lainnya" pengeluaran (v6).
+      expect(await db.select(db.categories).get(), hasLength(10));
     });
 
-    test('seed kategori punya sortOrder berurutan 1..8', () async {
+    test('seed kategori punya sortOrder berurutan 1..10', () async {
       final cats = await (db.select(db.categories)
             ..orderBy([(c) => OrderingTerm.asc(c.id)]))
           .get();
-      expect(cats.map((c) => c.sortOrder), [1, 2, 3, 4, 5, 6, 7, 8]);
+      expect(cats.map((c) => c.sortOrder), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     });
 
     test('CHECK(amount > 0): nominal 0 / negatif ditolak DB', () async {

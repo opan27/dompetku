@@ -23,7 +23,7 @@ void main() {
     test('daftar per tipe dari seed', () async {
       final expense = await cats.watchCategories(type: TxType.expense).first;
       final income = await cats.getCategories(type: TxType.income);
-      expect(expense, hasLength(6));
+      expect(expense, hasLength(8));
       expect(income.map((c) => c.name), ['Gaji', 'Lainnya']);
     });
 

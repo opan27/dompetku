@@ -63,6 +63,7 @@ class HistoryList extends ConsumerWidget {
             hidden: hidden,
             onTap: (id) => context.push(AppRoutes.edit(id)),
             onOpenReceipt: (id) => context.push(AppRoutes.receipt(id)),
+            onOpenDebts: () => context.push(AppRoutes.debts),
             onDelete: (id) => _delete(context, ref, id),
           );
         },

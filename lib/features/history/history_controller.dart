@@ -136,6 +136,56 @@ class HistoryController extends AutoDisposeFamilyNotifier<HistoryState, int?> {
 
 // ─── Tampilan ────────────────────────────────────────────────────────────
 
+/// Satu baris Riwayat (siap tampil): transaksi atau mutasi utang.
+sealed class HistoryItem {
+  const HistoryItem();
+}
+
+class HistoryTxItem extends HistoryItem {
+  const HistoryTxItem(this.tx);
+  final HomeTxItem tx;
+}
+
+/// Mutasi saldo dari utang/piutang ber-dompet: baris netral, bukan
+/// pemasukan/pengeluaran, tidak bisa digeser-hapus. Tap → struk asal
+/// (piutang split) atau layar Utang.
+class HistoryMovementItem extends HistoryItem {
+  const HistoryMovementItem({
+    required this.key,
+    required this.title,
+    required this.meta,
+    required this.amount,
+    required this.inflow,
+    this.receiptId,
+  });
+
+  /// `debt:<id>` / `payment:<id>`.
+  final String key;
+
+  /// "Dipinjamkan ke Andi", "Andi bayar", dst.
+  final String title;
+
+  /// "BCA · 12.10".
+  final String meta;
+
+  /// Rupiah positif; arah lihat [inflow].
+  final int amount;
+  final bool inflow;
+  final int? receiptId;
+}
+
+/// [untimed] = id struk tanpa jam: jamnya tidak ditampilkan.
+HistoryMovementItem historyMovementItemOf(DebtMovementView m, {Set<int> untimed = const {}}) => HistoryMovementItem(
+      key: m.key,
+      title: m.label,
+      meta: untimed.contains(m.receiptId) && m.paymentId == null
+          ? m.wallet.name
+          : '${m.wallet.name} · ${historyTime(m.date)}',
+      amount: m.amount,
+      inflow: m.isInflow,
+      receiptId: m.receiptId,
+    );
+
 /// Satu hari di Riwayat (siap tampil).
 class HistoryDay {
   const HistoryDay({required this.day, required this.label, required this.net, required this.items});
@@ -145,9 +195,9 @@ class HistoryDay {
   /// "Hari ini · Sel 8 Des", "Kemarin · Sen 7 Des", "Sabtu 5 Des", "Rabu 3 Des 2025".
   final String label;
 
-  /// Pemasukan − pengeluaran hari itu (transfer tidak dihitung).
+  /// Pemasukan − pengeluaran hari itu (transfer & mutasi utang tidak dihitung).
   final int net;
-  final List<HomeTxItem> items;
+  final List<HistoryItem> items;
 }
 
 /// Label grup hari.
@@ -183,19 +233,48 @@ final historyHasMoreProvider = Provider.autoDispose.family<bool, int?>((ref, arg
   return count > limit;
 });
 
-/// Grup per hari, tanpa baris yang baru digeser-hapus.
+/// Id struk tanpa jam (receipts.has_time false): jamnya disembunyikan.
+final historyUntimedReceiptsProvider = StreamProvider.autoDispose<Set<int>>(
+    (ref) => ref.watch(receiptRepositoryProvider).watchUntimedReceiptIds());
+
+/// Mutasi utang/piutang ber-dompet yang cocok dengan filter Riwayat
+/// (kosong kalau chip/jenis filter tidak mungkin memuatnya, mis. "Keluar").
+final historyMovementsProvider = StreamProvider.autoDispose.family<List<DebtMovementView>, int?>((ref, arg) {
+  final filter = ref.watch(historyControllerProvider(arg).select((s) => DebtMovementFilter.fromTxFilter(s.filter)));
+  if (filter == null) return Stream.value(const []);
+  return ref.watch(debtRepositoryProvider).watchMovements(filter);
+});
+
+/// Grup per hari (transaksi + mutasi utang), tanpa baris yang baru
+/// digeser-hapus.
 final historyDaysProvider = Provider.autoDispose.family<AsyncValue<List<HistoryDay>>, int?>((ref, arg) {
   final removed = ref.watch(historyControllerProvider(arg).select((s) => s.removed));
   final today = ref.watch(todayProvider);
-  return ref.watch(historyRawProvider(arg)).whenData((list) => [
-        for (final g in groupTxByDay([for (final v in list) if (!removed.contains(v.tx.id)) v]))
-          HistoryDay(
-            day: g.day,
-            label: historyDayLabel(g.day, today),
-            net: g.net,
-            items: [for (final v in g.items) homeTxItemOf(v, today, when: historyTime)],
-          ),
-      ]);
+  // Selama jumlah transaksi belum terbaca, anggap masih ada halaman lagi:
+  // mutasi lama ditahan dulu supaya tidak muncul lalu hilang.
+  final countKnown = ref.watch(historyCountProvider(arg)).hasValue;
+  final hasMore = !countKnown || ref.watch(historyHasMoreProvider(arg));
+  final untimed = ref.watch(historyUntimedReceiptsProvider).valueOrNull ?? const <int>{};
+  final moves = ref.watch(historyMovementsProvider(arg)).valueOrNull ?? const <DebtMovementView>[];
+  return ref.watch(historyRawProvider(arg)).whenData((list) {
+    final txs = [for (final v in list) if (!removed.contains(v.tx.id)) v];
+    return [
+      for (final g in groupHistoryByDay(mergeHistory(txs, moves, hasMoreTx: hasMore)))
+        HistoryDay(
+          day: g.day,
+          label: historyDayLabel(g.day, today),
+          net: g.net,
+          items: [
+            for (final e in g.entries)
+              switch (e) {
+                TxHistoryEntry(:final tx) => HistoryTxItem(homeTxItemOf(tx, today,
+                    when: untimed.contains(tx.tx.receiptId) ? (_) => '' : historyTime)),
+                DebtMovementHistoryEntry(:final movement) => historyMovementItemOf(movement, untimed: untimed),
+              },
+          ],
+        ),
+    ];
+  });
 });
 
 /// Nama dompet yang sedang jadi filter (termasuk yang diarsipkan); null kalau tidak ada.

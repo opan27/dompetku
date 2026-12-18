@@ -15,7 +15,7 @@ DebtView _v({
   String note = '',
   DateTime? due,
 }) =>
-    DebtView(Debt(id: 1, person: person, direction: dir, amount: amount, paid: paid, note: note, dueDate: due));
+    DebtView(Debt(id: 1, person: person, direction: dir, amount: amount, paid: paid, note: note, dueDate: due, createdAt: DateTime(2026)));
 
 void main() {
   setUpAll(() => initializeDateFormatting('id'));

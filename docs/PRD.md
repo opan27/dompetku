@@ -217,6 +217,7 @@ Prioritas: **P0** = wajib MVP · **P1** = penting · **P2** = nanti.
 - Tap baris → edit; geser → hapus (dengan Urungkan).
 - Tombol export (P1) → Excel/CSV rentang tanggal.
 - Pagination / lazy load untuk > 500 transaksi.
+- Mutasi utang/piutang yang memakai dompet (v6) tampil sebagai baris netral ("Dipinjamkan ke Andi", "Pinjam dari Andi", "Andi bayar", "Bayar utang ke Andi"): nominal bertanda tapi warna netral, tidak masuk total bersih harian, tidak bisa digeser-hapus (tap → struk asal / layar Utang). Hanya muncul di chip Semua.
 
 ### 6.8 Dompet (P0)
 - Total semua dompet di header.
@@ -234,6 +235,7 @@ Prioritas: **P0** = wajib MVP · **P1** = penting · **P2** = nanti.
 - Ringkasan: "Orang utang ke kamu" dan "Kamu utang".
 - Tab Piutang / Utang, kartu per orang: avatar inisial, catatan, nominal sisa, chip jatuh tempo (merah muda jika ≤ 3 hari), progress cicilan.
 - Aksi: catat cicilan, tandai lunas, "Ingatkan via WA" (membuka WhatsApp dengan pesan teks siap kirim lewat `url_launcher`; tidak butuh internet dari aplikasi).
+- **Dompet (v6, opsional):** form utang/piutang & cicilan punya pilihan dompet ("Tidak dari dompet" = perilaku lama). Kalau dipilih: piutang dibuat → saldo berkurang, piutang dibayar → bertambah, utang dibuat → bertambah, utang dibayar → berkurang. Mutasi ini **bukan** pemasukan/pengeluaran (tidak masuk Statistik, Budget, total bulan ini). Tandai lunas memakai dompet utangnya. Piutang dari scan struk otomatis memakai dompet struk. Data lama (sebelum v6) tanpa dompet; saldo tidak diubah retroaktif.
 
 ### 6.11 Akun & pengaturan (P0 sebagian)
 - Kartu profil kuning: nama panggilan, streak, jumlah dompet, Dompi.

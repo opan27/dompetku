@@ -84,7 +84,7 @@ void main() {
     await _tapSave(tester);
     expect(find.text('Udah ada kategori keluar dengan nama ini.'), findsOneWidget);
     expect(find.text('Tambah kategori'), findsWidgets);
-    expect(await _cats(c, TxType.expense), hasLength(6));
+    expect(await _cats(c, TxType.expense), hasLength(8));
   });
 
   testWidgets('ubah nama kategori lewat tap baris', (tester) async {

@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'generated/schema.dart';
 import 'generated/schema_v3.dart' as v3;
-import 'generated/schema_v5.dart' as v5;
+import 'generated/schema_v6.dart' as v6;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -110,10 +110,10 @@ void main() {
   test('v3 → v4: skema valid, tabel & index baru ada', () async {
     final schema = await seededV3();
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 5);
+    await verifier.migrateAndValidate(db, 6);
     await db.close();
 
-    expect(userVersion(schema), 5);
+    expect(userVersion(schema), 6);
     expect(names(schema, 'table'), containsAll(newTables));
     expect(
         names(schema, 'index'),
@@ -125,7 +125,7 @@ void main() {
   test('v3 → v4: data dompet & transaksi lama utuh, kolom baru null', () async {
     final schema = await seededV3();
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 5);
+    await verifier.migrateAndValidate(db, 6);
 
     final wallets = await (db.select(db.wallets)
           ..orderBy([(w) => OrderingTerm.asc(w.id)]))
@@ -149,7 +149,7 @@ void main() {
     ]);
     expect(txs.first.note, 'bakso');
     expect(txs.first.date, date);
-    expect((await db.select(db.categories).getSingle()).sortOrder, 9);
+    expect((await db.select(db.categories).get()).first.sortOrder, 9);
     expect((await db.select(db.recurringBills).getSingle()).walletId, 2);
 
     // Saldo tetap: Cash 50000 − 25000 − 10000, BCA +10000.
@@ -180,7 +180,7 @@ void main() {
     await db.close();
 
     // Bisa dibaca dengan skema terbaru (v5) hasil generate.
-    final newDb = v5.DatabaseAtV5(schema.newConnection());
+    final newDb = v6.DatabaseAtV6(schema.newConnection());
     expect((await newDb.select(newDb.wallets).get()), hasLength(4));
     await newDb.close();
   });
@@ -188,7 +188,7 @@ void main() {
   test('v1 → v4 sekaligus valid', () async {
     final schema = await verifier.schemaAt(1);
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 5);
+    await verifier.migrateAndValidate(db, 6);
     await db.close();
     expect(names(schema, 'table'), containsAll(newTables));
   });
@@ -209,10 +209,10 @@ void main() {
         expectStillV3(schema);
 
         final db = AppDatabase(schema.newConnection());
-        await verifier.migrateAndValidate(db, 5);
+        await verifier.migrateAndValidate(db, 6);
         expect((await db.select(db.wallets).get()), hasLength(3));
         await db.close();
-        expect(userVersion(schema), 5);
+        expect(userVersion(schema), 6);
       });
     }
   });
@@ -221,7 +221,7 @@ void main() {
       () async {
     final schema = await seededV3();
     final first = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(first, 5);
+    await verifier.migrateAndValidate(first, 6);
     await first.customStatement(
         "INSERT INTO notif_sources (package_name, app_label, wallet_id, enabled) "
         "VALUES ('com.bca', 'myBCA', 2, 1)");
@@ -229,7 +229,7 @@ void main() {
 
     schema.rawDatabase.execute('PRAGMA user_version = 3');
     final again = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(again, 5);
+    await verifier.migrateAndValidate(again, 6);
     expect(
         (await again.select(again.notifSources).getSingle()).appLabel, 'myBCA');
     await again.close();

@@ -62,6 +62,15 @@ class ReceiptDetail {
       transactions.fold<int>(0, (a, t) => a + t.tx.amount) +
       debts.fold<int>(0, (a, d) => a + d.debt.amount);
 
+  /// Uang yang benar-benar keluar dari dompet struk: Σ transaksi + Σ
+  /// piutang yang memakai dompet struk (piutang lama tanpa dompet, sebelum
+  /// v6, tidak memengaruhi saldo jadi tidak dihitung).
+  int get walletOutflow =>
+      transactions.fold<int>(0, (a, t) => a + t.tx.amount) +
+      debts
+          .where((d) => d.debt.walletId == receipt.walletId)
+          .fold<int>(0, (a, d) => a + d.debt.amount);
+
   /// True bila [actualTotal] ≠ total struk (data lama yang sempat diubah
   /// di luar modul struk).
   bool get outOfSync => actualTotal != receipt.total;
@@ -140,6 +149,7 @@ class ReceiptRepository {
         final receiptRow = ReceiptsCompanion(
           merchant: Value(merchant),
           purchasedAt: Value(d.purchasedAt),
+          hasTime: Value(d.hasTime),
           walletId: Value(d.walletId),
           paymentMethod: Value(_blankToNull(d.paymentMethod)),
           subtotal: Value(totals.itemsTotal),
@@ -155,9 +165,13 @@ class ReceiptRepository {
 
         final int id;
         final pending = List<ReceiptBucket>.of(buckets);
+        // Struk lama (sebelum v6) yang piutangnya belum ber-dompet tetap
+        // tanpa dompet saat diubah: saldo tidak berubah retroaktif.
+        final debtWalletId =
+            old != null && await _isLegacyDebtReceipt(old.id) ? null : d.walletId;
         if (old != null) {
           id = old.id;
-          await _replaceOldDebts(old, merchant, pending);
+          await _replaceOldDebts(old, d, merchant, pending, debtWalletId);
           await (_db.delete(_db.transactions)
                 ..where((t) => t.receiptId.equals(id)))
               .go();
@@ -195,6 +209,9 @@ class ReceiptRepository {
                     amount: bucket.amount,
                     note: Value(_debtNote(merchant, bucket)),
                     receiptId: Value(id),
+                    // Piutang struk dibayar dari dompet struk (v6).
+                    walletId: Value(debtWalletId),
+                    createdAt: Value(d.purchasedAt),
                   ));
             } else {
               b.insert(
@@ -229,8 +246,8 @@ class ReceiptRepository {
   /// disimpan), bukan `debts.person` saat ini, supaya nama yang sudah
   /// diganti di modul Utang tidak membuat Ubah gagal. Nama dari Utang tetap
   /// dipertahankan (piutang yang dibuat ulang pun memakai nama itu).
-  Future<void> _replaceOldDebts(
-      Receipt old, String merchant, List<ReceiptBucket> pending) async {
+  Future<void> _replaceOldDebts(Receipt old, ReceiptDraft d, String merchant,
+      List<ReceiptBucket> pending, int? debtWalletId) async {
     final oldDebts = await (_db.select(_db.debts)
           ..where((x) => x.receiptId.equals(old.id))
           ..orderBy([(x) => OrderingTerm.asc(x.id)]))
@@ -268,6 +285,10 @@ class ReceiptRepository {
           .write(DebtsCompanion(
         amount: Value(bucket.amount),
         note: Value(_debtNote(merchant, bucket)),
+        // Ikut dompet & tanggal struk terbaru (struk lama tanpa dompet tetap
+        // tanpa dompet, lihat [_isLegacyDebtReceipt]).
+        walletId: Value(debtWalletId),
+        createdAt: Value(d.purchasedAt),
       ));
     }
     // Piutang yang dibuat ulang tetap memakai nama dari Utang.
@@ -317,6 +338,25 @@ class ReceiptRepository {
     }
     return result;
   }
+
+  /// True jika struk [receiptId] punya piutang dan semuanya tanpa dompet
+  /// (struk dari sebelum v6). Piutangnya tetap tanpa dompet saat struk
+  /// diubah, supaya saldo lama tidak berubah diam-diam.
+  Future<bool> _isLegacyDebtReceipt(int receiptId) async {
+    final debts = await (_db.select(_db.debts)
+          ..where((x) => x.receiptId.equals(receiptId)))
+        .get();
+    return debts.isNotEmpty && debts.every((x) => x.walletId == null);
+  }
+
+  /// Id struk tanpa jam (`has_time` false), realtime; untuk menyembunyikan
+  /// jam di Riwayat.
+  Stream<Set<int>> watchUntimedReceiptIds() =>
+      (_db.selectOnly(_db.receipts)
+            ..addColumns([_db.receipts.id])
+            ..where(_db.receipts.hasTime.equals(false)))
+          .watch()
+          .map((rows) => {for (final r in rows) r.read(_db.receipts.id)!});
 
   static ReceiptItemDraft _itemDraft(ReceiptItem i) => ReceiptItemDraft(
         name: i.name,
@@ -508,6 +548,7 @@ class ReceiptRepository {
       id: r.id,
       merchant: r.merchant,
       purchasedAt: r.purchasedAt,
+      hasTime: r.hasTime,
       walletId: r.walletId,
       paymentMethod: r.paymentMethod,
       items: [for (final i in items) _itemDraft(i)],

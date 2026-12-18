@@ -1,6 +1,7 @@
 // Logika layar Utang & piutang (PRD §6.10): pembagian daftar per tab,
 // label tampilan (inisial, chip jatuh tempo, progress cicilan), pesan WA,
 // dan aksi simpan/hapus/cicilan/lunas lewat DebtRepository.
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/widgets.dart' show Color, StringCharacters;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -110,6 +111,7 @@ class DebtDraft {
     required this.amount,
     this.note = '',
     this.dueDate,
+    this.walletId,
   });
   final int? id;
   final String person;
@@ -117,6 +119,10 @@ class DebtDraft {
   final int amount;
   final String note;
   final DateTime? dueDate;
+
+  /// Dompet sumber/tujuan uang pinjaman; null = tidak dari dompet (saldo
+  /// tidak berubah).
+  final int? walletId;
 }
 
 final debtsControllerProvider = Provider((ref) => DebtsController(ref));
@@ -135,10 +141,22 @@ class DebtsController {
     try {
       if (d.id == null) {
         await _repo.add(
-            person: d.person, direction: d.direction, amount: d.amount, note: d.note, dueDate: d.dueDate);
+            person: d.person,
+            direction: d.direction,
+            amount: d.amount,
+            note: d.note,
+            dueDate: d.dueDate,
+            walletId: d.walletId,
+            createdAt: _ref.read(clockProvider)());
       } else {
         await _repo.update(
-            id: d.id!, person: d.person, direction: d.direction, amount: d.amount, note: d.note, dueDate: d.dueDate);
+            id: d.id!,
+            person: d.person,
+            direction: d.direction,
+            amount: d.amount,
+            note: d.note,
+            dueDate: d.dueDate,
+            walletId: Value(d.walletId));
       }
       return null;
     } on DataException catch (e) {
@@ -158,25 +176,27 @@ class DebtsController {
   }
 
   /// Catat cicilan. Mengembalikan pesan error atau null kalau berhasil.
-  Future<String?> addPayment(int debtId, int amount) async {
+  Future<String?> addPayment(int debtId, int amount, {int? walletId}) async {
     try {
-      await _repo.addPayment(debtId, amount, date: _ref.read(clockProvider)());
+      await _repo.addPayment(debtId, amount, date: _ref.read(clockProvider)(), walletId: walletId);
       return null;
     } on DataException catch (e) {
       return e.message;
     }
   }
 
-  /// Tandai lunas. Mengembalikan id cicilan pelunasan (buat Urungkan).
+  /// Tandai lunas (dompet = dompet utangnya kalau masih aktif). Mengembalikan
+  /// id cicilan pelunasan (buat Urungkan).
   Future<int?> markPaid(int debtId) => _repo.markPaid(debtId, date: _ref.read(clockProvider)());
 
   /// Hapus satu cicilan (juga dipakai untuk mengurungkan "Lunas").
   Future<void> deletePayment(int paymentId) => _repo.deletePayment(paymentId);
 
-  /// Kembalikan cicilan yang barusan dihapus. `false` kalau gagal.
+  /// Kembalikan cicilan yang barusan dihapus persis (dompet ikut). `false`
+  /// kalau gagal.
   Future<bool> restorePayment(DebtPayment p) async {
     try {
-      await _repo.addPayment(p.debtId, p.amount, date: p.date);
+      await _repo.restorePayment(p);
       return true;
     } catch (_) {
       return false;

@@ -136,15 +136,6 @@ typedef ReceiptInfo = ({
   int? receiptTotal,
 });
 
-/// Struk tersimpan dianggap punya jam kalau waktunya bukan tepat tengah
-/// malam. Tabel struk tidak menyimpan penanda "jam terbaca", jadi struk
-/// tanpa jam disimpan di 00.00 (lihat [ReceiptReviewController.save]);
-/// konsekuensinya belanja tepat pukul 00.00 tampil tanpa jam.
-bool receiptHasTime(DateTime at) {
-  final l = at.toLocal();
-  return l.hour != 0 || l.minute != 0;
-}
-
 final receiptReviewControllerProvider =
     AsyncNotifierProvider.autoDispose.family<ReceiptReviewController, ReviewState, ReviewArgs>(
         ReceiptReviewController.new);
@@ -169,7 +160,7 @@ class ReceiptReviewController extends AutoDisposeFamilyAsyncNotifier<ReviewState
         keys: [for (final _ in draft.items) _nextKey++],
         preview: _repo.preview(draft),
         choice: choice,
-        hasTime: receiptHasTime(draft.purchasedAt),
+        hasTime: draft.hasTime,
         scannedCount: draft.items.length,
       );
     }
@@ -207,7 +198,9 @@ class ReceiptReviewController extends AutoDisposeFamilyAsyncNotifier<ReviewState
       draft: draft,
       keys: [for (final _ in draft.items) _nextKey++],
       preview: _repo.preview(draft),
-      hasTime: p.purchasedAt == null || p.hasTime,
+      // Jam tidak terbaca → simpan tanpa jam (walau tanggalnya juga tidak
+      // terbaca dan diisi hari ini).
+      hasTime: p.hasTime,
       scannedCount: draft.items.length,
     );
   }
@@ -310,7 +303,8 @@ class ReceiptReviewController extends AutoDisposeFamilyAsyncNotifier<ReviewState
     final s = state.valueOrNull;
     if (s == null || !s.canSave) return (id: null, error: null);
     final d = s.draft.copy()..items.removeWhere((i) => !i.included && i.name.trim().isEmpty);
-    // Tanpa jam → simpan di 00.00 supaya [receiptHasTime] tetap jujur.
+    // Tanpa jam → simpan hasTime false (jam disetel 00.00 supaya rapi).
+    d.hasTime = s.hasTime;
     if (!s.hasTime) d.purchasedAt = DateTime(d.purchasedAt.year, d.purchasedAt.month, d.purchasedAt.day);
     state = AsyncData(s.copyWith(saving: true));
     try {

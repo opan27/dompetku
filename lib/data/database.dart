@@ -114,6 +114,15 @@ class Debts extends Table {
   IntColumn get receiptId => integer()
       .nullable()
       .references(Receipts, #id, onDelete: KeyAction.setNull)();
+
+  /// Dompet sumber/tujuan uang pinjaman (v6); null = tidak memengaruhi
+  /// saldo (perilaku lama). Tanpa aksi FK: dompet yang dirujuk dianggap
+  /// terpakai (`WalletRepository.isInUse`), jadi hanya bisa diarsipkan.
+  IntColumn get walletId => integer().nullable().references(Wallets, #id)();
+
+  /// Tanggal utang/piutang dibuat (v6) = tanggal mutasi "Dipinjamkan"/
+  /// "Pinjam dari" di Riwayat.
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
 /// Riwayat setoran ke target tabungan (v2).
@@ -134,6 +143,10 @@ class DebtPayments extends Table {
       integer().references(Debts, #id, onDelete: KeyAction.cascade)();
   IntColumn get amount => integer()(); // rupiah, selalu positif
   DateTimeColumn get date => dateTime()();
+
+  /// Dompet yang menerima/membayar cicilan (v6); null = tidak memengaruhi
+  /// saldo.
+  IntColumn get walletId => integer().nullable().references(Wallets, #id)();
 }
 
 /// Tagihan rutin bulanan, mis. kos, langganan (v2).
@@ -238,6 +251,10 @@ class Receipts extends Table {
   TextColumn get photoPath => text().nullable()();
   TextColumn get rawText => text().withDefault(const Constant(''))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// Jam belanja terbaca/diisi (v6). false = hanya tanggal; jam di
+  /// [purchasedAt] tidak bermakna.
+  BoolColumn get hasTime => boolean().withDefault(const Constant(false))();
 }
 
 /// Baris item struk (v5). `personName` null = untuk Saya; selain itu
@@ -305,7 +322,7 @@ class AppDatabase extends _$AppDatabase {
             ));
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -326,6 +343,7 @@ class AppDatabase extends _$AppDatabase {
               if (from < 3) await _migrateToV3(m);
               if (from < 4) await _migrateToV4(m);
               if (from < 5) await _migrateToV5(m);
+              if (from < 6) await _migrateToV6(m);
               await _migrationHook('foreign_key_check');
               final broken =
                   await customSelect('PRAGMA foreign_key_check').get();
@@ -455,6 +473,94 @@ class AppDatabase extends _$AppDatabase {
     await _migrationHook('v5:indexes');
   }
 
+  /// v5 → v6: utang/piutang bisa memengaruhi saldo dompet, kategori
+  /// pengeluaran "Kebutuhan rumah" & "Lainnya", penanda jam struk.
+  ///
+  /// - `debts.wallet_id` + `debts.created_at`: tabel dibangun ulang (SQLite
+  ///   tidak bisa `ADD COLUMN` dengan default tidak konstan). `created_at`
+  ///   baris lama = tanggal struk asal → cicilan paling awal → waktu migrasi.
+  ///   `wallet_id` baris lama NULL (saldo lama tidak berubah).
+  /// - `debt_payments.wallet_id` (NULL untuk baris lama).
+  /// - `receipts.has_time`: baris lama true bila jam lokal `purchased_at`
+  ///   bukan tepat 00.00 (heuristik lama).
+  /// - Kategori pengeluaran bawaan yang belum ada (lihat [_ensureV6Categories]).
+  ///
+  /// Idempoten: kolom hanya ditambah/diisi jika belum ada, kategori hanya
+  /// jika belum ada nama yang sama.
+  Future<void> _migrateToV6(Migrator m) async {
+    final hasWallet = await _hasColumn('debts', 'wallet_id');
+    final hasCreated = await _hasColumn('debts', 'created_at');
+    if (!hasWallet || !hasCreated) {
+      await m.alterTable(TableMigration(
+        debts,
+        newColumns: [if (!hasWallet) debts.walletId],
+        columnTransformer: {
+          if (!hasCreated)
+            debts.createdAt: const CustomExpression<DateTime>(
+                'COALESCE('
+                '(SELECT r.purchased_at FROM receipts r '
+                'WHERE r.id = debts.receipt_id), '
+                '(SELECT MIN(p.date) FROM debt_payments p '
+                'WHERE p.debt_id = debts.id), '
+                "CAST(strftime('%s', 'now') AS INTEGER))"),
+        },
+      ));
+    }
+    await _migrationHook('v6:debts');
+    if (!await _hasColumn('debt_payments', 'wallet_id')) {
+      await m.addColumn(debtPayments, debtPayments.walletId);
+    }
+    if (!await _hasColumn('receipts', 'has_time')) {
+      await m.addColumn(receipts, receipts.hasTime);
+      await _migrationHook('v6:addColumn');
+      final rows = await customSelect('SELECT id, purchased_at FROM receipts',
+          readsFrom: {receipts}).get();
+      for (final r in rows) {
+        if (!_isMidnight(r.read<DateTime>('purchased_at'))) {
+          await customStatement('UPDATE receipts SET has_time = 1 WHERE id = ?',
+              [r.read<int>('id')]);
+        }
+      }
+    }
+    await _ensureV6Categories();
+    await _migrationHook('v6:categories');
+  }
+
+  static bool _isMidnight(DateTime at) {
+    final l = at.toLocal();
+    return l.hour == 0 && l.minute == 0;
+  }
+
+  /// Kategori pengeluaran yang wajib ada sejak v6 (nama, ikon, warna).
+  static const _v6Categories = [
+    ('Kebutuhan rumah', 'home', '#C9F2D0'),
+    ('Lainnya', 'plus', '#FFD1E1'),
+  ];
+
+  /// Tambah kategori pengeluaran [_v6Categories] yang belum ada (nama
+  /// dibandingkan tanpa beda huruf besar/kecil & spasi tepi, hanya sesama
+  /// pengeluaran), di urutan paling akhir.
+  Future<void> _ensureV6Categories() async {
+    final expense = TxType.expense.index;
+    for (final (name, icon, color) in _v6Categories) {
+      final found = await customSelect(
+        'SELECT 1 FROM categories WHERE type = ? '
+        'AND LOWER(TRIM(name)) = ? LIMIT 1',
+        variables: [
+          Variable.withInt(expense),
+          Variable.withString(name.toLowerCase()),
+        ],
+      ).get();
+      if (found.isNotEmpty) continue;
+      await customStatement(
+        'INSERT INTO categories (name, type, icon, color, sort_order) '
+        'VALUES (?, ?, ?, ?, '
+        '(SELECT COALESCE(MAX(sort_order), 0) + 1 FROM categories))',
+        [name, expense, icon, color],
+      );
+    }
+  }
+
   Future<bool> _exists(String type, String name) async {
     final rows = await customSelect(
       'SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?',
@@ -535,6 +641,8 @@ class AppDatabase extends _$AppDatabase {
             sortOrder: const Value(8)),
       ]);
     });
+    // Sama dengan hasil migrasi v6 (DB baru = DB lama yang dimigrasi).
+    await _ensureV6Categories();
   }
 
   // ─── Query ─────────────────────────────────────────────────────────────

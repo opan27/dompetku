@@ -53,6 +53,8 @@ List<RecordedLine> recordedLines(ReceiptDetail d) => [
     ];
 
 /// "Diskon Rp 2.000 dibagi proporsional ke tiap bagian. Total keluar dari BCA: Rp 75.800."
+/// Total = uang yang benar-benar keluar dari dompet struk
+/// ([ReceiptDetail.walletOutflow]): transaksi + piutang ber-dompet.
 String recordedNote(ReceiptDetail d) {
   final r = d.receipt;
   final parts = [
@@ -65,7 +67,7 @@ String recordedNote(ReceiptDetail d) {
       ? ''
       : '${joined[0].toUpperCase()}${joined.substring(1)} dibagi proporsional ke tiap bagian. ';
   final wallet = d.wallet?.name ?? 'dompet';
-  return '${share}Total keluar dari $wallet: ${rupiah(d.totalRecorded)}.';
+  return '${share}Total keluar dari $wallet: ${rupiah(d.walletOutflow)}.';
 }
 
 /// Catatan kalau isi struk sudah tidak cocok dengan transaksi & piutangnya

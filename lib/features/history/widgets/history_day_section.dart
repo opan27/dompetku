@@ -18,6 +18,7 @@ class HistoryDaySection extends StatelessWidget {
     required this.onTap,
     required this.onDelete,
     required this.onOpenReceipt,
+    required this.onOpenDebts,
   });
 
   final HistoryDay day;
@@ -29,6 +30,9 @@ class HistoryDaySection extends StatelessWidget {
 
   /// Transaksi dari scan struk pintar → buka Detail Struk [receiptId].
   final void Function(int receiptId) onOpenReceipt;
+
+  /// Mutasi utang manual → layar Utang.
+  final VoidCallback onOpenDebts;
 
   @override
   Widget build(BuildContext context) {
@@ -54,10 +58,31 @@ class HistoryDaySection extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxl, vertical: AppSpace.xxs),
           clip: true,
           child: Column(children: [
-            for (var i = 0; i < day.items.length; i++) _row(context, day.items[i], i < day.items.length - 1),
+            for (var i = 0; i < day.items.length; i++)
+              switch (day.items[i]) {
+                HistoryTxItem(:final tx) => _row(context, tx, i < day.items.length - 1),
+                final HistoryMovementItem m => _movementRow(m, i < day.items.length - 1),
+              },
           ]),
         ),
       ],
+    );
+  }
+
+  /// Baris netral utang/piutang: tidak bisa digeser-hapus (hapusnya lewat
+  /// Utang/struk supaya cicilan & saldo tetap konsisten).
+  Widget _movementRow(HistoryMovementItem m, bool divider) {
+    return TxRow(
+      key: ValueKey('history-move-${m.key}'),
+      title: m.title,
+      amount: m.amount,
+      kind: m.inflow ? TxRowKind.neutralIn : TxRowKind.neutralOut,
+      color: AppColors.lilac,
+      meta: m.meta,
+      amountHidden: hidden,
+      divider: divider,
+      receipt: m.receiptId != null,
+      onTap: () => m.receiptId != null ? onOpenReceipt(m.receiptId!) : onOpenDebts(),
     );
   }
 

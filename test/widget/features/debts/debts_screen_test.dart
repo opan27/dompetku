@@ -99,15 +99,15 @@ void main() {
     await openTab(tester, 'Utang');
     await tapVisible(tester, find.byType(BrutalDashedButton));
     expect(find.text('Catat utang baru'), findsWidgets);
-    await tester.tap(inSheet(find.text('Simpan')));
-    await tester.pumpAndSettle();
+    await tapVisible(tester, inSheet(find.text('Simpan')));
     expect(find.text('Nama orangnya belum diisi.'), findsOneWidget);
     await tester.enterText(fieldOf('Nama orang'), 'Dodi');
     await tester.enterText(fieldOf('Nominal utang'), '25000');
     await tester.enterText(fieldOf('Catatan (boleh kosong)'), 'Kopi');
-    await tester.ensureVisible(inSheet(find.text('Simpan')));
-    await tester.tap(inSheet(find.text('Simpan')));
+    // Form makin panjang (pilihan dompet v6): gulir isi sheet ke bawah.
+    await tester.drag(inSheet(find.byType(SingleChildScrollView)).first, const Offset(0, -600));
     await tester.pumpAndSettle();
+    await tapVisible(tester, inSheet(find.text('Simpan')));
     final d = await debtOf(c, 'Dodi');
     expect(d.debt.direction, DebtDirection.iOwe);
     expect((d.debt.amount, d.debt.note, d.debt.dueDate), (25000, 'Kopi', null));
@@ -150,5 +150,39 @@ void main() {
     await tester.pumpAndSettle();
     expect((await debtOf(c, 'Andi')).debt.paid, 50000);
     expect(find.byTooltip(label), findsOneWidget);
+  });
+
+  testWidgets('v6: piutang dari dompet BCA → saldo turun; cicilan masuk ke dompet', (tester) async {
+    final c = await pumpDebts(tester);
+    Future<int> bcaBalance() async =>
+        (await c.read(walletRepositoryProvider).watchWallets().first).singleWhere((w) => w.id == 2).balance;
+    final before = await bcaBalance();
+
+    await tapVisible(tester, find.byType(BrutalDashedButton));
+    expect(inSheet(find.text('Uang keluar dari dompet')), findsOneWidget);
+    // Bawaan "Tidak dari dompet" (perilaku lama).
+    final none = tester.widget<BrutalChip>(find.byKey(const Key('debt-wallet-none')));
+    expect(none.selected, isTrue);
+    await tester.enterText(fieldOf('Nama orang'), 'Andi');
+    await tester.enterText(fieldOf('Nominal utang'), '100000');
+    await tapVisible(tester, find.byKey(const Key('debt-wallet-2')));
+    await tapVisible(tester, inSheet(find.text('Simpan')));
+    final d = await debtOf(c, 'Andi');
+    expect(d.debt.walletId, 2);
+    expect(await bcaBalance(), before - 100000);
+    await tester.pump(const Duration(seconds: 3));
+
+    // Utang ber-dompet: cicilan dari sheet kartu, bawaan dompet utangnya.
+    await c.read(debtRepositoryProvider).add(
+        person: 'Bagas', direction: DebtDirection.iOwe, amount: 100000, walletId: 2);
+    expect(await bcaBalance(), before);
+    await openTab(tester, 'Utang (');
+    await tapVisible(tester, buttonLabeled('Catat cicilan ke Bagas'));
+    expect(inSheet(find.text('Bayar dari dompet')), findsOneWidget);
+    expect(tester.widget<BrutalChip>(inSheet(find.byKey(const Key('debt-wallet-2')))).selected, isTrue);
+    await tester.enterText(fieldOf('Nominal cicilan'), '40000');
+    await tapVisible(tester, inSheet(find.text('Simpan')));
+    expect(await bcaBalance(), before - 40000);
+    await tester.pump(const Duration(seconds: 3));
   });
 }

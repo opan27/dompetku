@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/providers.dart' show ReceiptDetail;
-import '../receipt_review_controller.dart' show receiptHasTime;
 import 'review_top.dart' show receiptMeta;
 
 /// Kartu kertas struk (font mono, sedikit miring, bawah bergerigi): toko,
@@ -30,7 +29,7 @@ class ReceiptPaper extends StatelessWidget {
             Text(merchant.isEmpty ? 'Struk belanja' : merchant, style: AppText.titleSmall, textAlign: TextAlign.center),
             const SizedBox(height: AppSpace.xxs),
             Text(
-              receiptMeta(at, hasTime: receiptHasTime(at), method: r.paymentMethod, methodPrefix: 'dibayar '),
+              receiptMeta(at, hasTime: r.hasTime, method: r.paymentMethod, methodPrefix: 'dibayar '),
               style: AppText.receiptMonoMuted,
               textAlign: TextAlign.center,
             ),

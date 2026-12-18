@@ -199,7 +199,8 @@ void main() {
         amount: 100000,
         paid: paid,
         note: '',
-        dueDate: due));
+        dueDate: due,
+        createdAt: DateTime(2026)));
 
     test('tanpa tanggal → null & tidak dekat', () {
       expect(debt(null).daysUntilDue(d), isNull);
@@ -367,7 +368,7 @@ void main() {
       final ws = await db.select(db.wallets).get();
       expect(ws.map((w) => w.id), [1, 2, 3, 4]);
       expect((await db.select(db.categories).get()).map((c) => c.id),
-          [1, 2, 3, 4, 5, 6, 7, 8]);
+          [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     });
 
     test('exportSnapshot menulis salinan DB yang bisa dibuka', () async {

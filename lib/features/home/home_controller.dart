@@ -164,6 +164,7 @@ String shortWhen(DateTime date, DateTime today) {
 }
 
 /// [when] = format waktu di meta; default [shortWhen] (Riwayat pakai jam saja).
+/// String kosong = tanpa waktu (mis. struk tanpa jam).
 HomeTxItem homeTxItemOf(TxView v, DateTime today, {String Function(DateTime date)? when}) {
   final t = v.tx;
   final kind = switch (t.type) {
@@ -176,7 +177,7 @@ HomeTxItem homeTxItemOf(TxView v, DateTime today, {String Function(DateTime date
   return HomeTxItem(
     id: t.id,
     title: t.note.isNotEmpty ? t.note : fallback,
-    meta: '$wallet · ${when?.call(t.date) ?? shortWhen(t.date, today)}',
+    meta: [wallet, when?.call(t.date) ?? shortWhen(t.date, today)].where((s) => s.isNotEmpty).join(' · '),
     kind: kind,
     color: v.category != null ? colorFromHex(v.category!.color) : AppColors.sky,
     auto: t.source == TxSource.auto,

@@ -62,6 +62,7 @@ class ReceiptDraft {
     this.id,
     this.merchant = '',
     required this.purchasedAt,
+    this.hasTime = true,
     required this.walletId,
     this.paymentMethod,
     required this.items,
@@ -78,6 +79,10 @@ class ReceiptDraft {
   int? id;
   String merchant;
   DateTime purchasedAt;
+
+  /// Jam di [purchasedAt] bermakna (terbaca/diisi). false = hanya tanggal,
+  /// jam tidak ditampilkan.
+  bool hasTime;
   int walletId;
   String? paymentMethod;
   List<ReceiptItemDraft> items;
@@ -111,6 +116,7 @@ class ReceiptDraft {
         id: id,
         merchant: merchant,
         purchasedAt: purchasedAt,
+        hasTime: hasTime,
         walletId: walletId,
         paymentMethod: paymentMethod,
         items: [for (final i in items) i.copy()],

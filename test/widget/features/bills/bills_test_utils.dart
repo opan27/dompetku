@@ -66,6 +66,9 @@ final mainScrollable = find.byWidgetPredicate((w) => w is Scrollable && w.axisDi
 /// Gulir sampai [f] terlihat lalu ketuk.
 Future<void> tapVisible(WidgetTester tester, Finder f) async {
   if (f.evaluate().isEmpty) await tester.scrollUntilVisible(f, 200, scrollable: mainScrollable);
+  // Field yang masih fokus menarik gulir balik ke dirinya; lepas fokus dulu.
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
   await tester.ensureVisible(f.first);
   await tester.pumpAndSettle();
   await tester.tap(f.first);

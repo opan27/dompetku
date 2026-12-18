@@ -10,12 +10,20 @@ class WalletRepository {
 
   /// Dompet beserta saldo, urut id.
   /// Saldo = initialBalance + Σ income − Σ expense − Σ transfer keluar
-  /// + Σ transfer masuk (PRD §5).
+  /// + Σ transfer masuk (PRD §5) + mutasi utang/piutang ber-dompet (v6):
+  /// − piutang dibuat + cicilan piutang diterima + utang dibuat − cicilan
+  /// utang dibayar. Mutasi utang bukan pemasukan/pengeluaran (tidak masuk
+  /// statistik/budget), hanya saldo.
+  ///
+  /// Satu-satunya rumus saldo di aplikasi: total saldo, utang paylater,
+  /// uang bebas & sisa limit semua turunan dari sini.
   Stream<List<WalletWithBalance>> watchWallets({bool includeArchived = false}) {
     final where = includeArchived ? '' : 'WHERE w.archived = 0';
     final income = TxType.income.index;
     final outgoing = '${TxType.expense.index}, ${TxType.transfer.index}';
     final transfer = TxType.transfer.index;
+    final theyOweMe = DebtDirection.theyOweMe.index;
+    final iOwe = DebtDirection.iOwe.index;
     return _db
         .customSelect(
           '''
@@ -27,10 +35,22 @@ class WalletRepository {
             WHERE t.wallet_id = w.id AND t.type IN ($outgoing)), 0)
         + COALESCE((SELECT SUM(amount) FROM transactions t
             WHERE t.to_wallet_id = w.id AND t.type = $transfer), 0)
+        + COALESCE((SELECT SUM(CASE d.direction
+              WHEN $iOwe THEN d.amount WHEN $theyOweMe THEN -d.amount END)
+            FROM debts d WHERE d.wallet_id = w.id), 0)
+        + COALESCE((SELECT SUM(CASE d.direction
+              WHEN $theyOweMe THEN p.amount WHEN $iOwe THEN -p.amount END)
+            FROM debt_payments p JOIN debts d ON d.id = p.debt_id
+            WHERE p.wallet_id = w.id), 0)
         AS balance
       FROM wallets w $where ORDER BY w.id
       ''',
-          readsFrom: {_db.wallets, _db.transactions},
+          readsFrom: {
+            _db.wallets,
+            _db.transactions,
+            _db.debts,
+            _db.debtPayments,
+          },
         )
         .watch()
         .map((rows) => rows
@@ -125,8 +145,8 @@ class WalletRepository {
       (_db.update(_db.wallets)..where((w) => w.id.equals(id)))
           .write(WalletsCompanion(archived: Value(archived)));
 
-  /// True jika dompet dipakai transaksi (asal/tujuan), tagihan rutin, atau
-  /// struk.
+  /// True jika dompet dipakai transaksi (asal/tujuan), tagihan rutin,
+  /// struk, utang/piutang, atau cicilan utang.
   Future<bool> isInUse(int id) async {
     final tx = await (_db.selectOnly(_db.transactions)
           ..addColumns([_db.transactions.id])
@@ -147,7 +167,20 @@ class WalletRepository {
           ..where(_db.receipts.walletId.equals(id))
           ..limit(1))
         .getSingleOrNull();
-    return receipt != null;
+    if (receipt != null) return true;
+    // Utang/piutang & cicilan ber-dompet (v6) ikut membentuk saldo.
+    final debt = await (_db.selectOnly(_db.debts)
+          ..addColumns([_db.debts.id])
+          ..where(_db.debts.walletId.equals(id))
+          ..limit(1))
+        .getSingleOrNull();
+    if (debt != null) return true;
+    final payment = await (_db.selectOnly(_db.debtPayments)
+          ..addColumns([_db.debtPayments.id])
+          ..where(_db.debtPayments.walletId.equals(id))
+          ..limit(1))
+        .getSingleOrNull();
+    return payment != null;
   }
 
   /// Hapus permanen. Lempar [WalletInUseException] jika dompet masih

@@ -62,7 +62,7 @@ void main() {
       expect(o.items.last.overspent, 50000);
 
       // Kategori pengeluaran tanpa budget (Kuota, Belanja); pemasukan tidak ikut.
-      expect(o.unbudgeted.map((c) => c.category.name), ['Kuota', 'Belanja']);
+      expect(o.unbudgeted.map((c) => c.category.name), ['Kuota', 'Belanja', 'Kebutuhan rumah', 'Lainnya']);
       expect(o.unbudgeted.every((c) => c.total == 0), isTrue);
 
       expect(o.totalLimit, 400000);
@@ -82,7 +82,7 @@ void main() {
       await spend(makanId, 12000, DateTime(2026, 3, 5));
       final o = await budgets.watchOverview('2026-03', today: () => today).first;
       expect(o.isEmpty, isTrue);
-      expect(o.unbudgeted, hasLength(6));
+      expect(o.unbudgeted, hasLength(8));
       expect(o.unbudgeted.first.total, 12000);
       expect(o.totalLimit, 0);
       expect(o.hasJebol, isFalse);
