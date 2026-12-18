@@ -27,4 +27,14 @@ void main() {
       expect(rupiah(-10000000000), '−Rp 10.000.000.000');
     });
   });
+
+  group('ribuan (kertas struk, tanpa Rp)', () {
+    test('titik ribuan, tanda minus/plus', () {
+      expect(ribuan(0), '0');
+      expect(ribuan(10500), '10.500');
+      expect(ribuan(-2000), '−2.000');
+      expect(ribuan(9743, sign: true), '+9.743');
+      expect(ribuan(0, sign: true), '0');
+    });
+  });
 }

@@ -56,7 +56,14 @@ enum BrutalIcons {
 
   // Sumber foto scan struk.
   camera('M3 8h4l2-3h6l2 3h4v12H3zM12 10a3.5 3.5 0 1 0 0.01 0z'),
-  image('M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01');
+  image('M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01'),
+
+  // Scan struk pintar (docs/design/13-review-struk.html, 14-detail-struk.html).
+  receipt('M6 2h12v20l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 22zM9 7h6M9 11h6M9 15h4'),
+  edit('M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'),
+  check('M5 12.5l4.5 4.5L19 7.5'),
+  warning('M12 8v5M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'),
+  photo('M3 6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM9 7a2 2 0 1 0 0.01 0zM21 15l-5-5L5 21');
 
   const BrutalIcons(this.path);
   final String path;

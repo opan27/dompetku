@@ -36,6 +36,25 @@ class InvalidInputException extends DataException {
   const InvalidInputException(super.message);
 }
 
+/// Transaksi/piutang bagian dari struk (`receiptId` terisi) → hanya boleh
+/// diubah/dihapus lewat modul struk supaya total struk tetap konsisten.
+class ReceiptLinkedException extends InvalidInputException {
+  const ReceiptLinkedException(super.message, {required this.receiptId});
+
+  /// Pesan untuk transaksi bagian dari struk.
+  const ReceiptLinkedException.transaction(int receiptId)
+      : this('Transaksi ini bagian dari struk. Ubah atau hapus lewat '
+            'struknya ya.', receiptId: receiptId);
+
+  /// Pesan untuk piutang hasil split struk.
+  const ReceiptLinkedException.debt(int receiptId)
+      : this('Piutang ini dari struk. Ubah atau hapus lewat struknya ya.',
+            receiptId: receiptId);
+
+  /// Id struk asal, untuk membuka Detail Struk.
+  final int receiptId;
+}
+
 // ─── Dompet ──────────────────────────────────────────────────────────────
 
 /// Dompet beserta saldo terhitung (PRD §5).

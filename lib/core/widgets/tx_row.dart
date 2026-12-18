@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../tokens.dart';
 import '../utils/format.dart';
 import 'brutal_box.dart';
+import 'brutal_icon.dart';
 import 'count_up_rupiah.dart' show hiddenRupiah;
 import 'dashed_divider.dart';
 
@@ -36,6 +37,7 @@ class TxRow extends StatelessWidget {
     this.onTap,
     this.semanticLabel,
     this.amountHidden = false,
+    this.receipt = false,
   });
 
   /// Nama transaksi / kategori, mis. "Makan siang".
@@ -74,6 +76,9 @@ class TxRow extends StatelessWidget {
   /// `true` = nominal diganti [hiddenRupiah] (saldo disembunyikan), juga bagi pembaca layar.
   final bool amountHidden;
 
+  /// `true` = ada struk tersimpan (ikon struk kecil di baris meta).
+  final bool receipt;
+
   /// Inisial 2 huruf: "Makan siang" → "MS", "Makan" → "MA".
   static String initialsOf(String text) {
     final words = text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
@@ -97,6 +102,7 @@ class TxRow extends StatelessWidget {
       '${kind.spoken} ${amountHidden ? 'nominal disembunyikan' : rupiah(amount.abs())}',
       if (meta != null && meta!.isNotEmpty) meta!.replaceAll(' · ', ', '),
       if (_badge == 'AUTO') 'dicatat otomatis' else if (_badge == 'OCR') 'dari scan struk' else if (_badge != null) _badge!,
+      if (receipt) 'ada struk, ketuk buat lihat detail struk',
     ];
     return parts.join(', ');
   }
@@ -164,7 +170,7 @@ class TxRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(title, style: AppText.body, maxLines: 1, overflow: TextOverflow.ellipsis),
-        if (meta != null || _badge != null) ...[
+        if (meta != null || _badge != null || receipt) ...[
           const SizedBox(height: AppSpace.line),
           Row(
             children: [
@@ -180,6 +186,13 @@ class TxRow extends StatelessWidget {
                   padding: AppSpace.badgeMini,
                   child: Text(_badge!, style: AppText.badgeMini),
                 ),
+              if (receipt) ...[
+                const SizedBox(width: AppSpace.sm),
+                Semantics(
+                  label: 'Ada struk',
+                  child: const BrutalIcon(BrutalIcons.receipt, size: AppSize.iconChip, key: Key('tx-receipt-icon')),
+                ),
+              ],
             ],
           ),
         ],

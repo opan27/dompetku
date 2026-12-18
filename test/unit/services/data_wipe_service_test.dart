@@ -1,12 +1,14 @@
 // "Hapus semua data" (Q3-5): semua langkah dipanggil berurutan (notif →
 // pengingat → DB → secure storage → file), satu gagal tidak menghentikan
 // yang lain, DB kembali seperti instalasi baru, PIN hilang.
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dompetku/data/database.dart';
 import 'package:dompetku/data/providers.dart';
 import 'package:dompetku/services/data_wipe_service.dart';
 import 'package:dompetku/services/notif/notif_listener_service.dart';
+import 'package:dompetku/services/ocr/receipt_photo_store.dart';
 import 'package:dompetku/services/pin_service.dart';
 import 'package:dompetku/services/reminders/reminder_service.dart';
 import 'package:dompetku/services/temp_files.dart';
@@ -182,6 +184,53 @@ void main() {
     expect(await pin.hasPin(), isTrue);
     expect((await pin.verify('123456')).isOk, isTrue);
     db = AppDatabase(NativeDatabase.memory()); // untuk tearDown
+  });
+
+  group('folder foto struk (T-45d)', () {
+    late Directory root;
+    late ReceiptPhotoStore photos;
+
+    setUp(() {
+      root = Directory.systemTemp.createTempSync('wipe_receipts_test_');
+      photos = ReceiptPhotoStore(documentsDir: () async => root);
+    });
+
+    tearDown(() => root.deleteSync(recursive: true));
+
+    DataWipeService withPhotos() => DataWipeService(
+          notif: notif,
+          clearNotif: notif.clearAll,
+          reminders: reminders,
+          database: () => db,
+          secureStore: store,
+          pin: pin,
+          tempFiles: _Files(),
+          photoStore: photos,
+        );
+
+    test('folder receipts/ beserta isinya dihapus, file dokumen lain tidak', () async {
+      final dir = await photos.directory();
+      File('${dir.path}/1.jpg').writeAsStringSync('foto');
+      Directory('${dir.path}/sub').createSync();
+      final other = File('${root.path}/dompetku.sqlite')..writeAsStringSync('db');
+      expect(await withPhotos().wipeAll(), isEmpty);
+      expect(dir.existsSync(), isFalse);
+      expect(other.existsSync(), isTrue);
+      expect(_log, containsAllInOrder(['secure.deleteAll', 'files.sweep', 'files.restoreLeftovers']));
+    });
+
+    test('folder belum ada → tetap beres', () async {
+      expect(await withPhotos().wipeAll(), isEmpty);
+    });
+
+    test('DB gagal → foto struk TIDAK dihapus', () async {
+      final dir = await photos.directory();
+      final f = File('${dir.path}/1.jpg')..writeAsStringSync('foto');
+      await db.close();
+      expect(await withPhotos().wipeAll(), {WipeStep.database});
+      expect(f.existsSync(), isTrue);
+      db = AppDatabase(NativeDatabase.memory()); // untuk tearDown
+    });
   });
 
   group('langkah capture (clipboard & Share, QA T-39 S6)', () {

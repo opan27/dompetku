@@ -21,14 +21,16 @@ class FakeBackupService implements BackupService {
   bool canEncrypt;
 
   final createCalls = <String?>[];
+  final photoCalls = <bool>[];
   final restoreCalls = <String?>[];
   BackupInspection inspection = const BackupInspection(encrypted: false, schemaVersion: 3);
   BackupException? inspectError;
   String correctPassword = 'rahasia1';
 
   @override
-  Future<BackupFile> createBackup({String? password}) async {
+  Future<BackupFile> createBackup({String? password, bool includePhotos = false}) async {
     createCalls.add(password);
+    photoCalls.add(includePhotos);
     return BackupFile(
       path: '/cache/b.dompetku',
       fileName: 'b.dompetku',
@@ -75,6 +77,11 @@ void main() {
         ],
       );
 
+  Finder toggle(String label) =>
+      find.byWidgetPredicate((w) => w is BrutalToggle && w.semanticLabel == label);
+  final passwordToggle = toggle(BackupOptionsSection.passwordLabel);
+  final photosToggle = toggle(BackupOptionsSection.photosLabel);
+
   BrutalButton button(WidgetTester tester, String label) =>
       tester.widget<BrutalButton>(find.widgetWithText(BrutalButton, label));
 
@@ -108,7 +115,7 @@ void main() {
   testWidgets('password: harus sama & minimal 6 karakter', (tester) async {
     await pump(tester);
     expect(find.widgetWithText(BrutalTextField, 'Password backup'), findsNothing);
-    await tester.tap(find.byType(BrutalToggle));
+    await tester.tap(passwordToggle);
     await tester.pumpAndSettle();
 
     await typeInto(tester, 'Password backup', 'rahasia1');
@@ -124,11 +131,52 @@ void main() {
     expect(service.createCalls, ['rahasia1']);
   });
 
+  testWidgets('sakelar "Sertakan foto struk": default mati, nyala → foto ikut backup', (tester) async {
+    await pump(tester);
+    expect(find.text('Sertakan foto struk'), findsOneWidget);
+    expect(tester.widget<BrutalToggle>(photosToggle).value, isFalse);
+    expect(tester.getSemantics(photosToggle), matchesSemantics(
+      label: BackupOptionsSection.photosLabel,
+      isToggled: false,
+      hasToggledState: true,
+      isEnabled: true,
+      hasEnabledState: true,
+      hasTapAction: true,
+    ));
+
+    await tester.tap(find.text('Buat backup'));
+    await tester.pumpAndSettle();
+    expect(service.photoCalls, [false]);
+
+    await tester.tap(photosToggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<BrutalToggle>(photosToggle).value, isTrue);
+    await tester.tap(find.text('Buat backup'));
+    await tester.pumpAndSettle();
+    expect(service.photoCalls, [false, true]);
+    expect(service.createCalls, [null, null]);
+  });
+
+  testWidgets('foto struk + password bisa dipakai bersamaan', (tester) async {
+    await pump(tester);
+    await tester.tap(photosToggle);
+    await tester.tap(passwordToggle);
+    await tester.pumpAndSettle();
+    await typeInto(tester, 'Password backup', 'rahasia1');
+    await typeInto(tester, 'Ulangi password', 'rahasia1');
+    await tester.tap(find.text('Buat backup'));
+    await tester.pumpAndSettle();
+    expect(service.createCalls, ['rahasia1']);
+    expect(service.photoCalls, [true]);
+  });
+
   testWidgets('enkripsi tidak tersedia → sakelar password disembunyikan', (tester) async {
     service.canEncrypt = false;
     await pump(tester);
-    expect(find.byType(BrutalToggle), findsNothing);
+    expect(passwordToggle, findsNothing);
     expect(find.text('Kunci pakai password'), findsNothing);
+    // Sakelar foto struk tetap ada (tidak butuh enkripsi).
+    expect(photosToggle, findsOneWidget);
     await tester.tap(find.text('Buat backup'));
     await tester.pumpAndSettle();
     expect(service.createCalls, [null]);
@@ -204,7 +252,8 @@ void main() {
     await pumpApp(tester, const BackupScreen(), size: const Size(390, 1400));
     expect(button(tester, 'Buat backup').onPressed, isNotNull);
     expect(button(tester, 'Pulihkan dari file').onPressed, isNotNull);
-    expect(tester.widget<BrutalToggle>(find.byType(BrutalToggle)).onChanged, isNotNull);
+    expect(tester.widget<BrutalToggle>(passwordToggle).onChanged, isNotNull);
+    expect(tester.widget<BrutalToggle>(photosToggle).onChanged, isNotNull);
     expect(find.textContaining('belum aktif'), findsNothing);
     expect(find.textContaining('Belum tersedia'), findsNothing);
   });
@@ -222,7 +271,30 @@ void main() {
     await pump(tester);
     expectMinTouch(tester, find.widgetWithText(BrutalButton, 'Buat backup'));
     expectMinTouch(tester, find.widgetWithText(BrutalButton, 'Pulihkan dari file'));
-    expectMinTouch(tester, find.byType(BrutalToggle));
+    expectMinTouch(tester, passwordToggle);
+    expectMinTouch(tester, photosToggle);
     expect(AppSize.minTouch, 44);
   });
+
+  for (final size in const [Size(360, 640), Size(412, 915)]) {
+    testWidgets('${size.width.toInt()}×${size.height.toInt()} teks 1.15: dua sakelar nyala tanpa overflow',
+        (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.15;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(tester, const BackupScreen(), size: size, overrides: [
+        backupServiceProvider.overrideWithValue(service),
+        shareGatewayProvider.overrideWithValue(share),
+        filePickerGatewayProvider.overrideWithValue(picker),
+      ]);
+      await tester.tap(photosToggle);
+      await tester.tap(passwordToggle);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      // Sakelar foto tidak keluar dari layar di kanan.
+      expect(tester.getRect(photosToggle).right, lessThanOrEqualTo(size.width));
+      await tester.scrollUntilVisible(find.text('Pulihkan dari file'), 200,
+          scrollable: find.byType(Scrollable).first);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

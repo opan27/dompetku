@@ -16,6 +16,7 @@ import 'repositories/category_repository.dart';
 import 'repositories/debt_repository.dart';
 import 'repositories/goal_repository.dart';
 import 'repositories/notif_repository.dart';
+import 'repositories/receipt_repository.dart';
 import 'repositories/recurring_bill_repository.dart';
 import 'repositories/settings_repository.dart';
 import 'repositories/transaction_repository.dart';
@@ -30,6 +31,7 @@ export 'repositories/category_repository.dart';
 export 'repositories/debt_repository.dart';
 export 'repositories/goal_repository.dart';
 export 'repositories/notif_repository.dart';
+export 'repositories/receipt_repository.dart';
 export 'repositories/recurring_bill_repository.dart';
 export 'repositories/settings_repository.dart';
 export 'repositories/transaction_repository.dart';
@@ -418,3 +420,18 @@ final hideBalanceProvider = StreamProvider<bool>((ref) => ref
 /// Nama panggilan (null jika belum onboarding).
 final nicknameProvider = StreamProvider<String?>((ref) =>
     ref.watch(settingsRepositoryProvider).watchString(SettingKeys.nickname));
+
+// ─── Scan struk pintar (T-45) ────────────────────────────────────────────
+
+final receiptRepositoryProvider = Provider((ref) => ReceiptRepository(
+    ref.watch(dbProvider),
+    clock: ref.watch(clockProvider)));
+
+/// Detail struk (realtime); null jika struk sudah dihapus.
+final receiptDetailProvider =
+    StreamProvider.autoDispose.family<ReceiptDetail?, int>((ref, id) =>
+        ref.watch(receiptRepositoryProvider).watchReceiptDetail(id));
+
+/// Nama orang di piutang untuk chip "untuk <nama>" (terbaru dulu).
+final debtorNamesProvider = StreamProvider.autoDispose<List<String>>(
+    (ref) => ref.watch(receiptRepositoryProvider).watchDebtorNames());

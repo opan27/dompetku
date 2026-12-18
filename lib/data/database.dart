@@ -53,6 +53,7 @@ class Categories extends Table {
 @TableIndex(name: 'idx_transactions_date', columns: {#date})
 @TableIndex(name: 'idx_transactions_wallet_id', columns: {#walletId})
 @TableIndex(name: 'idx_transactions_category_id', columns: {#categoryId})
+@TableIndex(name: 'idx_transactions_receipt_id', columns: {#receiptId})
 class Transactions extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get type => intEnum<TxType>()();
@@ -71,6 +72,12 @@ class Transactions extends Table {
   DateTimeColumn get date => dateTime()();
   IntColumn get source => intEnum<TxSource>().withDefault(const Constant(0))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// Struk asal (v5); null = bukan dari scan struk pintar. Kolom terakhir
+  /// supaya sama dengan hasil `ADD COLUMN` di migrasi.
+  IntColumn get receiptId => integer()
+      .nullable()
+      .references(Receipts, #id, onDelete: KeyAction.setNull)();
 }
 
 class Budgets extends Table {
@@ -93,6 +100,7 @@ class Goals extends Table {
   DateTimeColumn get deadline => dateTime().nullable()();
 }
 
+@TableIndex(name: 'idx_debts_receipt_id', columns: {#receiptId})
 class Debts extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get person => text()();
@@ -101,6 +109,11 @@ class Debts extends Table {
   IntColumn get paid => integer().withDefault(const Constant(0))();
   TextColumn get note => text().withDefault(const Constant(''))();
   DateTimeColumn get dueDate => dateTime().nullable()();
+
+  /// Struk asal piutang split (v5); null = dicatat manual.
+  IntColumn get receiptId => integer()
+      .nullable()
+      .references(Receipts, #id, onDelete: KeyAction.setNull)();
 }
 
 /// Riwayat setoran ke target tabungan (v2).
@@ -203,6 +216,62 @@ class NotifRecords extends Table {
   DateTimeColumn get postedAt => dateTime()();
 }
 
+/// Struk hasil scan pintar (v5). Nominal int rupiah.
+/// `subtotal` = Σ lineTotal item tercentang, `total` = total dicatat
+/// (subtotal − discount + tax + adjustment), `receiptTotal` = TOTAL tertulis
+/// di struk (null jika tak terbaca).
+class Receipts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get merchant => text().withDefault(const Constant(''))();
+  DateTimeColumn get purchasedAt => dateTime()();
+  IntColumn get walletId => integer().references(Wallets, #id)();
+  TextColumn get paymentMethod => text().nullable()();
+  IntColumn get subtotal => integer()();
+  IntColumn get discount => integer().withDefault(const Constant(0))();
+  IntColumn get tax => integer().withDefault(const Constant(0))();
+
+  /// PPN sudah termasuk harga → [tax] hanya tampilan, tidak dihitung.
+  BoolColumn get taxIncluded => boolean().withDefault(const Constant(false))();
+  IntColumn get total => integer()();
+  IntColumn get receiptTotal => integer().nullable()();
+  IntColumn get adjustment => integer().withDefault(const Constant(0))();
+  TextColumn get photoPath => text().nullable()();
+  TextColumn get rawText => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// Baris item struk (v5). `personName` null = untuk Saya; selain itu
+/// bagiannya jadi piutang ke orang tsb.
+@TableIndex(name: 'idx_receipt_items_receipt_id', columns: {#receiptId})
+class ReceiptItems extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get receiptId =>
+      integer().references(Receipts, #id, onDelete: KeyAction.cascade)();
+  TextColumn get name => text()();
+  IntColumn get qty => integer().withDefault(const Constant(1))();
+  IntColumn get unitPrice => integer()();
+  IntColumn get lineTotal => integer()();
+  IntColumn get categoryId => integer()
+      .nullable()
+      .references(Categories, #id, onDelete: KeyAction.setNull)();
+  TextColumn get personName => text().nullable()();
+  BoolColumn get included => boolean().withDefault(const Constant(true))();
+  BoolColumn get lowConfidence =>
+      boolean().withDefault(const Constant(false))();
+}
+
+/// Memori koreksi kategori: nama item ternormalisasi → kategori terakhir
+/// yang dipakai (v5).
+class ItemCategoryMemory extends Table {
+  TextColumn get normalizedName => text()();
+  IntColumn get categoryId =>
+      integer().references(Categories, #id, onDelete: KeyAction.cascade)();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {normalizedName};
+}
+
 // ─── Database ────────────────────────────────────────────────────────────
 @DriftDatabase(tables: [
   Wallets,
@@ -218,6 +287,9 @@ class NotifRecords extends Table {
   NotifSources,
   NotifDrafts,
   NotifRecords,
+  Receipts,
+  ReceiptItems,
+  ItemCategoryMemory,
 ])
 class AppDatabase extends _$AppDatabase {
   /// [executor] opsional, untuk test (mis. `NativeDatabase.memory()`).
@@ -233,7 +305,7 @@ class AppDatabase extends _$AppDatabase {
             ));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -253,6 +325,7 @@ class AppDatabase extends _$AppDatabase {
               if (from < 2) await _migrateToV2(m);
               if (from < 3) await _migrateToV3(m);
               if (from < 4) await _migrateToV4(m);
+              if (from < 5) await _migrateToV5(m);
               await _migrationHook('foreign_key_check');
               final broken =
                   await customSelect('PRAGMA foreign_key_check').get();
@@ -319,8 +392,13 @@ class AppDatabase extends _$AppDatabase {
     // dibuat lewat repository; dibuang supaya rebuild tidak gagal.
     await customStatement('DELETE FROM transactions WHERE amount <= 0');
     await _migrationHook('v3:delete');
-    // alterTable menyalin data & membuat ulang index transaksi.
-    await m.alterTable(TableMigration(transactions));
+    // alterTable menyalin data & membuat ulang index transaksi. Tabel
+    // dibangun dengan definisi terbaru, jadi kolom yang baru ada di versi
+    // berikutnya (receipt_id, v5) diisi NULL bila belum ada di tabel lama.
+    final hasReceiptId = await _hasColumn('transactions', 'receipt_id');
+    await m.alterTable(TableMigration(transactions, newColumns: [
+      if (!hasReceiptId) transactions.receiptId,
+    ]));
     await _migrationHook('v3:rebuild');
   }
 
@@ -347,6 +425,34 @@ class AppDatabase extends _$AppDatabase {
         await m.createIndex(index);
       }
     }
+  }
+
+  /// v4 → v5: scan struk pintar — tabel `receipts`, `receipt_items`,
+  /// `item_category_memory` dan kolom `receipt_id` (nullable, FK set null)
+  /// di `transactions` & `debts`. Idempoten: tabel `IF NOT EXISTS`, kolom &
+  /// index hanya ditambah jika belum ada. Baris lama bernilai NULL.
+  Future<void> _migrateToV5(Migrator m) async {
+    await m.createTable(receipts);
+    await m.createTable(receiptItems);
+    await m.createTable(itemCategoryMemory);
+    await _migrationHook('v5:tables');
+    if (!await _hasColumn('transactions', 'receipt_id')) {
+      await m.addColumn(transactions, transactions.receiptId);
+    }
+    await _migrationHook('v5:addColumn');
+    if (!await _hasColumn('debts', 'receipt_id')) {
+      await m.addColumn(debts, debts.receiptId);
+    }
+    for (final index in [
+      idxTransactionsReceiptId,
+      idxDebtsReceiptId,
+      idxReceiptItemsReceiptId,
+    ]) {
+      if (!await _exists('index', index.entityName)) {
+        await m.createIndex(index);
+      }
+    }
+    await _migrationHook('v5:indexes');
   }
 
   Future<bool> _exists(String type, String name) async {
@@ -466,6 +572,8 @@ class AppDatabase extends _$AppDatabase {
   Future<void> resetAllData() => transaction(() async {
         // Anak dulu supaya FK tidak dilanggar.
         final ordered = <TableInfo>[
+          receiptItems,
+          itemCategoryMemory,
           notifDrafts,
           notifRecords,
           notifSources,
@@ -476,6 +584,7 @@ class AppDatabase extends _$AppDatabase {
           transactions,
           goals,
           debts,
+          receipts,
           categories,
           wallets,
           settings,

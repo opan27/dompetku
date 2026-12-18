@@ -31,6 +31,14 @@ abstract final class AppColors {
   static const chartBlue = Color(0xFF60A5FA); // progress kategori Transport (statistik)
   static const onGreen = surface; // teks di atas green (weight >= 800)
   static const decoWhite = Color(0x80FFFFFF); // lingkaran dekor WalletCard (putih 50%)
+
+  // Scan struk pintar (docs/design/13-review-struk.html, 14-detail-struk.html)
+  static const itemOff = Color(0xFFEEF0E6); // kartu item yang tidak dicentang
+  static const thumbLine = Color(0xFF9AA090); // garis isi gambar mini struk
+  static const paper = Color(0xFFFBFAF6); // kertas struk
+  static const paperMuted = Color(0xFF5C5A54); // teks sekunder di kertas struk
+  static const paperDash = Color(0xFFCFCBC0); // garis putus-putus di kertas struk
+  static const scrim = Color(0xE6111111); // latar penampil foto penuh
 }
 
 /// Tebal garis.
@@ -44,6 +52,7 @@ abstract final class AppStroke {
   static const grip = 4.0; // titik pegangan geser (ikon grip)
   static const iconBold = 3.0; // ikon tebal (mis. + di tombol tengah nav)
   static const iconMedium = 2.6; // ikon tombol cepat Beranda
+  static const lowConfidence = 3.0; // garis bawah oranye harga item "CEK"
 }
 
 /// Offset bayangan keras (blur 0, warna ink).
@@ -94,6 +103,11 @@ abstract final class AppRadius {
 
   // Akun (docs/design/12-akun.html)
   static const profileAvatar = 18.0; // kotak inisial kartu profil
+
+  // Scan struk (docs/design/13-review-struk.html)
+  static const receiptThumb = 8.0; // gambar mini struk di kartu kuning
+  static const receiptCheck = 8.0; // kotak centang item
+  static const receiptBannerButton = 10.0; // tombol di banner selisih
 }
 
 /// Jarak & padding.
@@ -136,6 +150,16 @@ abstract final class AppSpace {
   static const introBubbleTop = 8.0; // balon "Halo! Aku Dompi" dari atas area Dompi
   static const introDompiTop = 40.0; // Dompi turun di bawah balon
   static const nicknameBubbleLift = 30.0; // balon "Yuk kenalan!" naik dari dasar Dompi
+
+  // Scan struk (docs/design/13-review-struk.html, 14-detail-struk.html)
+  static const receiptCard = EdgeInsets.all(12); // kartu kuning info struk
+  static const receiptItem = EdgeInsets.symmetric(horizontal: 12, vertical: 10); // kartu item & banner
+  static const receiptThumb = EdgeInsets.all(6); // isi gambar mini struk
+  static const receiptChip = EdgeInsets.symmetric(horizontal: 10); // chip kategori / orang
+  static const receiptBottom = EdgeInsets.fromLTRB(24, 12, 24, 20); // bar bawah Simpan
+  static const receiptPaper = EdgeInsets.fromLTRB(16, 16, 16, 22); // isi kertas struk (di atas gerigi)
+  static const receiptRecorded = EdgeInsets.symmetric(horizontal: 14, vertical: 2); // kartu "Dicatat sebagai"
+  static const receiptPaperRow = EdgeInsets.symmetric(vertical: 3); // baris item di kertas struk
 }
 
 /// Ukuran komponen.
@@ -300,6 +324,30 @@ abstract final class AppSize {
   static const profilePeekRight = -6.0; // Dompi mengintip keluar kartu profil (kanan)
   static const profilePeekTop = -30.0; // Dompi mengintip keluar kartu profil (atas)
   static const radioDot = 22.0; // bulatan pilihan mode periode budget
+
+  // Scan struk pintar (docs/design/13-review-struk.html, 14-detail-struk.html)
+  static const buttonCompact = 52.0; // tombol "Ubah" / "Hapus struk"
+  static const receiptThumbWidth = 52.0; // gambar mini struk
+  static const receiptThumbHeight = 64.0;
+  static const receiptThumbHead = 4.0; // tebal garis tebal (judul/total) gambar mini
+  static const receiptThumbLine = 3.0; // tebal garis isi gambar mini
+  static const receiptEditButton = 40.0; // tombol pensil di kartu kuning (area sentuh tetap 44)
+  static const receiptCheck = 26.0; // kotak centang item (area sentuh tetap 44)
+  static const receiptCheckIcon = 16.0;
+  static const receiptChip = 28.0; // chip kategori / orang di kartu item (area sentuh tetap 44)
+  static const receiptBannerButton = 36.0; // tombol banner selisih (area sentuh tetap 44)
+  static const receiptBannerIcon = 18.0;
+  static const receiptPhotoIcon = 16.0; // ikon tombol "Foto" Detail struk
+  static const receiptTeeth = 10.0; // tinggi gerigi bawah kertas struk
+  static const receiptToothWidth = 10.0; // lebar satu gerigi
+  static const receiptTiltDeg = -0.6; // kertas struk sedikit miring
+  static const receiptAmountMaxFraction = 0.42; // kolom harga maks 42% lebar kartu item
+  static const merchantMaxLength = 60; // panjang nama toko maksimal
+  static const receiptItemNameMaxLength = 60; // panjang nama item maksimal
+  static const paymentMethodMaxLength = 20; // panjang metode bayar maksimal
+  // Tinggi layar minimal agar kartu info & banner Review tetap di atas (desain);
+  // di bawah ini ikut digulir bersama daftar item.
+  static const receiptFixedTopMinHeight = 780.0;
 }
 
 /// Durasi animasi.
@@ -334,6 +382,7 @@ abstract final class AppMotion {
   static const popSettleWeight = 40.0; // porsi (%) fase mantul ke 1
   static const popFadeEnd = 0.4; // opacity penuh di 40% durasi pop
   static const disabledOpacity = 0.5; // elemen nonaktif tampil pudar
+  static const offOpacity = 0.6; // item struk yang tidak dicentang
   static const shakeOffset = 10.0; // px, simpangan goyang kotak PIN
   static const shakeCycles = 3.0; // jumlah ayunan kiri-kanan
   static const confettiCount = 18; // potongan konfeti (Tersimpan)
@@ -443,6 +492,25 @@ abstract final class AppText {
       fontFamily: family, fontSize: 15, fontWeight: FontWeight.w800, height: 1.3, color: AppColors.ink);
   static const introBubbleTitle = TextStyle(
       fontFamily: family, fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: -0.5, color: AppColors.ink);
+
+  // Scan struk pintar (docs/design/13-review-struk.html, 14-detail-struk.html)
+  static const itemName = TextStyle(
+      fontFamily: family, fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.ink); // nama item
+  static const itemAmount = TextStyle(
+      fontFamily: family, fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.ink); // harga item
+  static const itemChip = TextStyle(
+      fontFamily: family, fontSize: 11, fontWeight: FontWeight.w900, color: AppColors.ink); // chip kategori/orang
+
+  /// Font monospace sistem (offline, tanpa aset) untuk kertas struk.
+  static const monoFamily = 'monospace';
+  static const receiptMono = TextStyle(
+      fontFamily: monoFamily, fontSize: 12, fontWeight: FontWeight.w400, height: 1.4, color: AppColors.ink);
+  static const receiptMonoMuted = TextStyle(
+      fontFamily: monoFamily, fontSize: 12, fontWeight: FontWeight.w400, height: 1.4, color: AppColors.paperMuted);
+  static const receiptMonoAmount = TextStyle(
+      fontFamily: monoFamily, fontSize: 12, fontWeight: FontWeight.w600, height: 1.4, color: AppColors.ink);
+  static const receiptMonoTotal = TextStyle(
+      fontFamily: monoFamily, fontSize: 14, fontWeight: FontWeight.w700, height: 1.4, color: AppColors.ink);
 }
 
 /// Palet warna pilihan user (dompet, kategori). Urutan = urutan tampil.

@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../home/home_controller.dart' show HomeTxItem;
+import '../../receipt/receipt_flow.dart' show showReceiptLinkedSnack;
 import '../history_controller.dart';
 
 /// Satu hari: chip tanggal + total bersih, lalu kartu putih berisi [TxRow].
@@ -16,6 +17,7 @@ class HistoryDaySection extends StatelessWidget {
     required this.hidden,
     required this.onTap,
     required this.onDelete,
+    required this.onOpenReceipt,
   });
 
   final HistoryDay day;
@@ -24,6 +26,9 @@ class HistoryDaySection extends StatelessWidget {
   final bool hidden;
   final void Function(int id) onTap;
   final void Function(int id) onDelete;
+
+  /// Transaksi dari scan struk pintar → buka Detail Struk [receiptId].
+  final void Function(int receiptId) onOpenReceipt;
 
   @override
   Widget build(BuildContext context) {
@@ -62,13 +67,13 @@ class HistoryDaySection extends StatelessWidget {
       direction: DismissDirection.endToStart,
       background: const _DeleteBackground(),
       // Batal → baris kembali ke posisinya.
-      confirmDismiss: (_) => confirmHistoryDelete(context),
+      confirmDismiss: (_) => _confirm(context, it),
       onDismissed: (_) => onDelete(it.id),
       // Geser tidak terjangkau pembaca layar → aksi "Hapus" lewat dialog yang sama.
       child: Semantics(
         customSemanticsActions: {
           const CustomSemanticsAction(label: 'Hapus'): () async {
-            if (await confirmHistoryDelete(context)) onDelete(it.id);
+            if (await _confirm(context, it)) onDelete(it.id);
           },
         },
         child: TxRow(
@@ -80,11 +85,23 @@ class HistoryDaySection extends StatelessWidget {
           badge: it.badge,
           amountHidden: hidden,
           divider: divider,
-          onTap: () => onTap(it.id),
+          receipt: it.receiptId != null,
+          onTap: () => it.receiptId != null ? onOpenReceipt(it.receiptId!) : onTap(it.id),
         ),
       ),
     );
   }
+}
+
+/// Transaksi bagian dari struk tidak dihapus dari sini (total struk bisa
+/// kacau): baris kembali + snackbar "Buka struk". Selain itu dialog hapus.
+Future<bool> _confirm(BuildContext context, HomeTxItem it) async {
+  final receiptId = it.receiptId;
+  if (receiptId != null) {
+    showReceiptLinkedSnack(context, receiptId);
+    return false;
+  }
+  return confirmHistoryDelete(context);
 }
 
 /// Dialog "Hapus transaksi ini?" (Batal / Hapus). true = jadi hapus.

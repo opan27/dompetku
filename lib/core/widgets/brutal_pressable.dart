@@ -9,6 +9,7 @@ class BrutalPressable extends StatefulWidget {
     super.key,
     required this.child,
     required this.onPressed,
+    this.onLongPress,
     this.color = AppColors.surface,
     this.radius = AppRadius.button,
     this.border = AppStroke.medium,
@@ -27,6 +28,9 @@ class BrutalPressable extends StatefulWidget {
 
   /// `null` = nonaktif (tidak bisa ditekan, tampil pudar).
   final VoidCallback? onPressed;
+
+  /// Aksi tahan lama (mis. chip kategori: tahan = daftar lengkap).
+  final VoidCallback? onLongPress;
   final Color color;
   final double radius;
   final double border;
@@ -90,6 +94,7 @@ class _BrutalPressableState extends State<BrutalPressable> {
       label: widget.semanticLabel,
       excludeSemantics: widget.semanticLabel != null,
       onTap: widget.onPressed,
+      onLongPress: _enabled ? widget.onLongPress : null,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         excludeFromSemantics: true,
@@ -97,6 +102,7 @@ class _BrutalPressableState extends State<BrutalPressable> {
         onTapCancel: () => _set(false),
         onTapUp: (_) => _set(false),
         onTap: widget.onPressed,
+        onLongPress: _enabled ? widget.onLongPress : null,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minWidth: AppSize.minTouch, minHeight: AppSize.minTouch),
           // Align menjaga ukuran visual tetap, area sentuh minimal 44 px.

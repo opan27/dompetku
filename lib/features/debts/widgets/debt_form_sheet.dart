@@ -5,12 +5,16 @@ import '../../../core/theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
+import '../../receipt/receipt_flow.dart' show openReceiptLabel, receiptOpener;
 import '../debts_controller.dart';
 import 'payment_history.dart';
 
 /// Bottom sheet utang: nama orang, arah, nominal, catatan, jatuh tempo
 /// (opsional), Simpan. Mode ubah juga punya "Riwayat cicilan" (catat & hapus
 /// cicilan) dan "Hapus catatan" (dengan konfirmasi).
+///
+/// Piutang hasil split struk (`receiptId` terisi) tidak bisa diubah/dihapus
+/// di sini: isian diganti catatan + tombol "Buka struk"; cicilan tetap bisa.
 class DebtFormSheet extends ConsumerStatefulWidget {
   const DebtFormSheet({super.key, this.debt, this.direction = DebtDirection.theyOweMe});
 
@@ -92,14 +96,47 @@ class _DebtFormSheetState extends ConsumerState<DebtFormSheet> {
     );
     if (!ok || !mounted) return;
     setState(() => _busy = true);
-    await ref.read(debtsControllerProvider).delete(d.id);
-    if (mounted) Navigator.of(context).pop('Catatan ${d.person} dihapus.');
+    final error = await ref.read(debtsControllerProvider).delete(d.id);
+    if (!mounted) return;
+    if (error != null) {
+      setState(() {
+        _busy = false;
+        _error = error;
+      });
+      return;
+    }
+    Navigator.of(context).pop('Catatan ${d.person} dihapus.');
+  }
+
+  /// Tutup sheet lalu buka Detail Struk asal piutang ini.
+  void _openReceipt(int receiptId) {
+    final open = receiptOpener(context);
+    Navigator.of(context).pop();
+    open(receiptId);
   }
 
   @override
   Widget build(BuildContext context) {
     final due = _due;
     final existing = _existing;
+    final receiptId = existing?.receiptId;
+    if (existing != null && receiptId != null) {
+      return BrutalSheet(
+        title: 'Utang ${existing.person}',
+        children: [
+          BrutalNotice(
+            key: const Key('debt-receipt-notice'),
+            text: 'Piutang ini dari struk, jadi ubah atau hapusnya lewat struknya ya. '
+                'Cicilan tetap bisa dicatat di sini.',
+            icon: BrutalIcons.receipt,
+            actionLabel: openReceiptLabel,
+            onAction: () => _openReceipt(receiptId),
+          ),
+          const SizedBox(height: AppSpace.huge),
+          PaymentHistory(debtId: existing.id),
+        ],
+      );
+    }
     return BrutalSheet(
       title: existing == null ? 'Catat utang baru' : 'Utang ${existing.person}',
       children: [

@@ -1,12 +1,20 @@
 /// Format rupiah: 4250000 -> "Rp 4.250.000". Uang selalu `int`.
 String rupiah(int v, {bool sign = false}) {
+  // Nol tidak diberi tanda walau [sign] true.
+  final prefix = v < 0 ? '−' : (sign && v > 0 ? '+' : '');
+  return '${prefix}Rp ${ribuan(v.abs())}';
+}
+
+/// Angka bertitik ribuan TANPA "Rp", khusus tampilan ala kertas struk
+/// (kolom harga, "3 × 3.500"): 10500 -> "10.500", -2000 -> "−2.000".
+/// Selain itu pakai [rupiah].
+String ribuan(int v, {bool sign = false}) {
   final s = v.abs().toString().replaceAllMapped(
         RegExp(r'\B(?=(\d{3})+(?!\d))'),
         (_) => '.',
       );
-  // Nol tidak diberi tanda walau [sign] true.
   final prefix = v < 0 ? '−' : (sign && v > 0 ? '+' : '');
-  return '${prefix}Rp $s';
+  return '$prefix$s';
 }
 
 /// Nominal ringkas untuk label sempit (mis. label batang grafik Statistik):

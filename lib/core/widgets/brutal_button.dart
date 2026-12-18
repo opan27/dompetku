@@ -25,6 +25,9 @@ enum BrutalButtonSize {
   /// Dua tombol berdampingan (Tersimpan): 58, teks 16/900.
   pair(AppSize.buttonPair, AppStroke.thick, AppShadow.l, AppText.cardTitle),
   medium(AppSize.buttonMedium, AppStroke.thick, AppShadow.l, AppText.button),
+
+  /// Dua tombol aksi berdampingan (Detail struk "Ubah" / "Hapus struk"): 52, teks 15/900.
+  compact(AppSize.buttonCompact, AppStroke.thick, AppShadow.l, AppText.titleSmall),
   small(AppSize.buttonSecondary, AppStroke.medium, AppShadow.m, AppText.buttonSmall);
 
   const BrutalButtonSize(this.height, this.border, this.shadow, this.textStyle);

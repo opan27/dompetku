@@ -8,6 +8,7 @@ import '../../../core/widgets/widgets.dart';
 import '../../../data/database.dart' show Transaction;
 import '../../../data/providers.dart';
 import '../../add/add_controller.dart' show undoDelete, undoFailedMessage;
+import '../../receipt/receipt_flow.dart' show showReceiptLinkedSnack;
 import '../history_controller.dart';
 import 'history_day_section.dart';
 
@@ -61,6 +62,7 @@ class HistoryList extends ConsumerWidget {
             day: days[i],
             hidden: hidden,
             onTap: (id) => context.push(AppRoutes.edit(id)),
+            onOpenReceipt: (id) => context.push(AppRoutes.receipt(id)),
             onDelete: (id) => _delete(context, ref, id),
           );
         },
@@ -76,6 +78,10 @@ class HistoryList extends ConsumerWidget {
     final Transaction? deleted;
     try {
       deleted = await c.delete(id);
+    } on ReceiptLinkedException catch (e) {
+      // Penjaga terakhir dari repository: transaksi bagian dari struk.
+      if (context.mounted) showReceiptLinkedSnack(context, e.receiptId, message: e.message);
+      return;
     } catch (_) {
       // Controller sudah memunculkan barisnya lagi.
       _snack(messenger, 'Waduh, gagal hapus. Coba lagi ya.');

@@ -22,6 +22,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   bool _usePassword = false;
+  // Default mati tiap buka layar (file backup jadi jauh lebih besar).
+  bool _includePhotos = false;
   String? _passwordError;
 
   @override
@@ -41,7 +43,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       if (error != null) return;
       password = _password.text;
     }
-    await _controller.createAndShare(password: password);
+    await _controller.createAndShare(password: password, includePhotos: _includePhotos);
   }
 
   Future<void> _restore() async {
@@ -80,19 +82,20 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             const SizedBox(height: AppSpace.section),
             BackupIntro(lastBackup: lastBackup),
             const SizedBox(height: AppSpace.huge),
-            if (canEncrypt) ...[
-              BackupPasswordSection(
-                enabled: _usePassword,
-                onToggle: (v) => setState(() {
-                  _usePassword = v;
-                  _passwordError = null;
-                }),
-                password: _password,
-                confirm: _confirm,
-                errorText: _passwordError,
-              ),
-              const SizedBox(height: AppSpace.section),
-            ],
+            BackupOptionsSection(
+              includePhotos: _includePhotos,
+              onPhotosToggle: (v) => setState(() => _includePhotos = v),
+              showPassword: canEncrypt,
+              passwordEnabled: _usePassword,
+              onPasswordToggle: (v) => setState(() {
+                _usePassword = v;
+                _passwordError = null;
+              }),
+              password: _password,
+              confirm: _confirm,
+              errorText: _passwordError,
+            ),
+            const SizedBox(height: AppSpace.section),
             BrutalButton(
               label: busy == BackupBusy.creating ? 'Lagi bikin backup…' : 'Buat backup',
               icon: const BrutalIcon(BrutalIcons.backup, color: AppColors.onGreen),

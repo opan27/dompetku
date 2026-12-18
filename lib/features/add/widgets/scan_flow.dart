@@ -4,7 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../services/ocr/receipt_scanner.dart';
+import '../../receipt/receipt_flow.dart';
+import '../../receipt/receipt_review_controller.dart' show ReviewArgs;
 import '../add_controller.dart';
+import 'add_actions.dart' show closeAddScreen;
 
 /// Pesan kalau total struk tidak terbaca.
 const scanNoTotalMessage = 'Totalnya nggak kebaca, ketik manual ya.';
@@ -38,24 +41,44 @@ Future<ImageSource?> pickScanSource(BuildContext context) => showBrutalSheet<Ima
       ),
     );
 
-/// Alur scan struk di Catat: pilih sumber → scan → isi nominal & catatan
-/// (sumber transaksi `ocr`). Batal memilih/memotret = diam saja.
+/// Alur scan struk pintar di Catat: pilih sumber → scan (foto disimpan,
+/// struk dibaca per item) → layar Review Struk.
+/// - Simpan di Review → struk jadi transaksi per kategori, layar Catat ditutup.
+/// - "Cuma catat total aja" → nominal & catatan form Catat terisi (mode cepat).
+/// - Batal memilih/memotret atau keluar dari Review = diam saja.
+/// - OCR gagal → snackbar santai.
 Future<void> scanReceiptFlow(BuildContext context, WidgetRef ref, AddArgs args) async {
   final scanner = ref.read(receiptScannerProvider);
+  // Ditangkap dulu: dipakai membuang foto kalau layar Catat keburu ditutup.
+  final photos = ref.read(receiptPhotoStoreProvider);
   final source = await pickScanSource(context);
   if (source == null || !context.mounted) return;
-  final ReceiptScanResult? result;
+  final ScannedReceipt? scanned;
   try {
-    result = await scanner.scan(source);
+    scanned = await scanner.scanSmart(source);
   } catch (_) {
     if (context.mounted) showBrutalSnack(context, scanErrorMessage);
     return;
   }
-  if (result == null || !context.mounted) return;
-  final ok = ref.read(addControllerProvider(args).notifier).applyScan(result);
-  // Berhasil: nominal yang terisi sudah jadi tanda (tanpa snackbar yang
-  // menutupi tombol Simpan).
-  if (!ok) showBrutalSnack(context, scanNoTotalMessage);
+  if (scanned == null) return;
+  if (!context.mounted) {
+    // Foto sudah tersimpan tapi Review tidak akan dibuka → jangan jadi yatim.
+    await photos.delete(scanned.photoPath);
+    return;
+  }
+  final result = await openReceiptReview(context, ReviewArgs.scanned(scanned, defaultWalletId: args.walletId));
+  if (!context.mounted) return;
+  switch (result) {
+    case ReviewSaved():
+      closeAddScreen(context);
+    case ReviewQuick(:final scan):
+      final ok = ref.read(addControllerProvider(args).notifier).applyScan(scan);
+      // Berhasil: nominal yang terisi sudah jadi tanda (tanpa snackbar yang
+      // menutupi tombol Simpan).
+      if (!ok) showBrutalSnack(context, scanNoTotalMessage);
+    case null:
+      break;
+  }
 }
 
 /// Jalankan [scanReceiptFlow] sekali setelah form tampil (tombol cepat

@@ -71,7 +71,8 @@ class DebtRepository {
         ));
   }
 
-  /// Ubah data utang. `paid` tidak diubah lewat sini.
+  /// Ubah data utang. `paid` tidak diubah lewat sini. Lempar
+  /// [ReceiptLinkedException] jika piutang berasal dari struk.
   Future<void> update({
     required int id,
     required String person,
@@ -82,6 +83,7 @@ class DebtRepository {
   }) async {
     _check(person, amount);
     final current = await _get(id);
+    if (current != null) _guardReceipt(current);
     if (current != null && amount < current.paid) {
       throw InvalidInputException(
           'Nominal nggak boleh di bawah yang udah dibayar (${rupiah(current.paid)}).');
@@ -95,9 +97,21 @@ class DebtRepository {
             dueDate: Value(dueDate)));
   }
 
-  /// Hapus utang (cicilan ikut terhapus lewat FK cascade).
-  Future<void> delete(int id) =>
-      (_db.delete(_db.debts)..where((d) => d.id.equals(id))).go();
+  /// Hapus utang (cicilan ikut terhapus lewat FK cascade). Lempar
+  /// [ReceiptLinkedException] jika piutang berasal dari struk.
+  Future<void> delete(int id) => _db.transaction(() async {
+        final current = await _get(id);
+        if (current == null) return;
+        _guardReceipt(current);
+        await (_db.delete(_db.debts)..where((d) => d.id.equals(id))).go();
+      });
+
+  /// Piutang dari struk hanya boleh diubah/dihapus lewat ReceiptRepository
+  /// (cicilan tetap boleh lewat sini).
+  static void _guardReceipt(Debt debt) {
+    final receiptId = debt.receiptId;
+    if (receiptId != null) throw ReceiptLinkedException.debt(receiptId);
+  }
 
   /// Catat cicilan. Tidak boleh melebihi sisa. Mengembalikan id cicilan.
   Future<int> addPayment(int debtId, int amount, {DateTime? date}) async {

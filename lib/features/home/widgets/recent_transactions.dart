@@ -54,7 +54,10 @@ class RecentTransactions extends ConsumerWidget {
                   badge: items[i].badge,
                   amountHidden: hidden,
                   divider: i < items.length - 1,
-                  onTap: () => context.push(AppRoutes.edit(items[i].id)),
+                  receipt: items[i].receiptId != null,
+                  onTap: () => context.push(items[i].receiptId != null
+                      ? AppRoutes.receipt(items[i].receiptId!)
+                      : AppRoutes.edit(items[i].id)),
                 ),
             ]),
           ),

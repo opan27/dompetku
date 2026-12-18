@@ -1,7 +1,8 @@
 // "Hapus semua data" (PRD §6.11): kembalikan HP ke kondisi instalasi baru.
 // Urutan aman: hentikan sumber data baru dulu (notifikasi, antrean Share & pengingat),
 // lalu kosongkan DB (setting catat otomatis/rekam & sumber ikut hilang, jadi
-// runner tidak menyalakan listener lagi), lalu PIN di secure storage, lalu file sementara.
+// runner tidak menyalakan listener lagi), lalu PIN di secure storage, lalu file sementara
+// & folder foto struk.
 // Tiap langkah dibungkus try/catch: satu gagal tidak menghentikan yang lain.
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,7 @@ import '../data/providers.dart';
 import 'capture/capture_runner.dart';
 import 'notif/notif_ingest.dart';
 import 'notif/notif_listener_service.dart';
+import 'ocr/receipt_photo_store.dart';
 import 'pin_service.dart';
 import 'reminders/reminder_service.dart';
 import 'secure_store.dart';
@@ -36,7 +38,7 @@ enum WipeStep {
   /// PIN, salt, & state kunci di secure storage.
   secureStorage,
 
-  /// File export/backup/rekaman di cache + sisa pulihkan.
+  /// File export/backup/rekaman di cache + sisa pulihkan + folder foto struk.
   files,
 }
 
@@ -51,7 +53,9 @@ class DataWipeService {
     required TempFiles tempFiles,
     Future<void> Function()? clearCapture,
     Future<void> Function()? rememberClipboard,
+    ReceiptPhotoStore? photoStore,
   })  : _notif = notif,
+        _photos = photoStore,
         _clearCapture = clearCapture,
         _rememberClipboard = rememberClipboard,
         _clearNotif = clearNotif,
@@ -70,6 +74,7 @@ class DataWipeService {
   final TempFiles _files;
   final Future<void> Function()? _clearCapture;
   final Future<void> Function()? _rememberClipboard;
+  final ReceiptPhotoStore? _photos;
 
   /// Jalankan semua langkah. Mengembalikan langkah yang gagal (kosong =
   /// semua beres). Langkah DB gagal → secure storage & file tidak disentuh.
@@ -115,9 +120,14 @@ class DataWipeService {
         }
       },
     ]);
-    await run(WipeStep.files, [_files.sweep, _files.deleteRestoreLeftovers]);
+    await run(WipeStep.files, [
+      _files.sweep,
+      _files.deleteRestoreLeftovers,
+      if (_photos != null) _photos.deleteAll,
+    ]);
     return failed;
   }
+
 }
 
 /// Override di test dengan service palsu.
@@ -131,4 +141,5 @@ final dataWipeServiceProvider = Provider<DataWipeService>((ref) => DataWipeServi
       tempFiles: ref.watch(tempFilesProvider),
       clearCapture: () => ref.read(captureRunnerProvider).clearAll(),
       rememberClipboard: () => ref.read(captureRunnerProvider).rememberClipboard(),
+      photoStore: ref.watch(receiptPhotoStoreProvider),
     ));

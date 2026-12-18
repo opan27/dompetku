@@ -146,7 +146,16 @@ class DebtsController {
     }
   }
 
-  Future<void> delete(int id) => _repo.delete(id);
+  /// Hapus utang. Mengembalikan pesan error atau null kalau berhasil
+  /// (mis. piutang dari struk → [ReceiptLinkedException]).
+  Future<String?> delete(int id) async {
+    try {
+      await _repo.delete(id);
+      return null;
+    } on DataException catch (e) {
+      return e.message;
+    }
+  }
 
   /// Catat cicilan. Mengembalikan pesan error atau null kalau berhasil.
   Future<String?> addPayment(int debtId, int amount) async {

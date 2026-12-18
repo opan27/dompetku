@@ -46,26 +46,37 @@ class BackupIntro extends StatelessWidget {
   }
 }
 
-/// Sakelar "Kunci pakai password" + 2 kolom password (hanya tampil kalau
-/// enkripsi tersedia).
-class BackupPasswordSection extends StatelessWidget {
-  const BackupPasswordSection({
+/// Pilihan "Buat backup": sakelar "Sertakan foto struk" + sakelar "Kunci
+/// pakai password" & 2 kolom password (password hanya tampil kalau enkripsi
+/// tersedia).
+class BackupOptionsSection extends StatelessWidget {
+  const BackupOptionsSection({
     super.key,
-    required this.enabled,
-    required this.onToggle,
+    required this.includePhotos,
+    required this.onPhotosToggle,
+    required this.showPassword,
+    required this.passwordEnabled,
+    required this.onPasswordToggle,
     required this.password,
     required this.confirm,
     this.errorText,
   });
 
-  final bool enabled;
-  final ValueChanged<bool> onToggle;
+  static const photosLabel = 'Sertakan foto struk di backup';
+  static const passwordLabel = 'Kunci backup pakai password';
+
+  final bool includePhotos;
+  final ValueChanged<bool> onPhotosToggle;
+  final bool showPassword;
+  final bool passwordEnabled;
+  final ValueChanged<bool> onPasswordToggle;
   final TextEditingController password;
   final TextEditingController confirm;
   final String? errorText;
 
   @override
   Widget build(BuildContext context) {
+    final enabled = showPassword && passwordEnabled;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -73,16 +84,28 @@ class BackupPasswordSection extends StatelessWidget {
           title: 'BUAT BACKUP',
           children: [
             BrutalMenuRow(
-              icon: BrutalIcons.lock,
-              iconColor: AppColors.lilac,
-              label: 'Kunci pakai password',
-              sub: 'Opsional, biar file nggak bisa dibuka orang lain',
+              icon: BrutalIcons.image,
+              iconColor: AppColors.butter,
+              label: 'Sertakan foto struk',
+              sub: 'File backup jadi lebih gede, tapi fotonya ikut aman',
               trailing: BrutalToggle(
-                value: enabled,
-                onChanged: onToggle,
-                semanticLabel: 'Kunci backup pakai password',
+                value: includePhotos,
+                onChanged: onPhotosToggle,
+                semanticLabel: photosLabel,
               ),
             ),
+            if (showPassword)
+              BrutalMenuRow(
+                icon: BrutalIcons.lock,
+                iconColor: AppColors.lilac,
+                label: 'Kunci pakai password',
+                sub: 'Opsional, biar file nggak bisa dibuka orang lain',
+                trailing: BrutalToggle(
+                  value: passwordEnabled,
+                  onChanged: onPasswordToggle,
+                  semanticLabel: passwordLabel,
+                ),
+              ),
           ],
         ),
         if (enabled) ...[

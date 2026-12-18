@@ -1,9 +1,10 @@
-// Scan struk di Catat (T-32) + isian awal "Bayar tagihan" paylater (T-38).
+// Scan struk di Catat (T-32; sejak T-45c lewat Review Struk, mode cepat = "Cuma catat total aja") + isian awal "Bayar tagihan" paylater (T-38).
 import 'package:dompetku/core/widgets/widgets.dart';
 import 'package:dompetku/data/database.dart';
 import 'package:dompetku/data/providers.dart';
 import 'package:dompetku/features/add/add_screen.dart';
 import 'package:dompetku/features/add/widgets/scan_flow.dart';
+import 'package:dompetku/services/ocr/fake_receipt_scanner.dart';
 import 'package:dompetku/services/ocr/receipt_scanner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,22 +12,17 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers.dart';
 import 'add_harness.dart';
 
-/// Scanner palsu: kembalikan [result] (atau lempar kalau [fail]).
-class FakeScanner implements ReceiptScanner {
-  FakeScanner(this.result, {this.fail = false});
-  final ReceiptScanResult? result;
-  final bool fail;
-  final sources = <ImageSource>[];
+/// Scanner pintar palsu yang mengembalikan struk [parsed] (null = batal).
+FakeReceiptScanner _scanner(ParsedReceipt? parsed, {bool fail = false}) => FakeReceiptScanner(
+      smartResult: parsed == null ? null : ScannedReceipt(parsed: parsed),
+      error: fail ? Exception('kamera rusak') : null,
+    );
 
-  @override
-  bool get isSupported => true;
-
-  @override
-  Future<ReceiptScanResult?> scan(ImageSource source) async {
-    sources.add(source);
-    if (fail) throw Exception('kamera rusak');
-    return result;
-  }
+/// Di Review Struk: pilih "Cuma catat total aja" (mode cepat lama).
+Future<void> _quick(WidgetTester tester) async {
+  expect(find.text('Review struk'), findsOneWidget);
+  await tester.tap(find.text('Cuma catat total aja'));
+  await tester.pumpAndSettle();
 }
 
 Future<void> _scanFrom(WidgetTester tester, String source) async {
@@ -44,10 +40,11 @@ void main() {
   });
 
   testWidgets('scan berhasil: nominal & catatan terisi, tersimpan bersumber OCR', (tester) async {
-    final scanner = FakeScanner(const ReceiptScanResult(total: 45500, merchant: 'Indomaret', rawText: ''));
+    final scanner = _scanner(const ParsedReceipt(total: 45500, merchant: 'Indomaret'));
     final c = await pumpViaHost(tester, overrides: [receiptScannerProvider.overrideWithValue(scanner)]);
     expectMinTouch(tester, find.byTooltip('Scan struk'));
     await _scanFrom(tester, 'Kamera');
+    await _quick(tester);
     expect(scanner.sources, [ImageSource.camera]);
     expect(find.text('Rp 45.500'), findsOneWidget);
     expect(find.byTooltip('Catatan: Indomaret'), findsOneWidget);
@@ -62,16 +59,17 @@ void main() {
   });
 
   testWidgets('total tidak terbaca → snackbar ketik manual, nominal tetap', (tester) async {
-    final scanner = FakeScanner(const ReceiptScanResult(rawText: 'buram'));
+    final scanner = _scanner(const ParsedReceipt(rawText: 'buram'));
     await pumpApp(tester, const AddScreen(), overrides: [receiptScannerProvider.overrideWithValue(scanner)]);
     await _scanFrom(tester, 'Galeri');
+    await _quick(tester);
     expect(scanner.sources, [ImageSource.gallery]);
     expect(find.text(scanNoTotalMessage), findsOneWidget);
     expect(find.text('Rp 0'), findsOneWidget);
   });
 
   testWidgets('batal memotret → diam saja; error → snackbar gagal', (tester) async {
-    await pumpApp(tester, const AddScreen(), overrides: [receiptScannerProvider.overrideWithValue(FakeScanner(null))]);
+    await pumpApp(tester, const AddScreen(), overrides: [receiptScannerProvider.overrideWithValue(_scanner(null))]);
     await _scanFrom(tester, 'Kamera');
     expect(find.byType(SnackBar), findsNothing);
     expect(find.text('Rp 0'), findsOneWidget);
@@ -79,23 +77,24 @@ void main() {
 
   testWidgets('scanner melempar error → snackbar gagal', (tester) async {
     await pumpApp(tester, const AddScreen(),
-        overrides: [receiptScannerProvider.overrideWithValue(FakeScanner(null, fail: true))]);
+        overrides: [receiptScannerProvider.overrideWithValue(_scanner(null, fail: true))]);
     await _scanFrom(tester, 'Kamera');
     expect(find.text(scanErrorMessage), findsOneWidget);
   });
 
   testWidgets('scan dari tab Transfer pindah ke Keluar', (tester) async {
-    final scanner = FakeScanner(const ReceiptScanResult(total: 12000, rawText: ''));
+    final scanner = _scanner(const ParsedReceipt(total: 12000));
     await pumpApp(tester, const AddScreen(initialType: TxType.transfer),
         overrides: [receiptScannerProvider.overrideWithValue(scanner)]);
     expect(find.byKey(const Key('add-to-wallets')), findsOneWidget);
     await _scanFrom(tester, 'Kamera');
+    await _quick(tester);
     expect(find.byKey(const Key('add-to-wallets')), findsNothing);
     expect(find.text('Rp 12.000'), findsOneWidget);
   });
 
   testWidgets('autoScan (/add?scan=1) langsung membuka pilihan sumber', (tester) async {
-    final scanner = FakeScanner(const ReceiptScanResult(total: 8000, rawText: ''));
+    final scanner = _scanner(const ParsedReceipt(total: 8000));
     await pumpApp(tester, const AddScreen(autoScan: true),
         overrides: [receiptScannerProvider.overrideWithValue(scanner)]);
     expect(find.text('Scan struk dari mana?'), findsOneWidget);

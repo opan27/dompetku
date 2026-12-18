@@ -7,6 +7,7 @@ import 'package:dompetku/data/providers.dart';
 import 'package:dompetku/features/lock/app_lock_controller.dart';
 import 'package:dompetku/features/lock/pin_screen.dart';
 import 'package:dompetku/services/biometric_service.dart';
+import 'package:dompetku/services/ocr/receipt_photo_store.dart';
 import 'package:dompetku/services/pin_service.dart';
 import 'package:dompetku/services/secure_store.dart';
 import 'package:flutter/widgets.dart';
@@ -40,6 +41,8 @@ class LockHarness {
         secureStoreProvider.overrideWithValue(store),
         pinServiceProvider.overrideWithValue(pinOverride ?? pin),
         biometricServiceProvider.overrideWithValue(bio),
+        // Tanpa path_provider di widget test: hapus folder foto = no-op.
+        receiptPhotoStoreProvider.overrideWithValue(_NoopPhotoStore()),
         if (skipIntro)
           appLockProvider.overrideWith((ref) {
             final c = AppLockController(() => ref.read(clockProvider)(), introDone: true);
@@ -128,4 +131,9 @@ class FlakyPinService implements PinService {
 
   @override
   Future<void> clear() => inner.clear();
+}
+
+class _NoopPhotoStore extends ReceiptPhotoStore {
+  @override
+  Future<void> deleteAll() async {}
 }

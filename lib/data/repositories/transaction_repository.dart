@@ -231,7 +231,8 @@ class TransactionRepository {
       );
 
   /// Simpan hasil edit (seluruh baris). Lempar [TxValidationException]
-  /// jika data tidak valid.
+  /// jika data tidak valid, [ReceiptLinkedException] jika transaksi bagian
+  /// dari struk.
   ///
   /// Dompet yang sudah diarsipkan tetap boleh dipakai jika memang dompet
   /// lama transaksi ini (edit transaksi lama); memindahkan ke dompet arsip
@@ -241,6 +242,7 @@ class TransactionRepository {
         if (old == null) {
           throw const TxValidationException('Transaksinya sudah nggak ada.');
         }
+        _guardReceipt(old);
         await _validate(
           type: tx.type,
           amount: tx.amount,
@@ -257,6 +259,8 @@ class TransactionRepository {
           toWalletId: Value(isTransfer ? tx.toWalletId : null),
           categoryId: Value(isTransfer ? null : tx.categoryId),
           note: tx.note.trim(),
+          // Tautan struk tidak bisa dipasang dari sini.
+          receiptId: const Value(null),
         );
         final ok = await _db.update(_db.transactions).replace(clean);
         if (!ok) {
@@ -266,13 +270,24 @@ class TransactionRepository {
 
   /// Hapus permanen. Mengembalikan baris yang dihapus (null jika tidak ada)
   /// supaya bisa dipulihkan dengan [restore] untuk tombol "Urungkan".
+  /// Lempar [ReceiptLinkedException] jika transaksi bagian dari struk.
   Future<Transaction?> delete(int id) => _db.transaction(() async {
         final tx = await getById(id);
         if (tx == null) return null;
+        _guardReceipt(tx);
         await (_db.delete(_db.transactions)..where((t) => t.id.equals(id)))
             .go();
         return tx;
       });
+
+  /// Transaksi bagian dari struk hanya boleh diubah/dihapus lewat
+  /// ReceiptRepository (yang menulis langsung ke DB, tidak lewat sini).
+  static void _guardReceipt(Transaction tx) {
+    final receiptId = tx.receiptId;
+    if (receiptId != null) {
+      throw ReceiptLinkedException.transaction(receiptId);
+    }
+  }
 
   /// Pulihkan transaksi hasil [delete] (id & createdAt sama seperti semula).
   Future<void> restore(Transaction tx) =>

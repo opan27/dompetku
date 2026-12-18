@@ -130,6 +130,7 @@ class HomeTxItem {
     required this.auto,
     required this.amount,
     this.ocr = false,
+    this.receiptId,
   });
 
   final int id;
@@ -142,6 +143,9 @@ class HomeTxItem {
 
   /// Dicatat dari scan struk.
   final bool ocr;
+
+  /// Struk asal transaksi (scan struk pintar); tap → Detail Struk.
+  final int? receiptId;
 
   /// Teks badge untuk [TxRow.badge]: AUTO / OCR / null.
   String? get badge => auto ? 'AUTO' : (ocr ? 'OCR' : null);
@@ -178,6 +182,7 @@ HomeTxItem homeTxItemOf(TxView v, DateTime today, {String Function(DateTime date
     auto: t.source == TxSource.auto,
     ocr: t.source == TxSource.ocr,
     amount: t.amount,
+    receiptId: t.receiptId,
   );
 }
 

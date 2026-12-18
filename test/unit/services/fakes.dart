@@ -1,12 +1,17 @@
 // Pengganti in-memory untuk test service.
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:dompetku/data/database.dart';
 import 'package:dompetku/services/backup_cipher.dart';
 import 'package:dompetku/services/backup_gateways.dart';
+import 'package:dompetku/services/backup_service.dart';
 import 'package:dompetku/services/biometric_service.dart';
 import 'package:dompetku/services/pbkdf2.dart';
 import 'package:dompetku/services/secure_store.dart';
+import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:drift/native.dart';
 
 class InMemorySecureStore implements SecureStore {
   InMemorySecureStore([Map<String, String>? initial])
@@ -119,5 +124,38 @@ class FakeFilePickerGateway implements FilePickerGateway {
   Future<String?> pickFile() async {
     calls++;
     return path;
+  }
+}
+
+/// Host berbasis file di folder sementara (pengganti dbProvider + path_provider).
+class FileDbHost implements BackupDatabaseHost {
+  FileDbHost(this.root) : _db = _openDb(File('${root.path}/dompetku.sqlite'));
+
+  final Directory root;
+  AppDatabase _db;
+  int reopenCount = 0;
+
+  static AppDatabase _openDb(File f) =>
+      AppDatabase(DatabaseConnection(NativeDatabase(f), closeStreamsSynchronously: true));
+
+  File get file => File('${root.path}/dompetku.sqlite');
+
+  @override
+  AppDatabase get current => _db;
+
+  @override
+  Future<File> databaseFile() async => file;
+
+  @override
+  Future<Directory> workDirectory() => Directory('${root.path}/work').create(recursive: true);
+
+  @override
+  Future<void> closeCurrent() => _db.close();
+
+  @override
+  Future<AppDatabase> reopen() async {
+    reopenCount++;
+    await _db.close();
+    return _db = _openDb(file);
   }
 }

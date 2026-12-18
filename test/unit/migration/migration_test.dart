@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'generated/schema.dart';
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
-import 'generated/schema_v4.dart' as v4;
+import 'generated/schema_v5.dart' as v5;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -28,17 +28,17 @@ void main() {
     return rows.map((r) => r.read<String>('name')).toSet();
   }
 
-  test('skema v4 hasil onCreate sama dengan drift_schemas/v4', () async {
+  test('skema v4 bermigrasi ke skema terbaru (v5) yang valid', () async {
     final schema = await verifier.schemaAt(4);
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 4);
+    await verifier.migrateAndValidate(db, 5);
     await db.close();
   });
 
-  test('upgrade v1 → v4 menghasilkan skema v4 yang valid', () async {
+  test('upgrade v1 → terbaru menghasilkan skema valid', () async {
     final schema = await verifier.schemaAt(1);
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 4);
+    await verifier.migrateAndValidate(db, 5);
 
     expect(
       await namesOf(db, 'table'),
@@ -58,7 +58,7 @@ void main() {
     await db.close();
   });
 
-  test('upgrade v1 → v4 menjaga data lama tetap utuh', () async {
+  test('upgrade v1 → terbaru menjaga data lama tetap utuh', () async {
     final schema = await verifier.schemaAt(1);
 
     // Isi data di DB v1.
@@ -101,11 +101,11 @@ void main() {
 
     // Migrasi ke v4 (terbaru) lewat AppDatabase.
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 4);
+    await verifier.migrateAndValidate(db, 5);
     await db.close();
 
-    // Baca ulang dengan skema v4.
-    final newDb = v4.DatabaseAtV4(schema.newConnection());
+    // Baca ulang dengan skema terbaru (v5).
+    final newDb = v5.DatabaseAtV5(schema.newConnection());
     final wallets = await newDb.select(newDb.wallets).get();
     expect(wallets.map((w) => (w.name, w.initialBalance)),
         [('Cash', 50000), ('BCA', 0)]);
@@ -185,7 +185,7 @@ void main() {
       await old.close();
 
       final db = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(db, 4);
+      await verifier.migrateAndValidate(db, 5);
       expect(
         await namesOf(db, 'index'),
         containsAll([
@@ -213,7 +213,7 @@ void main() {
       await old.close();
 
       final db = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(db, 4);
+      await verifier.migrateAndValidate(db, 5);
 
       final cats = await db.select(db.categories).get();
       expect(cats.map((c) => (c.id, c.sortOrder)), [(3, 3), (7, 7), (12, 12)]);
@@ -261,7 +261,7 @@ void main() {
       await old.close();
 
       final db = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(db, 4);
+      await verifier.migrateAndValidate(db, 5);
       final amounts =
           (await db.select(db.transactions).get()).map((t) => t.amount);
       expect(amounts, unorderedEquals([25000, 10000]));

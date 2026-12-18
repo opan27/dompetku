@@ -61,11 +61,12 @@ class BackupController extends AutoDisposeNotifier<BackupState> {
   BackupService get _service => ref.read(backupServiceProvider);
   bool get isBusy => state.busy != null;
 
-  Future<void> createAndShare({String? password}) async {
+  /// [includePhotos] = foto struk ikut masuk file backup.
+  Future<void> createAndShare({String? password, bool includePhotos = false}) async {
     if (isBusy) return;
     state = const BackupState(busy: BackupBusy.creating);
     try {
-      final file = await _service.createBackup(password: password);
+      final file = await _service.createBackup(password: password, includePhotos: includePhotos);
       final ShareOutcome outcome;
       try {
         outcome = await ref.read(shareGatewayProvider).shareFile(

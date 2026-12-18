@@ -24,6 +24,7 @@ import 'features/intro/nickname_screen.dart';
 import 'features/lock/app_lock_controller.dart';
 import 'features/lock/change_pin_screen.dart';
 import 'features/lock/pin_screen.dart';
+import 'features/receipt/receipt_detail_screen.dart';
 import 'features/saved/saved_screen.dart';
 import 'features/shell/app_shell.dart';
 import 'features/stats/stats_screen.dart';
@@ -46,6 +47,7 @@ import 'features/wallets/wallets_screen.dart';
 ///                       ?scan=1 = langsung scan struk
 /// /saved?id=12          Tersimpan (setelah catat baru transaksi 12)
 /// /history              Riwayat
+/// /receipt?id=5         Detail struk 5 (dari Riwayat; tanpa id → Riwayat)
 /// /wallets              Dompet
 /// /debts                Utang & piutang
 /// /categories           Kelola kategori
@@ -69,6 +71,7 @@ abstract final class AppRoutes {
   static const add = '/add';
   static const savedPath = '/saved';
   static const history = '/history';
+  static const receiptPath = '/receipt';
   static const wallets = '/wallets';
   static const debts = '/debts';
   static const categories = '/categories';
@@ -87,6 +90,9 @@ abstract final class AppRoutes {
 
   /// Path layar Tersimpan untuk transaksi [txId], mis. `/saved?id=12`.
   static String saved(int txId) => '$savedPath?id=$txId';
+
+  /// Path Detail Struk, mis. `context.push(AppRoutes.receipt(5))`.
+  static String receipt(int receiptId) => '$receiptPath?id=$receiptId';
 
   /// Route alur pertama kali (Intro & nama panggilan).
   static bool isIntro(String location) => location == intro || location.startsWith('$intro/');
@@ -149,6 +155,11 @@ GoRouter buildRouter({
         builder: (_, state) => SavedScreen(txId: _int(state, 'id')!),
       ),
       GoRoute(path: AppRoutes.history, builder: (_, state) => HistoryScreen(walletId: _int(state, 'wallet'))),
+      GoRoute(
+        path: AppRoutes.receiptPath,
+        redirect: (_, state) => _int(state, 'id') == null ? AppRoutes.history : null,
+        builder: (_, state) => ReceiptDetailScreen(receiptId: _int(state, 'id')!),
+      ),
       _page(AppRoutes.wallets, const WalletsScreen()),
       _page(AppRoutes.debts, const DebtsScreen()),
       _page(AppRoutes.categories, const CategoriesScreen()),

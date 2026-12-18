@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../app_router.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../data/database.dart' show Transaction;
 import '../../../data/providers.dart';
+import '../../receipt/receipt_flow.dart' show showReceiptLinkedSnack;
 import '../../saved/saved_controller.dart';
 import '../add_controller.dart';
 import 'note_sheet.dart';
@@ -83,6 +85,7 @@ Future<void> editAddNote(BuildContext context, WidgetRef ref, AddArgs args, Stri
 /// Simpan transaksi baru → layar Tersimpan (menggantikan Catat); edit →
 /// kembali + snackbar singkat; gagal → tampilkan pesan repository.
 Future<void> saveAdd(BuildContext context, WidgetRef ref, AddArgs args) async {
+  if (_blockedByReceipt(context, ref, args)) return;
   final messenger = ScaffoldMessenger.of(context);
   final (:id, :error) = await ref.read(addControllerProvider(args).notifier).save();
   if (error != null) {
@@ -100,6 +103,7 @@ Future<void> saveAdd(BuildContext context, WidgetRef ref, AddArgs args) async {
 
 /// Konfirmasi → hapus → kembali + snackbar "Urungkan" 5 detik.
 Future<void> deleteAdd(BuildContext context, WidgetRef ref, AddArgs args) async {
+  if (_blockedByReceipt(context, ref, args)) return;
   final ok = await showBrutalConfirm(
     context,
     title: 'Hapus transaksi ini?',
@@ -111,8 +115,17 @@ Future<void> deleteAdd(BuildContext context, WidgetRef ref, AddArgs args) async 
   final messenger = ScaffoldMessenger.of(context);
   // Repository ditangkap dulu: tombol Urungkan jalan setelah layar ditutup.
   final repo = ref.read(transactionRepositoryProvider);
-  final deleted = await ref.read(addControllerProvider(args).notifier).delete();
-  if (deleted != null) {
+  final Transaction? deleted;
+  try {
+    deleted = await ref.read(addControllerProvider(args).notifier).delete();
+  } on ReceiptLinkedException catch (e) {
+    if (context.mounted) showReceiptLinkedSnack(context, e.receiptId, message: e.message);
+    return;
+  } on DataException catch (e) {
+    showAddSnack(messenger, e.message);
+    return;
+  }
+  if (deleted case final tx?) {
     showAddSnack(
       messenger,
       'Transaksi dihapus.',
@@ -121,10 +134,19 @@ Future<void> deleteAdd(BuildContext context, WidgetRef ref, AddArgs args) async 
         label: 'Urungkan',
         textColor: AppColors.yellow,
         onPressed: () async {
-          if (!await undoDelete(repo, deleted)) showAddSnack(messenger, undoFailedMessage);
+          if (!await undoDelete(repo, tx)) showAddSnack(messenger, undoFailedMessage);
         },
       ),
     );
   }
   if (context.mounted) closeAddScreen(context);
+}
+
+/// Transaksi yang diedit bagian dari struk → jangan ubah/hapus dari sini;
+/// tampilkan snackbar "Buka struk". true = aksi diblokir.
+bool _blockedByReceipt(BuildContext context, WidgetRef ref, AddArgs args) {
+  final receiptId = ref.read(addControllerProvider(args)).valueOrNull?.original?.receiptId;
+  if (receiptId == null) return false;
+  showReceiptLinkedSnack(context, receiptId);
+  return true;
 }

@@ -150,7 +150,7 @@ int? _findTotal(List<String> lines) {
 
 /// Merek waralaba yang nama tokonya tidak selalu di baris pertama
 /// (mis. struk Indomaret diawali "PT. INDOMARCO PRISMATAMA").
-const _brands = {
+const receiptBrands = {
   'INDOMARET': 'Indomaret',
   'INDOMARCO': 'Indomaret',
   'ALFAMIDI': 'Alfamidi',
@@ -173,7 +173,7 @@ String? _findMerchant(List<String> lines) {
   final head = lines.take(8).toList();
   for (final line in head) {
     final up = line.toUpperCase();
-    for (final e in _brands.entries) {
+    for (final e in receiptBrands.entries) {
       if (up.contains(e.key)) return e.value;
     }
   }

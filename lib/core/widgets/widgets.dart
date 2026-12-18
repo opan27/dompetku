@@ -12,6 +12,7 @@ export 'brutal_dialog.dart';
 export 'brutal_icon.dart';
 export 'brutal_icon_button.dart';
 export 'brutal_link.dart';
+export 'brutal_notice.dart';
 export 'brutal_pressable.dart';
 export 'brutal_sheet.dart';
 export 'brutal_snack.dart';

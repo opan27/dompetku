@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:drift/drift.dart' show QueryExecutor, QueryExecutorUser, OpeningDetails;
+import 'package:drift/drift.dart' show QueryExecutor, QueryExecutorUser, OpeningDetails, Variable;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -12,6 +12,7 @@ import '../data/providers.dart';
 import 'backup_cipher.dart';
 import 'backup_executor.dart';
 import 'backup_format.dart';
+import 'ocr/receipt_photo_store.dart';
 
 export 'backup_format.dart' show BackupError, BackupException;
 
@@ -24,6 +25,7 @@ class BackupFile {
     required this.sizeBytes,
     required this.createdAt,
     required this.encrypted,
+    this.photoCount = 0,
   });
 
   final String path;
@@ -31,6 +33,9 @@ class BackupFile {
   final int sizeBytes;
   final DateTime createdAt;
   final bool encrypted;
+
+  /// Jumlah foto struk yang ikut di dalam file.
+  final int photoCount;
 }
 
 /// Info file backup sebelum dipulihkan (tanpa dekripsi).
@@ -41,10 +46,14 @@ class BackupInspection {
     required this.schemaVersion,
     this.createdAt,
     this.rawSqlite = false,
+    this.hasPhotos = false,
   });
 
   final bool encrypted;
   final int schemaVersion;
+
+  /// File berisi foto struk (format v2).
+  final bool hasPhotos;
 
   /// null untuk file `.sqlite` mentah (tidak ada info waktu).
   final DateTime? createdAt;
@@ -56,16 +65,19 @@ abstract interface class BackupService {
   /// Backup berpassword bisa dibuat/dibuka.
   bool get canEncrypt;
 
-  /// Snapshot DB → (opsional enkripsi [password]) → file `.dompetku` di
-  /// folder cache app. Melempar [BackupException].
-  Future<BackupFile> createBackup({String? password});
+  /// Snapshot DB (+ foto struk bila [includePhotos]) → (opsional enkripsi
+  /// [password]) → file `.dompetku` di folder cache app. Melempar
+  /// [BackupException].
+  Future<BackupFile> createBackup({String? password, bool includePhotos = false});
 
   /// Cek cepat file di [path]: bungkus, checksum, versi. Tidak mendekripsi.
   /// Melempar [BackupException].
   Future<BackupInspection> inspect(String path);
 
-  /// Validasi penuh lalu ganti DB aktif dengan isi backup. Gagal di tahap
-  /// mana pun → data lama tetap/dikembalikan. Melempar [BackupException].
+  /// Validasi penuh lalu ganti DB aktif dengan isi backup. Foto struk di
+  /// backup ditulis ke folder struk, `photo_path` disesuaikan (NULL kalau
+  /// fotonya tidak ada), foto yang tidak dirujuk lagi dihapus. Gagal di
+  /// tahap mana pun → data lama tetap/dikembalikan. Melempar [BackupException].
   Future<void> restore(String path, {String? password});
 }
 
@@ -133,7 +145,9 @@ class FileBackupService implements BackupService {
     this.kdfIterations = defaultKdfIterations,
     Future<Uint8List> Function(BackupKdfRequest)? kdf,
     QueryExecutor Function(File file)? openExecutor,
+    ReceiptPhotoStore? photoStore,
   })  : _host = host,
+        _photos = photoStore ?? ReceiptPhotoStore(),
         _cipher = cipher,
         _now = clock ?? DateTime.now,
         _random = random ?? Random.secure(),
@@ -155,6 +169,7 @@ class FileBackupService implements BackupService {
   final int kdfIterations;
   final Future<Uint8List> Function(BackupKdfRequest) _kdf;
   final QueryExecutor Function(File) _open;
+  final ReceiptPhotoStore _photos;
 
   /// Khusus test: dipanggil di titik-titik pulihkan (`'migrated'`,
   /// `'swapped'`, `'reopened'`). Lempar dari sini untuk mensimulasikan gagal.
@@ -172,7 +187,7 @@ class FileBackupService implements BackupService {
   // ─── Buat backup ───────────────────────────────────────────────────────
 
   @override
-  Future<BackupFile> createBackup({String? password}) async {
+  Future<BackupFile> createBackup({String? password, bool includePhotos = false}) async {
     if (password != null) {
       if (!_cipher.isAvailable) throw BackupException(BackupError.encryptionUnavailable);
       if (password.length < minPasswordLength) {
@@ -185,19 +200,39 @@ class FileBackupService implements BackupService {
     final tmpDir = await _cleanDir(work, 'tmp');
     try {
       final snapshot = File(_join(tmpDir.path, 'snapshot.sqlite'));
-      final Uint8List plain;
+      final Uint8List sqlite;
+      var photos = const <BackupPhoto>[];
       try {
         await _host.current.exportSnapshot(snapshot.path);
-        plain = await snapshot.readAsBytes();
+        sqlite = await snapshot.readAsBytes();
+        if (includePhotos) photos = await _collectPhotos();
       } on FileSystemException catch (e) {
         throw BackupException(BackupError.io, null, e);
       }
-      final schemaVersion = BackupFormat.sqliteUserVersion(plain);
+      final schemaVersion = BackupFormat.sqliteUserVersion(sqlite);
       if (schemaVersion == null) throw BackupException(BackupError.corrupted);
+
+      // Tanpa foto → format v1 (bisa dibuka app versi lama).
+      final Uint8List plain;
+      int? photoBytes;
+      if (photos.isEmpty) {
+        plain = sqlite;
+      } else {
+        final bundle = BackupPhotoBundle.encode(photos);
+        photoBytes = bundle.length;
+        plain = Uint8List(sqlite.length + bundle.length)
+          ..setAll(0, sqlite)
+          ..setAll(sqlite.length, bundle);
+      }
 
       final Uint8List bytes;
       if (password == null) {
-        final header = BackupHeader(createdAt: createdAt, schemaVersion: schemaVersion, payloadSize: plain.length);
+        final header = BackupHeader(
+          createdAt: createdAt,
+          schemaVersion: schemaVersion,
+          payloadSize: sqlite.length,
+          photoBytes: photoBytes,
+        );
         bytes = BackupFormat.assemble(BackupFormat.encodePrefix(header), plain);
       } else {
         final kdf = BackupKdfParams(iterations: kdfIterations, salt: _randomBytes(saltLength));
@@ -205,10 +240,11 @@ class FileBackupService implements BackupService {
         final header = BackupHeader(
           createdAt: createdAt,
           schemaVersion: schemaVersion,
-          payloadSize: plain.length,
+          payloadSize: sqlite.length,
           kdf: kdf,
           cipherAlgorithm: _cipher.algorithm,
           nonce: nonce,
+          photoBytes: photoBytes,
         );
         final prefix = BackupFormat.encodePrefix(header);
         final key = await _kdf(BackupKdfRequest(utf8.encode(password), kdf.salt, kdf.iterations));
@@ -229,11 +265,36 @@ class FileBackupService implements BackupService {
         sizeBytes: bytes.length,
         createdAt: createdAt,
         encrypted: password != null,
+        photoCount: photos.length,
       );
     } finally {
       await _deleteQuietly(tmpDir);
     }
   }
+
+  /// Foto struk yang dirujuk DB aktif & ada di folder struk. Hanya file di
+  /// folder struk yang dibaca (path di DB tidak dipercaya).
+  Future<List<BackupPhoto>> _collectPhotos() async {
+    final rows = await _host.current
+        .customSelect("SELECT DISTINCT photo_path FROM receipts WHERE photo_path IS NOT NULL AND photo_path <> ''")
+        .get();
+    if (rows.isEmpty) return const [];
+    final dir = await _photos.directory();
+    final photos = <BackupPhoto>[];
+    final seen = <String>{};
+    for (final row in rows) {
+      final name = photoFileName(row.read<String>('photo_path'));
+      if (!BackupPhotoBundle.isSafeName(name) || !seen.add(name)) continue;
+      final file = File(_join(dir.path, name));
+      if (!await file.exists()) continue;
+      photos.add(BackupPhoto(name, await file.readAsBytes()));
+    }
+    return photos;
+  }
+
+  /// Nama file dari path foto (pemisah `/` atau `\\`).
+  @visibleForTesting
+  static String photoFileName(String path) => ReceiptPhotoStore.fileNameOf(path);
 
   /// `dompetku-backup-20261208-1000.dompetku`.
   static String fileNameFor(DateTime t) {
@@ -253,6 +314,7 @@ class FileBackupService implements BackupService {
       schemaVersion: parsed.header.schemaVersion,
       createdAt: parsed.rawSqlite ? null : parsed.header.createdAt,
       rawSqlite: parsed.rawSqlite,
+      hasPhotos: (parsed.header.photoBytes ?? 0) > 0,
     );
   }
 
@@ -261,7 +323,8 @@ class FileBackupService implements BackupService {
   @override
   Future<void> restore(String path, {String? password}) async {
     final parsed = BackupFormat.parse(await _read(path));
-    final plain = await _decrypt(parsed, password);
+    final decrypted = await _decrypt(parsed, password);
+    final (plain, photos) = _split(parsed, decrypted);
 
     // Isi harus SQLite utuh dengan versi yang dikenal.
     final version = BackupFormat.sqliteUserVersion(plain);
@@ -285,11 +348,14 @@ class FileBackupService implements BackupService {
       await _probe(candidate, version);
 
       // Mulai dari sini DB aktif ditutup; semua jalur gagal wajib reopen.
+      // Foto baru yang sudah ditulis dicatat di [placed] supaya bisa dibuang.
+      final placed = <File>[];
       await _host.closeCurrent();
       try {
-        await _migrateCandidate(candidate);
+        await _migrateCandidate(candidate, photos, placed);
         await _hook('migrated');
       } catch (e) {
+        await _discard(placed);
         await _host.reopen();
         if (e is BackupException) rethrow;
         throw BackupException(BackupError.restoreFailed, null, e);
@@ -298,10 +364,11 @@ class FileBackupService implements BackupService {
       final dbFile = await _host.databaseFile();
       final rollback = File('${dbFile.path}.pre-restore');
       final swap = _SwapState();
+      final AppDatabase fresh;
       try {
         await _swap(candidate, dbFile, rollback, swap);
         await _hook('swapped');
-        final fresh = await _host.reopen();
+        fresh = await _host.reopen();
         // Paksa buka (+ migrasi kalau ada) supaya gagal ketahuan di sini.
         await fresh.customSelect('SELECT COUNT(*) FROM wallets').get();
         await _hook('reopened');
@@ -313,12 +380,27 @@ class FileBackupService implements BackupService {
           throw BackupException(BackupError.restoreFailed,
               'Gagal memulihkan data. Tutup lalu buka lagi aplikasinya ya.', rollbackError);
         }
+        // DB lama kembali → foto baru tidak dirujuk siapa pun.
+        await _discard(placed);
         throw BackupException(BackupError.restoreFailed, null, e);
       }
       await _deleteWithSidecars(rollback);
+      await _sweepOrphanPhotos(fresh);
     } finally {
       await _deleteQuietly(tmpDir);
     }
+  }
+
+  /// Pisahkan plaintext jadi SQLite + foto (format v2).
+  (Uint8List, List<BackupPhoto>) _split(ParsedBackup parsed, Uint8List plain) {
+    final photoBytes = parsed.header.photoBytes;
+    if (photoBytes == null) return (plain, const []);
+    final size = parsed.header.payloadSize;
+    if (plain.length != size + photoBytes) throw BackupException(BackupError.corrupted);
+    return (
+      Uint8List.sublistView(plain, 0, size),
+      BackupPhotoBundle.decode(Uint8List.sublistView(plain, size)),
+    );
   }
 
   Future<Uint8List> _decrypt(ParsedBackup parsed, String? password) async {
@@ -364,15 +446,95 @@ class FileBackupService implements BackupService {
   }
 
   /// Jalankan migrasi app di salinan kandidat (atomik di dalam AppDatabase),
-  /// jadi file yang dipasang sudah versi terbaru.
-  Future<void> _migrateCandidate(File candidate) async {
+  /// jadi file yang dipasang sudah versi terbaru. Lalu pasang foto struk &
+  /// sesuaikan `photo_path` di kandidat.
+  Future<void> _migrateCandidate(File candidate, List<BackupPhoto> photos, List<File> placed) async {
     final db = AppDatabase(_open(candidate));
     try {
       await db.customSelect('SELECT 1').get();
       final fk = await db.customSelect('PRAGMA foreign_key_check').get();
       if (fk.isNotEmpty) throw BackupException(BackupError.corrupted);
+      await _relinkPhotos(db, photos, placed);
     } finally {
       await db.close();
+    }
+  }
+
+  /// Untuk tiap struk berfoto: foto dari backup ditulis ke folder struk
+  /// (nama sama; kalau bentrok dengan file lain berisi beda → nama baru),
+  /// foto yang tidak ikut tapi masih ada di HP dipakai lagi, sisanya
+  /// `photo_path` = NULL supaya UI tidak menunjuk file hilang.
+  Future<void> _relinkPhotos(AppDatabase db, List<BackupPhoto> photos, List<File> placed) async {
+    final rows = await db
+        .customSelect('SELECT id, photo_path FROM receipts WHERE photo_path IS NOT NULL')
+        .get();
+    if (rows.isEmpty) return;
+    final dir = await _photos.directory();
+    final byName = {for (final p in photos) p.name: p};
+    final resolved = <String, String?>{};
+
+    Future<String?> resolve(String name) async {
+      if (!BackupPhotoBundle.isSafeName(name)) return null;
+      var target = File(_join(dir.path, name));
+      final photo = byName[name];
+      if (photo == null) return await target.exists() ? target.path : null;
+      if (await target.exists()) {
+        if (_sameBytes(await target.readAsBytes(), photo.bytes)) return target.path;
+        final dot = name.lastIndexOf('.');
+        final stem = dot > 0 ? name.substring(0, dot) : name;
+        final ext = dot > 0 ? name.substring(dot) : '';
+        for (var n = 1; await target.exists(); n++) {
+          target = File(_join(dir.path, '${stem}_r$n$ext'));
+        }
+      }
+      final part = File('${target.path}.part');
+      await part.writeAsBytes(photo.bytes, flush: true);
+      await part.rename(target.path);
+      placed.add(target);
+      return target.path;
+    }
+
+    try {
+      await db.transaction(() async {
+        for (final row in rows) {
+          final current = row.read<String>('photo_path');
+          final name = photoFileName(current);
+          final path = resolved.containsKey(name) ? resolved[name] : resolved[name] = await resolve(name);
+          if (path == current) continue;
+          await db.customUpdate('UPDATE receipts SET photo_path = ? WHERE id = ?',
+              variables: [Variable<String>(path), Variable<int>(row.read<int>('id'))]);
+        }
+      });
+    } on FileSystemException catch (e) {
+      throw BackupException(BackupError.io, null, e);
+    }
+  }
+
+  static bool _sameBytes(Uint8List a, Uint8List b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  Future<void> _discard(List<File> placed) async {
+    for (final f in placed) {
+      await _deleteQuietly(f);
+    }
+    placed.clear();
+  }
+
+  /// Pulihkan = ganti semua: hapus file di folder struk yang tidak dirujuk
+  /// DB baru (termasuk sisa `.part`). Gagal di sini tidak membatalkan
+  /// pulihkan.
+  Future<void> _sweepOrphanPhotos(AppDatabase db) async {
+    try {
+      final rows = await db.customSelect('SELECT photo_path FROM receipts WHERE photo_path IS NOT NULL').get();
+      final keep = {for (final r in rows) r.read<String>('photo_path')};
+      await _photos.sweepOrphans(keep, minAge: Duration.zero);
+    } catch (e) {
+      debugPrint('Bersihkan foto struk yatim gagal: $e');
     }
   }
 
@@ -490,4 +652,5 @@ class _ProbeUser implements QueryExecutorUser {
 final backupServiceProvider = Provider<BackupService>((ref) => FileBackupService(
       host: ProviderDatabaseHost(ref),
       cipher: ref.watch(backupCipherProvider),
+      photoStore: ref.watch(receiptPhotoStoreProvider),
     ));

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -107,6 +108,7 @@ class BackupHeader {
     this.kdf,
     this.cipherAlgorithm,
     this.nonce,
+    this.photoBytes,
   });
 
   static const appId = 'dompetku';
@@ -120,6 +122,13 @@ class BackupHeader {
   /// Ukuran file SQLite asli (sebelum enkripsi), byte.
   final int payloadSize;
 
+  /// Format v2: panjang bagian foto struk ([BackupPhotoBundle]) yang
+  /// menempel setelah SQLite di plaintext. null = tanpa foto (format v1).
+  final int? photoBytes;
+
+  /// Versi format yang dipakai saat menulis header ini.
+  int get formatVersion => photoBytes == null ? 1 : 2;
+
   final BackupKdfParams? kdf;
   final String? cipherAlgorithm;
   final Uint8List? nonce;
@@ -132,6 +141,7 @@ class BackupHeader {
         'schemaVersion': schemaVersion,
         'payloadSize': payloadSize,
         'encrypted': encrypted,
+        if (photoBytes != null) 'photoBytes': photoBytes,
         if (kdf != null) 'kdf': kdf!.toJson(),
         if (cipherAlgorithm != null)
           'cipher': {'alg': cipherAlgorithm, 'nonce': base64Encode(nonce ?? Uint8List(0))},
@@ -144,11 +154,18 @@ class BackupHeader {
     final schemaVersion = json['schemaVersion'];
     final payloadSize = json['payloadSize'];
     final encrypted = json['encrypted'];
+    final photoBytes = json['photoBytes'];
     if (createdAt == null || schemaVersion is! int || payloadSize is! int || encrypted is! bool) {
       return null;
     }
+    if (photoBytes != null && (photoBytes is! int || photoBytes < 0)) return null;
     if (!encrypted) {
-      return BackupHeader(createdAt: createdAt, schemaVersion: schemaVersion, payloadSize: payloadSize);
+      return BackupHeader(
+        createdAt: createdAt,
+        schemaVersion: schemaVersion,
+        payloadSize: payloadSize,
+        photoBytes: photoBytes as int?,
+      );
     }
     final kdf = BackupKdfParams.fromJson(json['kdf']);
     final cipher = json['cipher'];
@@ -163,6 +180,7 @@ class BackupHeader {
         kdf: kdf,
         cipherAlgorithm: cipher['alg'] as String,
         nonce: base64Decode(cipher['nonce'] as String),
+        photoBytes: photoBytes as int?,
       );
     } on FormatException {
       return null;
@@ -187,24 +205,31 @@ class ParsedBackup {
   final bool rawSqlite;
 }
 
-/// Format file backup Dompetku v1 (semua angka big-endian):
+/// Format file backup Dompetku (semua angka big-endian):
 ///
 /// ```
 /// offset  ukuran  isi
 /// 0       8       magic ASCII "DOMPIBAK"
-/// 8       2       versi format (u16) = 1
+/// 8       2       versi format (u16) = 1 (tanpa foto) atau 2 (dengan foto)
 /// 10      4       panjang header N (u32)
 /// 14      N       header JSON UTF-8 (lihat [BackupHeader.toJson])
-/// 14+N    ...     payload: file SQLite polos, atau ciphertext
+/// 14+N    ...     payload: plaintext polos, atau ciphertext-nya
 ///                 (AAD = byte 0..14+N) bila header.encrypted
 /// akhir-32 32     SHA-256 semua byte sebelumnya (deteksi file rusak)
 /// ```
+///
+/// Plaintext v1 = file SQLite (`payloadSize` byte). Plaintext v2 = file
+/// SQLite (`payloadSize` byte) diikuti bagian foto struk (`photoBytes` byte,
+/// lihat [BackupPhotoBundle]); foto ikut terenkripsi bersama DB. Backup
+/// tanpa foto selalu ditulis v1, jadi tetap bisa dibuka app versi lama;
+/// app lama menolak v2 dengan pesan "update aplikasinya dulu".
 ///
 /// Ekstensi file: `.dompetku`. File `.sqlite` mentah juga diterima saat
 /// pulihkan (dicek isinya sama ketatnya).
 abstract final class BackupFormat {
   static const magic = [0x44, 0x4F, 0x4D, 0x50, 0x49, 0x42, 0x41, 0x4B]; // DOMPIBAK
-  static const version = 1;
+  /// Versi format tertinggi yang bisa dibaca app ini.
+  static const version = 2;
   static const extension = 'dompetku';
   static const mimeType = 'application/octet-stream';
   static const checksumLength = 32;
@@ -239,7 +264,7 @@ abstract final class BackupFormat {
     final json = utf8.encode(jsonEncode(header.toJson()));
     final out = Uint8List(fixedPrefixLength + json.length)..setAll(0, magic);
     ByteData.sublistView(out)
-      ..setUint16(8, version)
+      ..setUint16(8, header.formatVersion)
       ..setUint32(10, json.length);
     out.setAll(fixedPrefixLength, json);
     return out;
@@ -274,7 +299,8 @@ abstract final class BackupFormat {
       throw BackupException(BackupError.corrupted);
     }
     final data = ByteData.sublistView(bytes);
-    if (data.getUint16(8) > version) throw BackupException(BackupError.newerVersion);
+    final formatVersion = data.getUint16(8);
+    if (formatVersion > version) throw BackupException(BackupError.newerVersion);
     final headerLength = data.getUint32(10);
     final payloadStart = fixedPrefixLength + headerLength;
     if (headerLength > maxHeaderLength || payloadStart > bytes.length - checksumLength) {
@@ -291,11 +317,91 @@ abstract final class BackupFormat {
     } on FormatException catch (e) {
       throw BackupException(BackupError.corrupted, null, e);
     }
-    if (header == null) throw BackupException(BackupError.corrupted);
+    if (header == null || header.formatVersion != formatVersion) throw BackupException(BackupError.corrupted);
     return ParsedBackup(
       header: header,
       prefix: Uint8List.sublistView(bytes, 0, payloadStart),
       payload: Uint8List.sublistView(bytes, payloadStart, bodyEnd),
     );
+  }
+}
+
+/// Satu foto struk di dalam backup. [name] = nama file di folder struk.
+@immutable
+class BackupPhoto {
+  const BackupPhoto(this.name, this.bytes);
+  final String name;
+  final Uint8List bytes;
+}
+
+/// Bagian foto struk di plaintext backup v2 (big-endian):
+///
+/// ```
+/// 4       jumlah foto K (u32)
+/// K kali: 2 panjang nama (u16) · nama UTF-8 · 4 ukuran (u32) · isi file
+/// ```
+abstract final class BackupPhotoBundle {
+  /// Batas wajar supaya file iseng tidak bikin HP kehabisan memori.
+  static const maxPhotos = 100000;
+  static const maxNameLength = 128;
+
+  static final _safeName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.\-]*$');
+
+  /// Nama file aman (tanpa folder, tanpa "..") — nama dari backup/DB tidak
+  /// dipercaya.
+  static bool isSafeName(String name) =>
+      name.length <= maxNameLength && _safeName.hasMatch(name) && !name.contains('..');
+
+  static Uint8List encode(List<BackupPhoto> photos) {
+    final out = BytesBuilder(copy: false);
+    final head = ByteData(4)..setUint32(0, photos.length);
+    out.add(head.buffer.asUint8List());
+    for (final p in photos) {
+      final name = utf8.encode(p.name);
+      final meta = ByteData(2)..setUint16(0, name.length);
+      out
+        ..add(meta.buffer.asUint8List())
+        ..add(name);
+      final size = ByteData(4)..setUint32(0, p.bytes.length);
+      out
+        ..add(size.buffer.asUint8List())
+        ..add(p.bytes);
+    }
+    return out.takeBytes();
+  }
+
+  /// Melempar [BackupException] ([BackupError.corrupted]) bila tidak utuh
+  /// atau ada nama file yang tidak aman.
+  static List<BackupPhoto> decode(Uint8List bytes) {
+    Never bad() => throw BackupException(BackupError.corrupted);
+    final data = ByteData.sublistView(bytes);
+    var pos = 0;
+    int take(int n) {
+      if (pos + n > bytes.length) bad();
+      final start = pos;
+      pos += n;
+      return start;
+    }
+
+    final count = data.getUint32(take(4));
+    if (count > maxPhotos) bad();
+    final photos = <BackupPhoto>[];
+    final seen = <String>{};
+    for (var i = 0; i < count; i++) {
+      final nameLength = data.getUint16(take(2));
+      final nameStart = take(nameLength);
+      final String name;
+      try {
+        name = utf8.decode(Uint8List.sublistView(bytes, nameStart, nameStart + nameLength));
+      } on FormatException {
+        bad();
+      }
+      if (!isSafeName(name) || !seen.add(name)) bad();
+      final size = data.getUint32(take(4));
+      final start = take(size);
+      photos.add(BackupPhoto(name, Uint8List.sublistView(bytes, start, start + size)));
+    }
+    if (pos != bytes.length) bad();
+    return photos;
   }
 }

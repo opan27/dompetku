@@ -32,6 +32,7 @@ import 'package:dompetku/data/database.dart';
 import 'package:dompetku/data/providers.dart';
 import 'package:dompetku/features/lock/app_lock_controller.dart';
 import 'package:dompetku/main.dart';
+import 'package:dompetku/services/ocr/receipt_photo_sweeper.dart';
 import 'package:dompetku/services/temp_files.dart';
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
@@ -125,7 +126,20 @@ List<Override> testOverrides({AppDatabase? db, DateTime Function()? clock}) => [
       todayProvider.overrideWith(TestTodayNotifier.new),
       // Jangan sentuh folder sementara asli saat app dipompa.
       tempFilesProvider.overrideWith((_) => NoopTempFiles()),
+      // Sapu foto struk yatim saat start: jangan sentuh path_provider.
+      receiptPhotoSweeperProvider.overrideWith((_) => NoopReceiptPhotoSweeper()),
     ];
+
+/// [ReceiptPhotoSweeper] yang tidak menyentuh DB maupun folder foto.
+class NoopReceiptPhotoSweeper implements ReceiptPhotoSweeper {
+  int runs = 0;
+
+  @override
+  Future<int> run({Duration minAge = const Duration(minutes: 10)}) async {
+    runs++;
+    return 0;
+  }
+}
 
 /// [TempFiles] yang tidak menyapu apa pun (test yang tidak peduli file).
 class NoopTempFiles extends TempFiles {

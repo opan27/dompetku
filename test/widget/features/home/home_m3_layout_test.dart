@@ -8,12 +8,12 @@ import 'package:dompetku/data/providers.dart';
 import 'package:dompetku/features/add/add_screen.dart';
 import 'package:dompetku/features/home/home_screen.dart';
 import 'package:dompetku/features/home/widgets/notif_draft_card.dart';
+import 'package:dompetku/services/ocr/fake_receipt_scanner.dart';
 import 'package:dompetku/services/ocr/receipt_scanner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers.dart';
-import '../add/add_scan_test.dart' show FakeScanner;
 import 'home_m3_test.dart' show seedDrafts, seedPaylater;
 
 const _top = 24.0, _gesture = 48.0;
@@ -94,7 +94,7 @@ void main() {
     testWidgets('$name Catat dengan tombol scan + sheet sumber foto', (tester) async {
       _systemBars(tester);
       await pumpApp(tester, const AddScreen(), size: size,
-          overrides: [receiptScannerProvider.overrideWithValue(FakeScanner(null))]);
+          overrides: [receiptScannerProvider.overrideWithValue(FakeReceiptScanner())]);
       expect(tester.takeException(), isNull);
       final save = tester.getRect(find.widgetWithText(BrutalButton, 'Simpan'));
       expect(save.bottom + AppShadow.l, lessThanOrEqualTo(size.height - _gesture));

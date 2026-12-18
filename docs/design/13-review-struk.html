@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Review struk</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;800;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#111111;text-decoration:none}
+.pr{transition:transform .08s ease,box-shadow .08s ease}
+.pr:active{transform:translate(4px,4px);box-shadow:0 0 0 #111111 !important}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-10px) rotate(2deg)}}
+@keyframes fall{0%{transform:translateY(-40px) rotate(0)}100%{transform:translateY(900px) rotate(540deg)}}
+@keyframes pop{0%{transform:scale(0.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F3F7EA; color: #111111; font-family: Lexend, system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 20px 24px 0; display: flex; flex-direction: column; gap: 12px">
+<header style="display: flex; align-items: center; gap: 12px"><a href="KartunCatat.dc.html" class="pr" aria-label="Kembali" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; border: 2.5px solid #111111; background: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 3px 3px 0 #111111"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a><h1 style="margin: 0; flex: 1; font-size: 22px; font-weight: 900; letter-spacing: -0.5px">Review struk</h1><span style="padding: 6px 10px; border-radius: 999px; border: 2px solid #111111; background: #CFE6FF; font-size: 11px; font-weight: 900">HASIL SCAN</span></header>
+<section style="border-radius: 20px; border: 3px solid #111111; background: #FFE14D; padding: 12px; box-shadow: 4px 4px 0 #111111; display: flex; align-items: center; gap: 12px">
+<button aria-label="Lihat foto struk" style="position: relative; width: 52px; height: 64px; flex-shrink: 0; border-radius: 8px; border: 2.5px solid #111111; background: #FFFFFF; padding: 6px; display: flex; flex-direction: column; gap: 4px; box-shadow: 2px 2px 0 #111111"><span style="height: 4px; width: 70%; background: #111111; border-radius: 2px"></span><span style="height: 3px; width: 100%; background: #9AA090; border-radius: 2px"></span><span style="height: 3px; width: 85%; background: #9AA090; border-radius: 2px"></span><span style="height: 3px; width: 100%; background: #9AA090; border-radius: 2px"></span><span style="height: 3px; width: 60%; background: #9AA090; border-radius: 2px"></span><span style="height: 4px; width: 80%; background: #111111; border-radius: 2px; margin-top: auto"></span></button>
+<div style="flex: 1; min-width: 0"><p style="margin: 0; font-size: 16px; font-weight: 900">Minimarket Sejahtera</p><p style="margin: 2px 0 0; font-size: 12px; font-weight: 700">18 Des 2026 · 14.02 · BCA</p></div>
+<button aria-label="Ubah toko dan tanggal" style="width: 40px; height: 40px; border-radius: 12px; border: 2.5px solid #111111; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg></button>
+</section>
+<sc-if value="{{mismatch}}" hint-placeholder-val="{{ true }}">
+<section style="border-radius: 16px; border: 2.5px solid #111111; background: #FFDCC7; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
+<p style="margin: 0; font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 8v5M12 17h.01"></path><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>Selisih {{diff}} dengan total struk</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"><button onClick="{{useReceipt}}" class="pr" style="height: 36px; border-radius: 10px; border: 2px solid #111111; background: #FFFFFF; font: inherit; font-size: 12px; font-weight: 900; box-shadow: 2px 2px 0 #111111">Pakai total struk</button><button onClick="{{useItems}}" class="pr" style="height: 36px; border-radius: 10px; border: 2px solid #111111; background: #FFFFFF; font: inherit; font-size: 12px; font-weight: 900; box-shadow: 2px 2px 0 #111111">Pakai jumlah item</button></div>
+</section>
+</sc-if>
+<sc-if value="{{matched}}" hint-placeholder-val="{{ false }}">
+<section style="border-radius: 16px; border: 2.5px solid #111111; background: #C9F2D0; padding: 10px 12px; font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>{{matchText}}</section>
+</sc-if>
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 15px; font-weight: 900">{{itemCount}} item terbaca</h2><span style="font-size: 12px; font-weight: 700">tap kategori untuk ganti</span></div>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 8px 24px 12px; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{items}}" as="it" hint-placeholder-count="5">
+<article style="border-radius: 16px; border: 2.5px solid #111111; background: {{it.bg}}; padding: 10px 12px; box-shadow: 3px 3px 0 #111111; display: flex; gap: 10px; opacity: {{it.op}}">
+<button onClick="{{it.toggle}}" aria-label="{{it.checkAria}}" aria-pressed="{{it.on}}" style="width: 26px; height: 26px; flex-shrink: 0; border-radius: 8px; border: 2.5px solid #111111; background: {{it.boxBg}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="opacity: {{it.tick}}"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="font-size: 14px; font-weight: 800">{{it.name}}</span><span style="font-size: 14px; font-weight: 900; text-decoration: {{it.ul}}; text-decoration-color: #FF9F43; text-decoration-thickness: 3px; text-underline-offset: 3px">{{it.amount}}</span></div>
+<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+<span style="font-size: 12px; font-weight: 600; margin-right: auto">{{it.qtyText}}<sc-if value="{{it.low}}" hint-placeholder-val="{{ false }}"><span style="margin-left: 6px; padding: 1px 6px; border-radius: 6px; border: 1.5px solid #111111; background: #FF9F43; font-size: 10px; font-weight: 900">CEK</span></sc-if></span>
+<button onClick="{{it.cycle}}" style="height: 28px; padding: 0 10px; border-radius: 999px; border: 2px solid #111111; background: {{it.catBg}}; font: inherit; font-size: 11px; font-weight: 900; color: #111111">{{it.cat}}</button>
+<button onClick="{{it.split}}" style="height: 28px; padding: 0 10px; border-radius: 999px; border: 2px solid #111111; background: {{it.whoBg}}; color: {{it.whoFg}}; font: inherit; font-size: 11px; font-weight: 900">{{it.who}}</button>
+</div>
+</div>
+</article>
+</sc-for>
+<button style="height: 44px; flex-shrink: 0; border-radius: 14px; border: 2.5px dashed #111111; background: transparent; font: inherit; font-size: 13px; font-weight: 900; color: #111111">+ Tambah item</button>
+<section style="border-radius: 16px; border: 2.5px solid #111111; background: #FFFFFF; padding: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700">
+<div style="display: flex; justify-content: space-between"><span>Subtotal item</span><span>{{subtotal}}</span></div>
+<div style="display: flex; justify-content: space-between"><span>Diskon</span><span>−Rp 2.000</span></div>
+<div style="display: flex; justify-content: space-between"><span>PPN (sudah termasuk)</span><span>Rp 0</span></div>
+<div style="display: flex; justify-content: space-between; padding-top: 6px; border-top: 2px dashed #D3D8C8; font-size: 15px; font-weight: 900"><span>Total dicatat</span><span>{{total}}</span></div>
+</section>
+</div>
+<div style="padding: 12px 24px 20px; border-top: 3px solid #111111; background: #FFFFFF; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; font-weight: 700; text-align: center">{{summary}}</span>
+<a href="KartunDetailStruk.dc.html" class="pr" style="height: 56px; border-radius: 16px; border: 3px solid #111111; background: #12892C; color: #FFFFFF; font-size: 17px; font-weight: 900; display: flex; align-items: center; justify-content: center; box-shadow: 5px 5px 0 #111111">Simpan</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = {
+      items: [
+        { name: 'Mi goreng', qty: 3, price: 3500, cat: 0, who: 0, on: true, low: false },
+        { name: 'Roti tawar', qty: 1, price: 16900, cat: 0, who: 0, on: true, low: false },
+        { name: 'Teh botol', qty: 2, price: 5000, cat: 2, who: 1, on: true, low: false },
+        { name: 'Sabun cair 450ml', qty: 1, price: 24500, cat: 1, who: 0, on: true, low: false },
+        { name: 'Tisu wajah', qty: 1, price: 12900, cat: 1, who: 0, on: true, low: true }
+      ],
+      resolved: null
+    };
+  }
+  renderVals() {
+    const s = this.state;
+    const CATS = [['Makan', '#FFDCC7'], ['Kebutuhan rumah', '#FFF1A8'], ['Jajan', '#FFD1E1'], ['Lainnya', '#CFE6FF']];
+    const WHO = ['Saya', 'Andi'];
+    const rp = (n) => 'Rp ' + n.toLocaleString('id-ID');
+    const set = (i, patch) => this.setState({ items: s.items.map((x, j) => j === i ? Object.assign({}, x, patch) : x), resolved: null });
+    const sub = s.items.reduce((a, x) => a + (x.on ? x.qty * x.price : 0), 0);
+    const computed = sub - 2000;
+    const receiptTotal = 75800;
+    const diff = Math.abs(receiptTotal - computed);
+    const total = s.resolved === 'receipt' ? receiptTotal : computed;
+    const mine = s.items.filter((x) => x.on && x.who === 0);
+    const cats = new Set(mine.map((x) => x.cat)).size;
+    const others = s.items.filter((x) => x.on && x.who === 1);
+    const owed = others.reduce((a, x) => a + x.qty * x.price, 0);
+    return {
+      mismatch: diff > 0 && s.resolved === null,
+      matched: diff === 0 || s.resolved !== null,
+      diff: rp(diff),
+      matchText: diff === 0 ? 'Cocok dengan total struk' : (s.resolved === 'receipt' ? 'Pakai total struk ' + rp(receiptTotal) : 'Pakai jumlah item ' + rp(computed)),
+      useReceipt: () => this.setState({ resolved: 'receipt' }),
+      useItems: () => this.setState({ resolved: 'items' }),
+      itemCount: s.items.length,
+      subtotal: rp(sub),
+      total: rp(total),
+      summary: 'Jadi ' + cats + ' transaksi per kategori' + (owed ? ' + piutang Andi ' + rp(owed) : ''),
+      items: s.items.map((x, i) => ({
+        name: x.name, low: x.low,
+        qtyText: x.qty + ' × ' + x.price.toLocaleString('id-ID'),
+        amount: rp(x.qty * x.price),
+        ul: x.low ? 'underline' : 'none',
+        bg: x.on ? '#FFFFFF' : '#EEF0E6', op: x.on ? 1 : 0.6,
+        on: x.on ? 'true' : 'false', checkAria: (x.on ? 'Jangan catat ' : 'Catat ') + x.name,
+        boxBg: x.on ? '#12892C' : '#FFFFFF', tick: x.on ? 1 : 0,
+        cat: CATS[x.cat][0], catBg: CATS[x.cat][1],
+        who: 'untuk ' + WHO[x.who], whoBg: x.who ? '#111111' : '#FFFFFF', whoFg: x.who ? '#FFE14D' : '#111111',
+        toggle: () => set(i, { on: !x.on }),
+        cycle: () => set(i, { cat: (x.cat + 1) % CATS.length }),
+        split: () => set(i, { who: (x.who + 1) % WHO.length })
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

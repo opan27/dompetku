@@ -227,6 +227,14 @@ Implementasi: `lib/services/backup_gateways.dart` (`SharePlusGateway`,
 (`AesGcmBackupCipher`: AES-256-GCM Dart murni dari `cryptography`, kunci PBKDF2-SHA256
 300.000 iterasi; **tanpa** `cryptography_flutter`).
 
+Foto struk (T-45d): sakelar "Sertakan foto struk" (default mati) membuat file
+format v2 = SQLite + foto dari `<ApplicationDocuments>/receipts/`, ikut terenkripsi
+bila pakai password. Backup tanpa foto tetap format v1 (bisa dibuka app lama).
+Pulihkan menulis foto ke `receipts/`, menyesuaikan `photo_path` (NULL kalau foto
+tidak ada), lalu menghapus foto yang tidak dirujuk lagi. "Hapus semua data" ikut
+menghapus folder `receipts/`. **Tidak ada izin/manifest/Info.plist baru** (folder
+dokumen privat app).
+
 **Tidak ada perubahan manual** di `AndroidManifest.xml` / `Info.plist` app. Yang
 ikut otomatis lewat manifest merge plugin (Android):
 

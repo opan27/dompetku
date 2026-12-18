@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,7 @@ import 'data/providers.dart';
 import 'features/lock/app_lock_controller.dart';
 import 'services/capture/capture_runner.dart';
 import 'services/notif/notif_ingest.dart';
+import 'services/ocr/receipt_photo_sweeper.dart';
 import 'services/reminders/reminder_sync.dart';
 import 'services/temp_files.dart';
 
@@ -27,7 +30,8 @@ Future<void> main() async {
 ///   berjalan selama app hidup; saat resumed, antrean notifikasi dikuras;
 /// - catat dari clipboard & Share Sheet (dua flavor) setelah tidak terkunci;
 /// - saat dibuka, file sementara milik app di cache disapu (setelah gambar
-///   Share yang masih menunggu ditahan).
+///   Share yang masih menunggu ditahan);
+/// - saat dibuka, foto struk yatim (≥ 10 menit, tidak dirujuk DB) disapu.
 class DompetkuApp extends ConsumerStatefulWidget {
   const DompetkuApp({super.key});
 
@@ -51,6 +55,9 @@ class _DompetkuAppState extends ConsumerState<DompetkuApp> with WidgetsBindingOb
     // Cadangan: sisa file export/backup/rekaman dari sesi yang mati sebelum
     // sempat dihapus. Ditunggu sampai gambar Share awal ditahan.
     capture.sharesClaimed.whenComplete(() => ref.read(tempFilesProvider).sweep());
+    // Foto struk yatim (app mati saat undo hapus / OCR). Latar, tidak
+    // memblokir UI; run() tidak pernah melempar.
+    unawaited(ref.read(receiptPhotoSweeperProvider).run());
   }
 
   @override

@@ -125,7 +125,8 @@ class WalletRepository {
       (_db.update(_db.wallets)..where((w) => w.id.equals(id)))
           .write(WalletsCompanion(archived: Value(archived)));
 
-  /// True jika dompet dipakai transaksi (asal/tujuan) atau tagihan rutin.
+  /// True jika dompet dipakai transaksi (asal/tujuan), tagihan rutin, atau
+  /// struk.
   Future<bool> isInUse(int id) async {
     final tx = await (_db.selectOnly(_db.transactions)
           ..addColumns([_db.transactions.id])
@@ -139,7 +140,14 @@ class WalletRepository {
           ..where(_db.recurringBills.walletId.equals(id))
           ..limit(1))
         .getSingleOrNull();
-    return bill != null;
+    if (bill != null) return true;
+    // Struk (v5) bisa tanpa transaksi bila semua item jadi piutang.
+    final receipt = await (_db.selectOnly(_db.receipts)
+          ..addColumns([_db.receipts.id])
+          ..where(_db.receipts.walletId.equals(id))
+          ..limit(1))
+        .getSingleOrNull();
+    return receipt != null;
   }
 
   /// Hapus permanen. Lempar [WalletInUseException] jika dompet masih
