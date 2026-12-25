@@ -87,7 +87,8 @@ class DebtRepository {
   }
 
   /// Ubah data utang. `paid` tidak diubah lewat sini. [walletId] absen =
-  /// dompet tetap; `Value(null)` = lepas dari dompet. Lempar
+  /// dompet tetap; `Value(null)` = lepas dari dompet. [direction] ditolak
+  /// berubah kalau [DebtView.directionLocked]. Lempar
   /// [ReceiptLinkedException] jika piutang berasal dari struk.
   Future<void> update({
     required int id,
@@ -102,6 +103,12 @@ class DebtRepository {
     await _db.transaction(() async {
       final current = await _get(id);
       if (current != null) _guardReceipt(current);
+      if (current != null &&
+          direction != current.direction &&
+          DebtView(current).directionLocked) {
+        throw const InvalidInputException(
+            'Arah utangnya udah nggak bisa diganti. Hapus lalu buat ulang kalau salah arah.');
+      }
       if (current != null && amount < current.paid) {
         throw InvalidInputException(
             'Nominal nggak boleh di bawah yang udah dibayar (${rupiah(current.paid)}).');

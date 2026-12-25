@@ -185,4 +185,53 @@ void main() {
     expect(await bcaBalance(), before - 40000);
     await tester.pump(const Duration(seconds: 3));
   });
+
+  group('arah di form ubah', () {
+    const hint = 'Hapus lalu buat ulang kalau salah arah';
+    BrutalChip chip(WidgetTester tester, String label) =>
+        tester.widget<BrutalChip>(inSheet(find.widgetWithText(BrutalChip, label)));
+
+    testWidgets('sudah dicicil → terkunci; cicilan dihapus → terbuka lagi', (tester) async {
+      final c = await pumpDebts(tester, seed: seedDebts);
+      await tapVisible(tester, find.bySemanticsLabel(RegExp('^Andi, Patungan')));
+      expect(inSheet(find.text(hint)), findsOneWidget);
+      await tapVisible(tester, inSheet(find.text('Kamu utang ke dia')));
+      expect(chip(tester, 'Dia utang ke kamu').selected, isTrue);
+      expect(chip(tester, 'Kamu utang ke dia').selected, isFalse);
+
+      await tapVisible(tester, find.byTooltip('Hapus cicilan Rp 50.000 tanggal 5 Des 2026'));
+      expect(find.text(hint), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tapVisible(tester, inSheet(find.text('Kamu utang ke dia')));
+      await tapVisible(tester, inSheet(find.text('Simpan')));
+      expect((await debtOf(c, 'Andi')).debt.direction, DebtDirection.iOwe);
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('pakai dompet → terkunci, isian lain tetap bisa disimpan', (tester) async {
+      final c = await pumpDebts(tester, seed: (c) async {
+        await c.read(debtRepositoryProvider).add(
+            person: 'Eko', direction: DebtDirection.theyOweMe, amount: 50000, note: 'Bensin', walletId: 2);
+      });
+      await tapVisible(tester, find.bySemanticsLabel(RegExp('^Eko, Bensin')));
+      expect(inSheet(find.text(hint)), findsOneWidget);
+      await tapVisible(tester, inSheet(find.text('Kamu utang ke dia')));
+      await tester.enterText(fieldOf('Nominal utang'), '60000');
+      await tapVisible(tester, inSheet(find.text('Simpan')));
+      final d = (await debtOf(c, 'Eko')).debt;
+      expect((d.direction, d.amount, d.walletId), (DebtDirection.theyOweMe, 60000, 2));
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('tanpa dompet & cicilan → arah masih bisa diganti', (tester) async {
+      final c = await pumpDebts(tester, seed: seedDebts);
+      await tapVisible(tester, find.bySemanticsLabel(RegExp('^Rina, Pinjam')));
+      expect(find.text(hint), findsNothing);
+      await tapVisible(tester, inSheet(find.text('Kamu utang ke dia')));
+      await tapVisible(tester, inSheet(find.text('Simpan')));
+      expect((await debtOf(c, 'Rina')).debt.direction, DebtDirection.iOwe);
+      await tester.pump(const Duration(seconds: 3));
+    });
+  });
 }

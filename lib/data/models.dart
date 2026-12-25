@@ -525,6 +525,10 @@ class DebtView {
 
   int get remaining => (debt.amount - debt.paid) < 0 ? 0 : debt.amount - debt.paid;
   bool get isPaid => debt.paid >= debt.amount;
+
+  /// Arah (utang/piutang) tidak boleh dibalik lagi: utangnya sudah memakai
+  /// dompet atau sudah dicicil, jadi membaliknya mengacaukan saldo & riwayat.
+  bool get directionLocked => debt.walletId != null || debt.paid > 0;
   double get progress => debt.amount <= 0 ? 1 : (debt.paid / debt.amount).clamp(0, 1).toDouble();
 
   /// Hari menuju jatuh tempo dari [today] (negatif = lewat). Null jika

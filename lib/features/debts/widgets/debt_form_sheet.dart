@@ -65,11 +65,17 @@ class _DebtFormSheetState extends ConsumerState<DebtFormSheet> {
     if (picked != null && mounted) setState(() => _due = picked);
   }
 
+  /// Terkunci menurut data terbaru: cicilan bisa dicatat/dihapus selagi sheet
+  /// ini terbuka.
+  bool _isLocked(DebtView? latest) => (latest ?? widget.debt)?.directionLocked ?? false;
+
   Future<void> _save() async {
+    final existing = _existing;
+    final locked = existing != null && _isLocked(ref.read(debtViewProvider(existing.id)).valueOrNull);
     final draft = DebtDraft(
       id: _existing?.id,
       person: _person.text,
-      direction: _direction,
+      direction: locked ? existing.direction : _direction,
       amount: amountOf(_amount),
       note: _note.text,
       dueDate: _due,
@@ -143,6 +149,8 @@ class _DebtFormSheetState extends ConsumerState<DebtFormSheet> {
         ],
       );
     }
+    final locked = existing != null && _isLocked(ref.watch(debtViewProvider(existing.id)).valueOrNull);
+    final direction = locked ? existing.direction : _direction;
     return BrutalSheet(
       title: existing == null ? 'Catat utang baru' : 'Utang ${existing.person}',
       children: [
@@ -162,14 +170,27 @@ class _DebtFormSheetState extends ConsumerState<DebtFormSheet> {
             (DebtDirection.theyOweMe, 'Dia utang ke kamu'),
             (DebtDirection.iOwe, 'Kamu utang ke dia'),
           ])
-            BrutalChip(label: label, selected: _direction == dir, onTap: () => setState(() => _direction = dir)),
+            BrutalChip(
+              label: label,
+              selected: direction == dir,
+              // onTap tetap ada saat terkunci supaya tanda terpilih tidak hilang.
+              onTap: () => locked ? null : setState(() => _direction = dir),
+            ),
         ]),
+        if (locked) ...[
+          const SizedBox(height: AppSpace.sm),
+          const Text(
+            'Hapus lalu buat ulang kalau salah arah',
+            key: Key('debt-direction-locked'),
+            style: AppText.caption,
+          ),
+        ],
         const SizedBox(height: AppSpace.section),
         AmountField(label: 'Nominal utang', controller: _amount, onChanged: _clearError),
         const SizedBox(height: AppSpace.section),
         DebtWalletChoice(
           key: const Key('debt-form-wallet'),
-          label: _direction == DebtDirection.theyOweMe ? 'Uang keluar dari dompet' : 'Uang masuk ke dompet',
+          label: direction == DebtDirection.theyOweMe ? 'Uang keluar dari dompet' : 'Uang masuk ke dompet',
           selectedId: _walletId,
           keepId: _existing?.walletId,
           enabled: !_busy,

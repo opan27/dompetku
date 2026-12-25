@@ -150,6 +150,28 @@ void main() {
       expect(await balance(cashId), 0);
     });
 
+    test('arah terkunci kalau pakai dompet / sudah dicicil', () async {
+      Future<void> flip(int id) => debts.update(
+          id: id, person: 'Andi', direction: DebtDirection.iOwe, amount: 100000);
+      Future<int> add({int? walletId}) => debts.add(
+          person: 'Andi',
+          direction: DebtDirection.theyOweMe,
+          amount: 100000,
+          walletId: walletId);
+
+      final withWallet = await add(walletId: bcaId);
+      await expectLater(flip(withWallet), throwsA(isA<InvalidInputException>()));
+      expect(await balance(bcaId), 900000);
+
+      final plain = await add();
+      final pid = await debts.addPayment(plain, 10000);
+      await expectLater(flip(plain), throwsA(isA<InvalidInputException>()));
+      // Cicilan dihapus → boleh dibalik lagi.
+      await debts.deletePayment(pid);
+      await flip(plain);
+      expect((await debts.watchDebt(plain).first)!.debt.direction, DebtDirection.iOwe);
+    });
+
     test('dompet arsip ditolak untuk catatan baru', () async {
       await wallets.setArchived(gopayId, true);
       expect(
